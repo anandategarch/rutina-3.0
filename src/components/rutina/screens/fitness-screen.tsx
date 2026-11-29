@@ -188,22 +188,25 @@ export default function FitnessScreen() {
         <div className="sticky top-0 z-30 bg-background/95 backdrop-blur-md">
           <ScreenHeader title="Bugar" subtitle="Latihan, asupan & tubuh dalam satu layar" tone="studio" />
           <div className="px-4 pt-3 pb-2 border-b border-border/40">
-            <TabsList className="w-full grid grid-cols-3 h-[52px] rounded-xl bg-secondary p-1">
+            {/* Radius konsentris: trigger aktif = rounded-xl(18px) − p-1(4px)
+                = 14px via .r-inner (sebelumnya hardcode rounded-xl 18px →
+                celah diagonal menggembung 4px melebihi sisi lurus). */}
+            <TabsList className="w-full grid grid-cols-3 h-[52px] rounded-xl bg-secondary p-1 [--r-gap:0.25rem]">
               <TabsTrigger
                 value="latihan"
-                className="press rounded-xl text-sm font-bold data-[state=active]:bg-card data-[state=active]:text-studio-deep data-[state=active]:shadow-soft min-h-[44px]"
+                className="press r-inner text-sm font-bold data-[state=active]:bg-card data-[state=active]:text-studio-deep data-[state=active]:shadow-soft min-h-[44px]"
               >
                 <Dumbbell className="h-4 w-4" /> Latihan
               </TabsTrigger>
               <TabsTrigger
                 value="asupan"
-                className="press rounded-xl text-sm font-bold data-[state=active]:bg-card data-[state=active]:text-studio-deep data-[state=active]:shadow-soft min-h-[44px]"
+                className="press r-inner text-sm font-bold data-[state=active]:bg-card data-[state=active]:text-studio-deep data-[state=active]:shadow-soft min-h-[44px]"
               >
                 <UtensilsCrossed className="h-4 w-4" /> Asupan
               </TabsTrigger>
               <TabsTrigger
                 value="tubuh"
-                className="press rounded-xl text-sm font-bold data-[state=active]:bg-card data-[state=active]:text-studio-deep data-[state=active]:shadow-soft min-h-[44px]"
+                className="press r-inner text-sm font-bold data-[state=active]:bg-card data-[state=active]:text-studio-deep data-[state=active]:shadow-soft min-h-[44px]"
               >
                 <HeartPulse className="h-4 w-4" /> Tubuh
               </TabsTrigger>
