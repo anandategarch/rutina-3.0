@@ -72,3 +72,7 @@ tool-results/
 agent-ctx/
 # design audit output
 /design-audit/
+
+# startup test artifacts
+tests/.artifacts/
+db/db-notdir

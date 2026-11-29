@@ -7,29 +7,34 @@ import {
   ensureQuoteCatalog,
   isP2002,
 } from "@/lib/rutina/catalog-ensure";
+import { ensureSchema } from "@/lib/rutina/schema-ensure";
+import { classifyDbError, obsBootEvent } from "@/lib/rutina/obs";
 
 /**
- * ensureBootData — satu gerbang untuk semua penulisan boot pertama.
+ * ensureBootData — satu gerbang data boot, kini TAHAN-CACAT (fault-isolated).
  *
- * Akar masalah "Gagal memuat kebiasaan" (audit E-B1): pada DB yang baru
- * (hasil reset sandbox / db push), tiap GET paralel pertama meng-seed sendiri
- * (profile.upsert di /api/home & /api/profile, createMany katalog di
- * /api/stats, /api/quote, /api/exercises, /api/food-items) di journal mode
- * `delete` — penulis memblokir pembaca → SQLITE_BUSY → 500 di route yang
- * sepenuhnya read-only seperti /api/habits.
+ * SEJARAH INSIDEN (forensik 2026-11-29): produksi Vercel+Turso 500 deterministik
+ * di SEMUA route yang meng-await fungsi ini — Prisma P2021 "table Quote does not
+ * exist" dari ensureQuoteCatalog, dilempar ke seluruh aplikasi. Satu tabel
+ * katalog yang hilang membuat Beranda/Statistik/Kebiasaan/Profil/Kutipan/
+ * Latihan/Saran-makanan SEMUanya mati → infinite loading + "Ada kendala memuat
+ * data" + siklus auto-retry yang tak pernah pulih.
  *
- * Desain perbaikan:
- * 1. Satu promise singleton per proses (di globalThis — kebal HMR Next dev)
- *    yang di-await oleh SEMUA route GET. Request pertama menjalankan seeding,
- *    request paralel lain hanya menunggu — tidak ada lagi tulisan balapan.
- * 2. Semua langkah seeding BERURUTAN (satu penulis pada satu waktu) dan
- *    dibungkus withDbRetry untuk menyerap sisa kontensi transien.
- * 3. WAL dipasang sekali per boot (persisten di header file DB): pembaca
- *    tidak pernah diblokir penulis lagi. Di-bypass bila memakai Turso.
- * 4. GET tidak lagi menulis apa pun — jalur GET murni baca.
+ * Desain baru (perbaikan permanen):
+ * 1. LAYER 1 — ensureSchema(): self-heal DDL aditif (CREATE TABLE IF NOT EXISTS
+ *    + ALTER TABLE ADD COLUMN) MEMPERBAIKI drift skema produksi secara otomatis
+ *    pada request pertama setelah deploy. Murni aditif; tanpa drop/reset.
+ * 2. LAYER 2 — profil default: create-if-missing; kegagalan non-P2002 dicatat
+ *    dan DITOLERANSI (getProfile jatuh ke DEFAULT_PROFILE yang jujur).
+ * 3. LAYER 3 — katalog referensi: SETIAP ensure berjalan MANDIRI; kegagalan
+ *    satu katalog (mis. token read-only / drift yang tak terpulihkan) hanya
+ *    menonaktifkan fitur terkait — tidak menjatuhkan route lain.
+ * 4. Tetap single-flight per proses (globalThis, kebal HMR); langkah yang
+ *    berhasil di-memo oleh once() di catalog-ensure.
  *
- * Kegagalan sungguhan (mis. file DB korup) menghapus singleton sehingga
- * request berikutnya mencoba lagi — tidak ada status "mati permanen".
+ * ensureBootData kini TIDAK melempar untuk kegagalan data-boot; kesalahan
+ * koneksi DB yang sesungguhnya tetap terjadi di query route masing-masing
+ * (dipetakan 500 oleh handler route — jujur, bukan disembunyikan).
  */
 
 /** Profil default — mirror default kolom di prisma/schema.prisma. */
@@ -59,41 +64,67 @@ async function enableWalIfLocalSqlite(): Promise<void> {
 async function runBootData(): Promise<void> {
   await enableWalIfLocalSqlite();
 
-  // Profil default: create-if-missing. P2002 berarti request/proses lain
-  // lebih dulu membuatnya — bukan error. (Menggantikan profile.upsert yang
-  // membuka transaksi tulis BEGIN IMMEDIATE di SETIAP GET /api/home.)
-  await withDbRetry(async () => {
-    try {
-      await db.profile.create({ data: { id: "main" } });
-    } catch (e) {
-      if (!isP2002(e)) throw e;
-    }
-  });
+  // LAYER 1 — self-heal skema (additif; tidak pernah throw; lihat schema-ensure).
+  await ensureSchema();
 
-  // Katalog referensi — berurutan, tidak pernah balapan antar request.
-  await withDbRetry(ensureQuoteCatalog);
-  await withDbRetry(ensureFoodCatalog);
-  await withDbRetry(ensureAchievementCatalog);
-  await withDbRetry(ensureExerciseCatalog);
+  // LAYER 2 — profil default: create-if-missing. P2002 = sudah dibuat proses/
+  // instance lain → sukses. Kegagalan lain (mis. read-only) dicatat — getProfile
+  // punya fallback DEFAULT_PROFILE sehingga Beranda tetap tampil.
+  try {
+    await withDbRetry(async () => {
+      try {
+        await db.profile.create({ data: { id: "main" } });
+      } catch (e) {
+        if (!isP2002(e)) throw e;
+      }
+    });
+  } catch (e) {
+    const { class: errorClass, code } = classifyDbError(e);
+    obsBootEvent("boot:profile-create-failed", { errorClass, errorCode: code ?? null });
+  }
+
+  // LAYER 3 — katalog referensi: MANDIRI per katalog. Urutan tetap berurutan
+  // (satu penulis pada satu waktu di DB lokal), namun kegagalan satu langkah
+  // tidak lagi membatalkan langkah berikutnya.
+  const catalogs: Array<[string, () => Promise<number>]> = [
+    ["quote", ensureQuoteCatalog],
+    ["food", ensureFoodCatalog],
+    ["achievement", ensureAchievementCatalog],
+    ["exercise", ensureExerciseCatalog],
+  ];
+  for (const [name, ensure] of catalogs) {
+    try {
+      await withDbRetry(ensure);
+    } catch (e) {
+      const { class: errorClass, code } = classifyDbError(e);
+      obsBootEvent("boot:catalog-failed", { catalog: name, errorClass, errorCode: code ?? null });
+      // Jangan lempar — katalog lain tetap diupayakan, route tetap melayani bacaan.
+    }
+  }
 }
 
 const g = globalThis as unknown as { __rutinaBoot?: Promise<void> };
 
 /** Await di awal SETIAP route GET — murah setelah boot pertama (memoized). */
 export function ensureBootData(): Promise<void> {
-  g.__rutinaBoot ??= runBootData().catch((e) => {
-    g.__rutinaBoot = undefined; // gagal sungguhan → boleh dicoba lagi nanti
-    throw e;
-  });
+  g.__rutinaBoot ??= runBootData();
   return g.__rutinaBoot;
 }
 
 /**
  * Baca profil untuk kebutuhan GET — selalu ada nilainya (tidak pernah null,
- * tidak pernah menulis). Dipakai /api/home dan /api/profile.
+ * tidak pernah menulis). Kegagalan baca (mis. tabel Profile tak terpulihkan)
+ * jatuh ke DEFAULT_PROFILE — nilai default aplikasi yang jujur, bukan data
+ * sukses palsu. Dipakai /api/home dan /api/profile.
  */
 export async function getProfile() {
   await ensureBootData();
-  const profile = await db.profile.findUnique({ where: { id: "main" } });
-  return profile ?? DEFAULT_PROFILE;
+  try {
+    const profile = await db.profile.findUnique({ where: { id: "main" } });
+    return profile ?? DEFAULT_PROFILE;
+  } catch (e) {
+    const { class: errorClass, code } = classifyDbError(e);
+    obsBootEvent("boot:profile-read-failed", { errorClass, errorCode: code ?? null });
+    return DEFAULT_PROFILE;
+  }
 }

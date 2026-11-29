@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { db, getXpData, computeStreaks } from "@/lib/rutina/server";
 import { ensureBootData } from "@/lib/rutina/boot";
 import { withDbRetry } from "@/lib/rutina/db-retry";
+import { observeApi } from "@/lib/rutina/obs";
 import {
   addDays,
   rangeDays,
@@ -47,6 +48,7 @@ function daysInMonth(dateStr: string): number {
  * kalender aktivitas, mood, pencapaian, dan wawasan lintas modul.
  */
 export async function GET() {
+  return observeApi("GET /api/stats", async () => {
   try {
     const today = jakartaToday();
 
@@ -373,4 +375,5 @@ export async function GET() {
     console.error("stats error", e);
     return NextResponse.json({ error: "Gagal memuat statistik" }, { status: 500 });
   }
+  });
 }
