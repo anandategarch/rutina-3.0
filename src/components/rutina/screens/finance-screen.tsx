@@ -45,7 +45,7 @@ import {
   CircleCheck,
   Info,
 } from "lucide-react";
-import { toast } from "sonner";
+import { toast } from "@/lib/rutina/notify";
 import { rutinaApi, api } from "@/lib/rutina/api";
 import {
   todayStr,
