@@ -1158,7 +1158,7 @@ export default function HabitsScreen() {
           </div>
 
           {/* Tab Aktif / Arsip */}
-          <div className="mt-3 grid grid-cols-2 gap-1 rounded-xl bg-secondary p-1">
+          <div className="mt-3 grid grid-cols-2 gap-1 rounded-xl bg-secondary p-1 [--r-gap:0.25rem]">
             {(
               [
                 { key: "active", label: "Aktif", count: activeHabits.length },
@@ -1170,7 +1170,7 @@ export default function HabitsScreen() {
                 onClick={() => setTab(t.key)}
                 aria-pressed={tab === t.key}
                 className={cn(
-                  "press min-h-[44px] rounded-lg text-sm font-bold transition-colors",
+                  "press r-inner min-h-[44px] text-sm font-bold transition-colors",
                   tab === t.key ? "bg-card shadow-soft text-foreground" : "text-muted-foreground"
                 )}
               >

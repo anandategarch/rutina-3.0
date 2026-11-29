@@ -320,7 +320,7 @@ export default function AddTransactionSheet({
         <form onSubmit={handleSubmit} className="flex flex-col min-h-0">
           <div className="space-y-4 overflow-y-auto scroll-thin px-4 pb-4">
             {/* Segmented toggle */}
-            <div className="grid grid-cols-3 gap-1 rounded-xl bg-secondary p-1">
+            <div className="grid grid-cols-3 gap-1 rounded-xl bg-secondary p-1 [--r-gap:0.25rem]">
               {SEGMENT.map((s) => (
                 <button
                   key={s.key}
@@ -328,7 +328,7 @@ export default function AddTransactionSheet({
                   onClick={() => pickType(s.key)}
                   aria-pressed={type === s.key}
                   className={cn(
-                    "press min-h-[44px] rounded-lg text-sm font-bold transition-colors",
+                    "press r-inner min-h-[44px] text-sm font-bold transition-colors",
                     type === s.key ? SEGMENT_STYLE[s.key] : "text-muted-foreground"
                   )}
                 >

@@ -341,7 +341,7 @@ export default function AddHabitSheet({
             {/* ===== Jadwal ===== */}
             <div>
               <label className="text-xs font-semibold text-muted-foreground mb-1.5 block">Jadwal</label>
-              <div className="grid grid-cols-2 gap-1 rounded-xl bg-secondary p-1">
+              <div className="grid grid-cols-2 gap-1 rounded-xl bg-secondary p-1 [--r-gap:0.25rem]">
                 {(
                   [
                     { key: "daily", label: "Setiap hari" },
@@ -354,7 +354,7 @@ export default function AddHabitSheet({
                     onClick={() => set("scheduleType", opt.key)}
                     aria-pressed={form.scheduleType === opt.key}
                     className={cn(
-                      "press min-h-[44px] rounded-lg text-sm font-bold transition-colors",
+                      "press r-inner min-h-[44px] text-sm font-bold transition-colors",
                       form.scheduleType === opt.key
                         ? "bg-card shadow-soft text-foreground"
                         : "text-muted-foreground"
