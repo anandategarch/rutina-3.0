@@ -26,14 +26,42 @@ import { rutinaApi } from "@/lib/rutina/api";
 import { attachOfflinePersistence, restoreOfflineCache } from "@/lib/rutina/offline-cache";
 import { cn } from "@/lib/utils";
 
-// Layar tab utama: statis (dibutuhkan segera saat app dibuka)
+// Layar tab utama: Beranda statis (jalur startup — diprioritaskan di bundle
+// pertama). Layar tab lain (Bugar/Keuangan/Kebiasaan, masing-masing ±86 KB
+// source + grafik + sheet modulnya) di-load ON-DEMAND saat tab dibuka —
+// memangkas bundle awal tanpa mengubah navigasi/state (Zustand tetap hidup,
+// sheet/drawer tidak tersentuh; placeholder mencegah layout shift berlebihan).
 import HomeScreen from "@/components/rutina/screens/home-screen";
-import HabitsScreen from "@/components/rutina/screens/habits-screen";
-import FitnessScreen from "@/components/rutina/screens/fitness-screen";
-import FinanceScreen from "@/components/rutina/screens/finance-screen";
+const HabitsScreen = dynamic(() => import("@/components/rutina/screens/habits-screen"), {
+  ssr: false,
+  loading: () => <ScreenSkeleton />,
+});
+const FitnessScreen = dynamic(() => import("@/components/rutina/screens/fitness-screen"), {
+  ssr: false,
+  loading: () => <ScreenSkeleton />,
+});
+const FinanceScreen = dynamic(() => import("@/components/rutina/screens/finance-screen"), {
+  ssr: false,
+  loading: () => <ScreenSkeleton />,
+});
 
 // Layar overlay & sheet: lazy (chunk dimuat saat pertama kali dipakai) —
 // memecah bundle awal ±50% tanpa mengubah perilaku (react-perf: dynamic imports).
+// Placeholder layar lazy-load: blok netral setinggi konten umum layar —
+// mencegah lompatan layout saat chunk layar tab diunduh pertama kali
+// (anti layout-shift; skeleton PULSA halus, bukan spinner penuh layar).
+function ScreenSkeleton() {
+  return (
+    <div className="flex flex-col gap-3 px-4 pt-[max(4rem,env(safe-area-inset-top))] pb-6 animate-pulse" aria-busy="true" aria-label="Memuat layar">
+      <div className="h-24 rounded-2xl bg-secondary/70" />
+      <div className="h-28 rounded-2xl bg-secondary/60" />
+      <div className="h-28 rounded-2xl bg-secondary/50" />
+      <div className="h-40 rounded-2xl bg-secondary/40" />
+      <div className="h-24 rounded-2xl bg-secondary/30" />
+    </div>
+  );
+}
+
 const JournalScreen = dynamic(() => import("@/components/rutina/screens/journal-screen"), { ssr: false, loading: () => null });
 const StatsScreen = dynamic(() => import("@/components/rutina/screens/stats-screen"), { ssr: false, loading: () => null });
 const ProfileScreen = dynamic(() => import("@/components/rutina/screens/profile-screen"), { ssr: false, loading: () => null });

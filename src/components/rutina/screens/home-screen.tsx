@@ -87,16 +87,41 @@ export default function HomeScreen() {
     setShowAllAgenda(false);
   }, [selectedDate]);
 
-  const { data, isLoading, isError, error: homeError, refetch } = useQuery({
+  const { data, isLoading, isError, error: homeError, refetch, isSuccess: homeSuccess } = useQuery({
     // audit B2-H2: tanggal terpilih masuk query key — ganti tanggal = refetch beranda
     queryKey: ["home", selectedDate],
     queryFn: () => rutinaApi.home(selectedDate),
   });
 
-  // Data pendukung visual (cache dibagikan dengan layar Statistik/Keuangan)
-  const statsQuery = useQuery({ queryKey: ["stats"], queryFn: rutinaApi.stats });
-  const budgetsQuery = useQuery({ queryKey: ["budgets"], queryFn: rutinaApi.budgets });
-  const goalsQuery = useQuery({ queryKey: ["goals"], queryFn: rutinaApi.goals });
+  // Data pendukung visual (cache dibagikan dengan layar Statistik/Keuangan) —
+  // perf/critical-first-load: DIMUNDURKAN sampai query home settle. Dulu 4 GET
+  // (home+stats+budgets+goals) ditembakkan serentak saat first visit → server
+  // cold start memproses 5 route API sekaligus (termasuk habits prefetch) dan
+  // burst tersebut memperlambat data UTAMA Beranda sendiri. Kini:
+  //   1. /api/home jalan sendirian lebih dulu (jalur kritis);
+  //   2. stats/budgets/goals baru ditembakkan saat home sudah berhasil —
+  //      skeleton bagian grafik/kartu terkait tetap tampil di antaranya;
+  //   3. kegagalan home → state error jelas (tidak pernah loading abadi),
+  //      query sekunder tidak berjalan sampai retry berhasil.
+  // Dedup: React Query meng-cache per queryKey — navigasi/remount tidak
+  // menembak ulang selama staleTime 15 dtk; ["stats"] dibagi dengan layar
+  // Statistik (prefetch idle app-shell untuk ["habits"] tetap berlaku).
+  const secondaryEnabled = homeSuccess;
+  const statsQuery = useQuery({
+    queryKey: ["stats"],
+    queryFn: rutinaApi.stats,
+    enabled: secondaryEnabled,
+  });
+  const budgetsQuery = useQuery({
+    queryKey: ["budgets"],
+    queryFn: rutinaApi.budgets,
+    enabled: secondaryEnabled,
+  });
+  const goalsQuery = useQuery({
+    queryKey: ["goals"],
+    queryFn: rutinaApi.goals,
+    enabled: secondaryEnabled,
+  });
 
   const checkMutation = useMutation({
     mutationFn: ({ id, value }: { id: string; value?: number }) =>
