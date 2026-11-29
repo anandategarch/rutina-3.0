@@ -18,17 +18,10 @@ import ConfirmDiscard from "@/components/rutina/sheets/confirm-discard";
 
 type TxType = "income" | "expense" | "transfer";
 
-// Kategori bawaan aplikasi — kategori buatan pengguna (hasil migrasi
-// Rutina 2.0 + yang dibuat lewat lembar ini) menyatu lewat
-// /api/fin-categories (lihat customCats di bawah).
-const CATEGORY_OPTIONS: Record<"income" | "expense", string[]> = {
-  income: ["gaji", "freelance", "hadiah", "lainnya"],
-  expense: ["makan", "transport", "tagihan", "belanja", "hiburan", "kesehatan", "edukasi", "lainnya"],
-};
-
-// Kategori default per arus — dipakai saat jenis transaksi berganti agar
-// transaksi pemasukan tidak pernah terkirim dengan kategori pengeluaran.
-const DEFAULT_CAT: Record<"income" | "expense", string> = { income: "gaji", expense: "makan" };
+// Kategori keuangan murni dari database (prinsip "pure database" — tanpa
+// daftar kategori sampel yang di-hardcode). Instalasi baru diisi katalog
+// bawaan SEKALI oleh GET /api/fin-categories; daftar berikutnya sepenuhnya
+// milik pengguna (migrasi Rutina 2.0 + buatan sendiri), urut A-Z dari API.
 
 const RECURRING_OPTIONS: { value: "none" | "weekly" | "monthly"; label: string }[] = [
   { value: "none", label: "Tidak berulang" },
@@ -106,20 +99,18 @@ export default function AddTransactionSheet({
   const [type, setType] = React.useState<TxType>("expense");
   const [amountRaw, setAmountRaw] = React.useState("");
   const [amountFocused, setAmountFocused] = React.useState(false);
-  const [category, setCategory] = React.useState(DEFAULT_CAT.expense);
+  const [category, setCategory] = React.useState("");
   const [walletId, setWalletId] = React.useState("");
   const [toWalletId, setToWalletId] = React.useState("");
   const [date, setDate] = React.useState(todayStr());
   const [note, setNote] = React.useState("");
   const [recurring, setRecurring] = React.useState("none");
 
-  // Kategori pilihan: bawaan + buatan pengguna (tanpa yang diarsipkan)
+  // Kategori pilihan: MURNI database (tanpa yang diarsipkan), urut A-Z
+  // (orderBy name asc dari /api/fin-categories).
   const categoryOptions = React.useMemo(() => {
     if (type === "transfer") return [];
-    const custom = customCats
-      .filter((c) => c.type === type)
-      .map((c) => c.name);
-    return [...CATEGORY_OPTIONS[type], ...custom];
+    return customCats.filter((c) => c.type === type).map((c) => c.name);
   }, [type, customCats]);
 
   // ===== Tambah kategori baru (inline) =====
@@ -155,7 +146,7 @@ export default function AddTransactionSheet({
     setType("expense");
     setAmountRaw("");
     setAmountFocused(false);
-    setCategory(DEFAULT_CAT.expense);
+    setCategory("");
     setWalletId("");
     setToWalletId("");
     setDate(
@@ -165,7 +156,25 @@ export default function AddTransactionSheet({
     setRecurring("none");
     setNewCatOpen(false);
     setNewCatName("");
+    // Kategori dibiarkan kosong oleh reset; efek sinkron di bawah yang mengisi
+    // default (kategori pertama arus "keluar") — urutan efek PENTING: reset
+    // dulu, baru sinkron, agar default tidak tertimpa kembali jadi "".
   }, [open, prefill?.date, prefill?.note]);
+
+  // Sinkron pilihan kategori dengan daftar murni-DB: isi kategori pertama
+  // saat sheet dibuka / daftar termuat, dan bersihkan pilihan yang tak lagi
+  // valid (mis. ganti arus kas, kategori dihapus). Diletakkan SETELAH efek
+  // reset di atas supaya default terpasang paling akhir.
+  React.useEffect(() => {
+    if (!open) return;
+    setCategory((cur) =>
+      categoryOptions.length === 0
+        ? ""
+        : categoryOptions.includes(cur)
+          ? cur
+          : categoryOptions[0]
+    );
+  }, [open, categoryOptions]);
 
   // Default dompet saat data wallets tersedia
   React.useEffect(() => {
@@ -181,11 +190,11 @@ export default function AddTransactionSheet({
     }
   };
 
-  // Ganti jenis transaksi → kategori ikut default jenis baru, supaya
-  // pemasukan tidak pernah terkirim dengan kategori pengeluaran (bug lama).
+  // Ganti jenis transaksi → kategori ikut kategori pertama arus baru,
+  // supaya pemasukan tidak pernah terkirim dengan kategori pengeluaran
+  // (bug lama). Efek sinkron di atas juga membersihkan pilihan tak valid.
   const pickType = (t: TxType) => {
     setType(t);
-    if (t !== "transfer") setCategory(DEFAULT_CAT[t]);
   };
 
   const invalidateFinance = React.useCallback(() => {
@@ -193,6 +202,11 @@ export default function AddTransactionSheet({
     invalidateAfterMutation(qc, ["transactions", "wallets", "budgets", "vault-misses"]);
   }, [qc]);
 
+  // Guard dobel-submit SINKRON: klik tombol (onClick) + submit form native
+  // tiba di tick yang sama di lingkungan iframe sandbox — flag isPending
+  // belum sempat ter-update di antara keduanya (dua transaksi kembar pernah
+  // tercipta di milidetik yang sama). Ref dibaca/ditulis sinkron.
+  const submitLockRef = React.useRef(false);
   const createTx = useMutation({
     mutationFn: (body: Record<string, unknown>) => rutinaApi.createTransaction(body),
     onSuccess: () => {
@@ -201,6 +215,9 @@ export default function AddTransactionSheet({
       onClose();
     },
     onError: (e: Error) => toast.error(e.message),
+    onSettled: () => {
+      submitLockRef.current = false;
+    },
   });
 
   // ===== Dirty-guard: jangan buang input yang sudah diketik diam-diam =====
@@ -209,7 +226,7 @@ export default function AddTransactionSheet({
   // tidak pernah dianggap kotor.
   const defaultWalletId = wallets[0]?.id ?? "";
   const defaultToWalletId = wallets.find((w) => w.id !== defaultWalletId)?.id ?? "";
-  const defaultCategory = type === "transfer" ? "lainnya" : DEFAULT_CAT[type];
+  const defaultCategory = type === "transfer" ? "lainnya" : (categoryOptions[0] ?? "");
   const dirty =
     type !== "expense" ||
     amountRaw !== "" ||
@@ -236,31 +253,48 @@ export default function AddTransactionSheet({
   // memblokir submisi form native; handler juga dipanggil dari onClick tombol.
   const handleSubmit = (ev?: { preventDefault: () => void }) => {
     ev?.preventDefault();
-    // audit 3-b#7: guard dobel-submit (onClick + Enter/submit bersamaan)
-    if (createTx.isPending) return;
+    // audit 3-b#7: guard dobel-submit (onClick + Enter/submit bersamaan) —
+    // kini sinkron lewat ref (lihat catatan submitLockRef di atas).
+    if (submitLockRef.current || createTx.isPending) return;
+    submitLockRef.current = true;
+    const unlock = () => {
+      submitLockRef.current = false;
+    };
     if (!wallets.length) {
+      unlock();
       toast.error("Tambahkan dompet terlebih dahulu");
       return;
     }
     if (amount <= 0) {
+      unlock();
       toast.error("Nominal harus lebih dari 0");
       return;
     }
     if (!walletId) {
+      unlock();
       toast.error("Dompet sumber wajib dipilih");
       return;
     }
     if (type === "transfer") {
       if (!toWalletId) {
+        unlock();
         toast.error("Dompet tujuan wajib dipilih");
         return;
       }
       if (toWalletId === walletId) {
+        unlock();
         toast.error("Dompet tujuan harus berbeda");
         return;
       }
+    } else if (!category) {
+      // Daftar kategori kini murni dari database — bisa kosong bila belum
+      // ada kategori untuk arus kas ini; arahkan membuat kategori dulu.
+      unlock();
+      toast.error("Pilih kategori, atau buat kategori baru di bawah");
+      return;
     }
     if (!date) {
+      unlock();
       toast.error("Tanggal wajib diisi");
       return;
     }
@@ -337,14 +371,32 @@ export default function AddTransactionSheet({
                 <Label htmlFor="tx-category">Kategori</Label>
                 <Select value={category} onValueChange={setCategory}>
                   <SelectTrigger id="tx-category" className="w-full min-h-[44px]">
-                    <SelectValue />
+                    <SelectValue
+                      placeholder={
+                        qCats.isLoading
+                          ? "Memuat kategori…"
+                          : categoryOptions.length === 0
+                            ? "Belum ada kategori — buat di bawah"
+                            : "Pilih kategori"
+                      }
+                    />
                   </SelectTrigger>
                   <SelectContent className="max-h-72">
-                    {categoryOptions.map((c) => (
+                    {categoryOptions.length === 0 ? (
+                    <div className="px-3 py-2 text-xs text-muted-foreground">
+                        {qCats.isError
+                          ? "Kategori gagal dimuat — coba buka ulang lembar ini."
+                          : qCats.isLoading
+                            ? "Memuat kategori…"
+                            : "Belum ada kategori untuk arus kas ini — tambahkan lewat tombol di bawah."}
+                    </div>
+                    ) : (
+                    categoryOptions.map((c) => (
                       <SelectItem key={c} value={c}>
                         {catLabel(c)}
                       </SelectItem>
-                    ))}
+                    ))
+                    )}
                   </SelectContent>
                 </Select>
                 {newCatOpen ? (

@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { Prisma } from "@prisma/client";
 import { db } from "@/lib/db";
+import { ensureFinCategoryCatalog } from "@/lib/rutina/catalog-ensure";
 
 export const dynamic = "force-dynamic";
 
@@ -9,14 +10,19 @@ function bad(error: string, status = 400) {
 }
 
 /**
- * Kategori keuangan buatan pengguna (FinanceCategory) — melengkapi
- * kategori bawaan aplikasi. Hasil migrasi Rutina 2.0 (tabel
- * rutina_fin_categories + katalog kategori legacy) masuk lewat sini
- * juga: UI memuat daftar ini dan menampilannya di pemilih kategori.
+ * Kategori keuangan (FinanceCategory) — SUMBER TUNGGAL pemilih kategori.
+ * Hasil migrasi Rutina 2.0 (tabel rutina_fin_categories + katalog legacy)
+ * masuk lewat sini juga: UI memuat daftar ini dan menampilkan persis
+ * isinya (prinsip "pure database" — tanpa campuran daftar kategori
+ * yang di-hardcode di klien).
  */
 
 export async function GET() {
   try {
+    // Instalasi baru (tabel kosong) diisi katalog bawaan SEKALI; database
+    // yang sudah punya kategori tidak pernah ditambahi otomatis. Kegagalan
+    // seeding tidak menjatuhkan pembacaan — daftar kosong tetap jujur.
+    await ensureFinCategoryCatalog().catch(() => 0);
     const categories = await db.financeCategory.findMany({
       orderBy: [{ archived: "asc" }, { name: "asc" }],
     });

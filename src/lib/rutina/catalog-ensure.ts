@@ -3,6 +3,7 @@ import { QUOTE_CATALOG } from "@/lib/rutina/quote-catalog";
 import { FOOD_CATALOG } from "@/lib/rutina/food-catalog";
 import { ACHIEVEMENT_CATALOG } from "@/lib/rutina/achievement-catalog";
 import { EXERCISE_CATALOG } from "@/lib/rutina/exercise-catalog";
+import { FIN_CATEGORY_CATALOG } from "@/lib/rutina/fin-category-catalog";
 
 /**
  * Top-up katalog referensi aplikasi (satu pola untuk semua katalog).
@@ -131,6 +132,36 @@ export async function ensureExerciseCatalog(): Promise<number> {
       if (!isP2002(e)) throw e;
     }
     return missing.length;
+  });
+}
+
+/**
+ * Kategori keuangan bawaan — PENGISIAN PERTAMA SAJA, bukan top-up.
+ *
+ * Berbeda dari katalog referensi lain: kategori keuangan adalah data milik
+ * pengguna. Prinsip "pure database" (permintaan produk): begitu tabel
+ * FinanceCategory berisi APA PUN (migrasi Rutina 2.0 / buatan pengguna),
+ * katalog ini tidak pernah menambah baris — kategori yang dihapus pengguna
+ * tidak "hidup lagi" dan pemilih kategori di UI murni menampilkan data DB.
+ * Hanya tabel yang masih kosong total (instalasi baru) yang diisi supaya
+ * pengguna baru tidak menghadapi pemilih kategori kosong.
+ */
+export async function ensureFinCategoryCatalog(): Promise<number> {
+  return once("fin-category", async () => {
+    const count = await db.financeCategory.count();
+    if (count > 0) return 0; // sudah ada data pengguna — jangan sentuh
+    try {
+      await db.financeCategory.createMany({
+        data: FIN_CATEGORY_CATALOG.map((c) => ({
+          id: `fcat-seed-${c.name}`,
+          name: c.name,
+          type: c.type,
+        })),
+      });
+    } catch (e) {
+      if (!isP2002(e)) throw e;
+    }
+    return FIN_CATEGORY_CATALOG.length;
   });
 }
 
