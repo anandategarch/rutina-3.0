@@ -386,7 +386,7 @@ export default function HomeScreen() {
         <div className="flex items-start justify-between">
           <div className="min-w-0">
             <p className="text-xs font-semibold text-muted-foreground">{formatDateID(d.today, true)}</p>
-            <h1 className="text-2xl font-bold leading-tight mt-0.5">
+            <h1 className="text-2xl font-bold leading-tight mt-0.5 line-clamp-2 break-words">
               {greeting()}, {profile?.name ?? "Sahabat"}
             </h1>
             {profile?.identityVoice && (
@@ -439,11 +439,13 @@ export default function HomeScreen() {
               <div className="h-8 w-8 rounded-full bg-gold-soft flex items-center justify-center shrink-0">
                 <Flame className="h-4 w-4 text-gold" />
               </div>
-              <p className="text-[11px] font-bold uppercase tracking-wide text-muted-foreground">Streak</p>
-              {/* Rekor historis tetap terlihat saat streak berjalan sedang 0 — motivasi tanpa menggurui */}
+              <p className="min-w-0 truncate text-[11px] font-bold uppercase tracking-wide text-muted-foreground">Streak</p>
+              {/* Rekor historis tetap terlihat saat streak berjalan sedang 0 — motivasi tanpa menggurui.
+                  Audit teks mobile: badge boleh menyusut + ellipsis (rekor 3-4 digit tidak
+                  lagi mendorong keluar tile bento ±146px). */}
               {d.streak.best > 0 && (
-                <span className="ml-auto inline-flex items-center gap-1 text-[11px] font-bold text-gold-deep bg-gold-soft rounded-full px-2 py-0.5 tabular shrink-0">
-                  rekor {d.streak.best} hari
+                <span className="ml-auto inline-flex min-w-0 max-w-[104px] items-center gap-1 rounded-full bg-gold-soft px-2 py-0.5 text-[11px] font-bold text-gold-deep tabular">
+                  <span className="truncate">rekor {d.streak.best} hari</span>
                 </span>
               )}
             </div>
@@ -454,7 +456,7 @@ export default function HomeScreen() {
               {statsQuery.data && (
                 <div className="mt-1.5">
                   <Sparkline data={streakSpark} height={22} strokeWidth={2} />
-                  <p className="text-[11px] text-muted-foreground mt-0.5">misi per hari · 7 hari</p>
+                  <p className="truncate text-[11px] text-muted-foreground mt-0.5">misi per hari · 7 hari</p>
                 </div>
               )}
               {statsQuery.isError && (
@@ -513,7 +515,7 @@ export default function HomeScreen() {
               {statsQuery.data && saldoSpark.length >= 2 && (
                 <div className="mt-1.5">
                   <Sparkline data={saldoSpark} height={20} strokeWidth={2} color={CLAY} showDot={false} />
-                  <p className="text-[11px] text-muted-foreground mt-0.5">pengeluaran harian · 14 hari</p>
+                  <p className="truncate text-[11px] text-muted-foreground mt-0.5">pengeluaran harian · 14 hari</p>
                 </div>
               )}
             </div>
@@ -649,17 +651,17 @@ export default function HomeScreen() {
               </span>
               <div className="min-w-0">
                 <p className="text-xs font-bold uppercase tracking-widest text-white/95 dark:text-gold-soft/80">Sorotan Hari Ini</p>
-                <p className="font-bold leading-snug mt-0.5">{d.highlight.title}</p>
-                <p className="text-xs text-white/95 dark:text-gold-soft/90 mt-1 leading-relaxed">{d.highlight.description}</p>
+                <p className="font-bold leading-snug mt-0.5 line-clamp-2 break-words">{d.highlight.title}</p>
+                <p className="text-xs text-white/95 dark:text-gold-soft/90 mt-1 leading-relaxed line-clamp-3">{d.highlight.description}</p>
               </div>
             </div>
             {d.highlight.kind === "budget" && topBudget && (
               <div className="relative mt-3 rounded-xl bg-card p-3 shadow-soft">
                 <div className="flex items-center justify-between gap-2">
-                  <span className="text-xs font-bold text-muted-foreground uppercase tracking-wide">
+                  <span className="min-w-0 truncate text-xs font-bold text-muted-foreground uppercase tracking-wide">
                     Anggaran {topBudget.category}
                   </span>
-                  <span className="text-xs font-bold tabular">
+                  <span className="shrink-0 text-xs font-bold tabular">
                     {Math.round(((topBudget.spent ?? 0) / topBudget.monthlyLimit) * 100)}%
                   </span>
                 </div>
@@ -829,15 +831,15 @@ export default function HomeScreen() {
             <p className="text-xs font-bold uppercase tracking-widest text-writer-deep/85 mb-1">
               Refleksi hari ini
             </p>
-            <p className="font-script text-xl leading-snug text-writer-deep">
+            <p className="break-words font-script text-xl leading-snug text-writer-deep">
               “{d.quote.text}”
             </p>
-            <div className="flex items-center justify-between mt-2">
-              <span className="text-xs font-semibold text-writer-deep/85">— {d.quote.author}</span>
+            <div className="flex items-center justify-between gap-2 mt-2">
+              <span className="min-w-0 truncate text-xs font-semibold text-writer-deep/85">— {d.quote.author}</span>
               <button
                 onClick={() => saveQuoteMutation.mutate({ text: d.quote!.text, author: d.quote!.author })}
                 disabled={saveQuoteMutation.isPending}
-                className="press inline-flex min-h-[44px] items-center gap-1 text-xs font-bold bg-writer-deep text-white rounded-full px-3 py-1.5 disabled:opacity-60"
+                className="press inline-flex min-h-[44px] shrink-0 items-center gap-1 text-xs font-bold bg-writer-deep text-white rounded-full px-3 py-1.5 disabled:opacity-60"
               >
                 <BookmarkPlus className="h-3.5 w-3.5" />
                 Simpan ke Jurnal

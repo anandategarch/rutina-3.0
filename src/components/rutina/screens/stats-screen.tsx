@@ -453,7 +453,7 @@ export default function StatsScreen() {
 
           <p className="text-xs font-bold uppercase tracking-wide text-muted-foreground mt-4 mb-1">Mood &amp; energi 14 hari</p>
           <MiniBars
-            data={stats.mood14d.map((d) => ({ label: formatDayMonth(d.date), value: d.mood ?? 0, alt: d.energy ?? 0 }))}
+            data={stats.mood14d.map((d) => ({ label: d.date.slice(8), value: d.mood ?? 0, alt: d.energy ?? 0 }))}
             height={92}
             showAlt
             labelEvery={4}
@@ -557,7 +557,7 @@ export default function StatsScreen() {
             {stats.insights.map((ins, i) => (
               <li key={i} className="flex items-start gap-2.5 rounded-xl bg-secondary/60 p-3">
                 <Lightbulb className="h-4 w-4 text-garden-deep shrink-0 mt-0.5" />
-                <p className="text-xs leading-relaxed text-foreground">{ins}</p>
+                <p className="min-w-0 break-words text-xs leading-relaxed text-foreground">{ins}</p>
               </li>
             ))}
           </ul>
@@ -913,7 +913,7 @@ function AchievementCard({ achievement }: { achievement: AchievementItem }) {
         <Icon className="h-5 w-5" />
         {!unlocked && <Lock className="absolute -bottom-0.5 -right-0.5 h-3 w-3 text-muted-foreground bg-card rounded-full p-[1px]" />}
       </span>
-      <p className={cn("text-xs font-bold leading-tight", unlocked ? "text-garden-deep" : "text-muted-foreground")}>
+      <p className={cn("line-clamp-2 text-xs font-bold leading-tight", unlocked ? "text-garden-deep" : "text-muted-foreground")}>
         {achievement.title}
       </p>
       {unlocked ? (

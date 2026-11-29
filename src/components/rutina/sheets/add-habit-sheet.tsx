@@ -432,6 +432,7 @@ export default function AddHabitSheet({
                       placeholder="gelas"
                       className="h-10 rounded-lg"
                       enterKeyHint="next"
+                      maxLength={24}
                       onKeyDown={enterFocusNext("habit-target")}
                     />
                   </div>

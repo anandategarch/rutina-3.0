@@ -914,7 +914,7 @@ export default function HabitsScreen() {
                       aria-hidden="true"
                     />
                   )}
-                  <div className="flex w-10 shrink-0 flex-col items-center gap-1">
+                  <div className="flex w-12 shrink-0 flex-col items-center gap-1">
                     <span
                       className={cn(
                         "flex h-9 w-9 items-center justify-center rounded-full border-2 transition-colors",
@@ -1024,10 +1024,10 @@ export default function HabitsScreen() {
           </div>
           <div className="mt-3">
             <div className="flex items-baseline justify-between gap-2 mb-1">
-              <p className="text-xs font-bold uppercase tracking-wide text-muted-foreground">
+              <p className="min-w-0 truncate text-xs font-bold uppercase tracking-wide text-muted-foreground">
                 Penyelesaian harian
               </p>
-              <span className="text-xs text-muted-foreground tabular">
+              <span className="shrink-0 text-xs text-muted-foreground tabular">
                 {formatNumber(last7Total)} check-in
               </span>
             </div>
@@ -1262,7 +1262,7 @@ export default function HabitsScreen() {
                     className="flex items-start gap-2.5 rounded-xl bg-garden-soft p-3"
                   >
                     <Icon className="h-4 w-4 text-garden-deep mt-0.5 shrink-0" />
-                    <p className="text-sm font-semibold text-garden-deep leading-relaxed">{s.text}</p>
+                    <p className="min-w-0 break-words text-sm font-semibold text-garden-deep leading-relaxed">{s.text}</p>
                   </li>
                 );
               })}
@@ -1389,7 +1389,7 @@ function HabitCard({
                     className="min-w-[40px] flex-1"
                     label={`Progres ${habit.name} hari ini`}
                   />
-                  <span className="shrink-0 text-xs text-muted-foreground tabular">
+                  <span className="min-w-0 truncate text-xs text-muted-foreground tabular">
                     {formatNumber(log.value ?? 0, 1)}/{formatNumber(habit.unitTarget, 1)}
                   </span>
                 </span>
@@ -1628,7 +1628,7 @@ function HabitDetailDrawer({
             <div className="min-w-0 flex-1">
               <DrawerTitle className="text-lg font-bold leading-tight truncate">{habit.name}</DrawerTitle>
               <div className="mt-1.5 flex items-center gap-1.5 flex-wrap">
-                <span className="text-xs text-muted-foreground">
+                <span className="min-w-0 truncate text-xs text-muted-foreground">
                   {catMeta.label} · {timeMeta.label}
                 </span>
                 {habit.archived && <Pill tone="stone">Diarsipkan</Pill>}
@@ -1654,7 +1654,10 @@ function HabitDetailDrawer({
                 <Link2 className="h-4 w-4 text-gold-deep mt-0.5 shrink-0" />
                 <div className="min-w-0">
                   <p className="text-xs font-bold uppercase tracking-wide text-muted-foreground">Habit stacking</p>
-                  <p className="font-script text-lg leading-snug text-gold-deep">
+                  <p
+                    className="font-script text-lg leading-snug text-gold-deep line-clamp-3 break-words"
+                    title={`Setelah ${habit.stackAfter}, saya akan ${habit.name}.`}
+                  >
                     Setelah {habit.stackAfter}, saya akan {habit.name}.
                   </p>
                 </div>
@@ -1803,7 +1806,7 @@ function HabitDetailDrawer({
                 <p className="text-xs font-bold uppercase tracking-wide text-muted-foreground">
                   Progres hari ini
                 </p>
-                <span className="text-xs font-semibold text-muted-foreground tabular">
+                <span className="min-w-0 truncate text-right text-xs font-semibold text-muted-foreground tabular">
                   target {formatNumber(habit.unitTarget ?? 0, 1)} {habit.unitLabel}
                 </span>
               </div>
@@ -1827,7 +1830,7 @@ function HabitDetailDrawer({
                   <Minus className="h-4 w-4" />
                 </button>
                 <div className="text-center min-w-0 flex-1">
-                  <p className="text-2xl font-bold tabular text-garden-deep leading-none">
+                  <p className="text-2xl font-bold tabular text-garden-deep leading-tight break-words line-clamp-2">
                     {formatNumber(log?.value ?? 0, 1)}
                     <span className="text-sm font-semibold text-muted-foreground">
                       {" "}
@@ -1875,7 +1878,7 @@ function HabitDetailDrawer({
                 Riwayat 30 hari
               </p>
               {isMeasured && (
-                <span className="text-xs text-muted-foreground tabular">
+                <span className="min-w-0 truncate text-right text-xs text-muted-foreground tabular">
                   target {formatNumber(habit.unitTarget ?? 0, 1)} {habit.unitLabel}/hari
                 </span>
               )}

@@ -392,7 +392,7 @@ export default function AddTransactionSheet({
                     </div>
                     ) : (
                     categoryOptions.map((c) => (
-                      <SelectItem key={c} value={c}>
+                      <SelectItem key={c} value={c} className="break-words">
                         {catLabel(c)}
                       </SelectItem>
                     ))
@@ -463,9 +463,9 @@ export default function AddTransactionSheet({
                     const Icon = WALLET_TYPE_ICON[w.type] ?? Banknote;
                     return (
                       <SelectItem key={w.id} value={w.id}>
-                        <span className="flex items-center gap-2">
-                          <Icon className="h-3.5 w-3.5 text-muted-foreground" />
-                          {w.name}
+                        <span className="flex min-w-0 items-center gap-2">
+                          <Icon className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
+                          <span className="truncate">{w.name}</span>
                         </span>
                       </SelectItem>
                     );
@@ -490,9 +490,9 @@ export default function AddTransactionSheet({
                       const Icon = WALLET_TYPE_ICON[w.type] ?? Banknote;
                       return (
                         <SelectItem key={w.id} value={w.id}>
-                          <span className="flex items-center gap-2">
-                            <Icon className="h-3.5 w-3.5 text-muted-foreground" />
-                            {w.name}
+                          <span className="flex min-w-0 items-center gap-2">
+                            <Icon className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
+                            <span className="truncate">{w.name}</span>
                           </span>
                         </SelectItem>
                       );
@@ -527,6 +527,7 @@ export default function AddTransactionSheet({
                 placeholder="cth. Makan siang, bensin, Netflix"
                 className="min-h-[44px]"
                 enterKeyHint="done"
+                maxLength={140}
               />
             </div>
 

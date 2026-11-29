@@ -556,7 +556,7 @@ function WorkoutTab({
           {deloadExercise && (
             <li className="flex items-start gap-2 rounded-xl bg-clay-soft p-2.5">
               <AlertTriangle className="h-4 w-4 text-clay-deep shrink-0 mt-0.5" />
-              <span className="text-sm text-clay-deep leading-snug">
+              <span className="min-w-0 break-words text-sm text-clay-deep leading-snug">
                 <span className="font-bold">{deloadExercise}</span> tidak naik beban dalam 3 sesi terakhir — pertimbangkan
                 sesi deload (turunkan volume sekitar 30%).
               </span>
@@ -955,7 +955,7 @@ const WorkoutHistoryCard = React.memo(function WorkoutHistoryCard({ workout: w }
           <AlertDialogContent className="max-w-[320px]">
             <AlertDialogHeader>
               <AlertDialogTitle>Hapus latihan ini?</AlertDialogTitle>
-              <AlertDialogDescription>
+              <AlertDialogDescription className="break-words">
                 Sesi &ldquo;{w.title ?? meta.label}&rdquo; pada {formatDateID(w.date)} akan dihapus permanen.
               </AlertDialogDescription>
             </AlertDialogHeader>
@@ -1498,7 +1498,7 @@ function NutritionTab({ workouts = [] }: { workouts?: Workout[] }) {
                             <AlertDialogContent className="max-w-[320px]">
                               <AlertDialogHeader>
                                 <AlertDialogTitle>Hapus catatan asupan ini?</AlertDialogTitle>
-                                <AlertDialogDescription>
+                                <AlertDialogDescription className="break-words">
                                   Catatan &ldquo;{e.name}&rdquo; akan dihapus permanen dan tidak bisa dikembalikan.
                                 </AlertDialogDescription>
                               </AlertDialogHeader>
@@ -1552,7 +1552,10 @@ function NutritionTab({ workouts = [] }: { workouts?: Workout[] }) {
               <div key={col.title}>
                 <p className="mb-1 text-xs font-semibold text-muted-foreground">{col.title}</p>
                 <MiniBars
-                  data={trend7.map((d, i) => ({ label: d.label, value: col.values[i] }))}
+                  /* Audit teks mobile: kolom makro hanya ±103px → 7 sel label
+                     ±14px; nama hari penuh ("Sen") tak muat. Pakai inisial hari,
+                     setiap 2 sel — padat tanpa tabrakan. */
+                  data={trend7.map((d, i) => ({ label: d.label.slice(0, 1), value: col.values[i] }))}
                   height={44}
                   color={col.color}
                   labelEvery={2}
@@ -1997,7 +2000,7 @@ function BodyTab({
               )}
             </div>
             {todayCheckin.note && (
-              <p className="mt-2 rounded-xl bg-secondary/70 px-3 py-2.5 text-xs italic text-muted-foreground">
+              <p className="mt-2 break-words line-clamp-3 rounded-xl bg-secondary/70 px-3 py-2.5 text-xs italic text-muted-foreground">
                 &ldquo;{todayCheckin.note}&rdquo;
               </p>
             )}

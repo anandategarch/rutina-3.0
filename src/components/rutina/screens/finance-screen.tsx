@@ -480,8 +480,8 @@ const TxRow = React.memo(function TxRow({
         </div>
         <div className="mt-0.5 flex items-center gap-1.5 text-xs text-muted-foreground">
           {!isTransfer && (
-            <Pill tone={catTone} className="px-1.5 py-0.5">
-              {catLabel(t.category)}
+            <Pill tone={catTone} className="min-w-0 max-w-[55%] px-1.5 py-0.5">
+              <span className="truncate">{catLabel(t.category)}</span>
             </Pill>
           )}
           <span className="min-w-0 truncate">
@@ -512,7 +512,7 @@ const TxRow = React.memo(function TxRow({
         <AlertDialogContent>
           <AlertDialogHeader>
             <AlertDialogTitle>Hapus transaksi ini?</AlertDialogTitle>
-            <AlertDialogDescription>
+            <AlertDialogDescription className="break-words">
               Transaksi &quot;{t.note ?? catLabel(t.category)}&quot; ({formatRupiah(t.amount)}) akan dihapus
               permanen dan saldo dompet akan disesuaikan.
             </AlertDialogDescription>
@@ -1241,18 +1241,18 @@ export default function FinanceScreen() {
         {/* ============ StatTile bulan berjalan + mini bar 7 hari ============ */}
         <div className="grid grid-cols-3 gap-3 rise-in rise-in-1">
           <StatTile
-            label="Pemasukan"
+            label="Masuk"
             value={formatRupiah(monthTotals.income, { compact: true })}
-            sub="Bulan ini"
+            sub="Pemasukan bulan ini"
             icon={<TrendingUp className="h-3.5 w-3.5" />}
             tone="vault"
             valueClassName="text-lg"
             chart={<MiniBars data={last7IncomeBars} height={26} showLabels={false} color={SAGE} highlightIndex={6} />}
           />
           <StatTile
-            label="Pengeluaran"
+            label="Keluar"
             value={formatRupiah(monthTotals.expense, { compact: true })}
-            sub="Bulan ini"
+            sub="Pengeluaran bulan ini"
             icon={<TrendingDown className="h-3.5 w-3.5" />}
             tone="vault"
             valueClassName="text-lg"
@@ -1556,7 +1556,7 @@ export default function FinanceScreen() {
                         <AlertDialogContent>
                           <AlertDialogHeader>
                             <AlertDialogTitle>Hapus anggaran ini?</AlertDialogTitle>
-                            <AlertDialogDescription>
+                            <AlertDialogDescription className="break-words">
                               Anggaran {catLabel(b.category)} dengan limit {formatRupiah(b.monthlyLimit)} akan dihapus
                               permanen.
                             </AlertDialogDescription>
@@ -1577,10 +1577,10 @@ export default function FinanceScreen() {
                     </div>
                     <div className="pl-9">
                       <div className="mb-1 flex items-baseline justify-between gap-2 text-xs tabular text-muted-foreground">
-                        <span>
+                        <span className="min-w-0 truncate">
                           {formatRupiah(b.spent ?? 0)} <span>/ {formatRupiah(b.monthlyLimit)}</span>
                         </span>
-                        <span className={cn("font-bold", sisa < 0 ? "text-clay" : "text-primary")}>
+                        <span className={cn("shrink-0 font-bold", sisa < 0 ? "text-clay" : "text-primary")}>
                           Sisa {formatRupiah(sisa, { compact: true })}
                         </span>
                       </div>
@@ -1655,7 +1655,7 @@ export default function FinanceScreen() {
                         <Icon className="h-3.5 w-3.5 shrink-0 text-vault-deep" />
                         <span className="truncate text-sm font-bold">{g.name}</span>
                       </div>
-                      <div className="mt-0.5 text-xs tabular text-muted-foreground">
+                      <div className="mt-0.5 truncate text-xs tabular text-muted-foreground">
                         {formatRupiah(g.currentAmount)} <span>/ {formatRupiah(g.targetAmount)}</span>
                       </div>
                       {g.deadline && (
@@ -1899,7 +1899,7 @@ export default function FinanceScreen() {
                     <Icon
                       className={cn("mt-0.5 h-4 w-4 shrink-0", ins.tone === "sage" ? "text-sage-deep" : "text-clay")}
                     />
-                    <p className="text-sm leading-relaxed text-foreground/90">{ins.text}</p>
+                    <p className="min-w-0 break-words text-sm leading-relaxed text-foreground/90">{ins.text}</p>
                   </div>
                 );
               })}
@@ -1980,7 +1980,7 @@ export default function FinanceScreen() {
                   </SelectTrigger>
                   <SelectContent>
                     {reconWallets.map((w) => (
-                      <SelectItem key={w.id} value={w.id}>
+                      <SelectItem key={w.id} value={w.id} className="break-words">
                         {w.name}
                       </SelectItem>
                     ))}
@@ -2026,7 +2026,7 @@ export default function FinanceScreen() {
       <Drawer open={!!editBudget} onOpenChange={(o) => !o && setEditBudget(null)}>
         <DrawerContent className="flex flex-col h-auto max-h-[85dvh] rounded-t-2xl">
           <DrawerHeader className="px-4 text-left">
-            <DrawerTitle>Limit {editBudget ? catLabel(editBudget.category) : ""}</DrawerTitle>
+            <DrawerTitle className="break-words">Limit {editBudget ? catLabel(editBudget.category) : ""}</DrawerTitle>
             <DrawerDescription>Atur batas pengeluaran bulanan untuk kategori ini.</DrawerDescription>
           </DrawerHeader>
           <div className="flex flex-1 min-h-0 flex-col">
@@ -2048,7 +2048,7 @@ export default function FinanceScreen() {
         <DrawerContent className="flex flex-col h-auto max-h-[85dvh] rounded-t-2xl">
           <DrawerHeader className="px-4 text-left">
             <DrawerTitle>Tambah Dana</DrawerTitle>
-            <DrawerDescription>
+            <DrawerDescription className="break-words">
               {contribGoal
                 ? `${contribGoal.name} — saat ini ${formatRupiah(contribGoal.currentAmount)} dari ${formatRupiah(contribGoal.targetAmount)}.`
                 : ""}

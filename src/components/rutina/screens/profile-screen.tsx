@@ -280,7 +280,7 @@ export default function ProfileScreen() {
                 <p className="text-xs text-muted-foreground mt-0.5">Penghuni Rutina 3.0</p>
                 <div className="mt-3 rounded-xl bg-sage-soft border border-sage/20 px-4 py-3">
                   <p className="text-xs font-bold uppercase tracking-widest text-sage-deep mb-1">Suara Identitas</p>
-                  <p className="font-script text-lg leading-snug text-foreground">
+                  <p className="break-words font-script text-lg leading-snug text-foreground">
                     &ldquo;{profile.identityVoice}&rdquo;
                   </p>
                 </div>
@@ -554,6 +554,7 @@ export default function ProfileScreen() {
                   onChange={(e) => setEditVoice(e.target.value)}
                   placeholder="Aku adalah orang yang ..."
                   className="min-h-24 resize-none"
+                  maxLength={200}
                 />
                 <p className="text-xs text-muted-foreground">
                   Kalimat ini tampil sebagai pengingat siapa dirimu — baca setiap pagi.
@@ -702,8 +703,8 @@ export default function ProfileScreen() {
         <AlertDialogContent>
           <AlertDialogHeader>
             <AlertDialogTitle>Pulihkan Data?</AlertDialogTitle>
-            <AlertDialogDescription>
-              Berkas &ldquo;{pendingImport?.name ?? "cadangan"}&rdquo; akan menimpa SELURUH data saat ini — kebiasaan, log,
+            <AlertDialogDescription className="break-words">
+              Berkas &ldquo;<span className="break-all">{pendingImport?.name ?? "cadangan"}</span>&rdquo; akan menimpa SELURUH data saat ini — kebiasaan, log,
               latihan, transaksi, jurnal, check-in, dan tabungan diganti dengan isi cadangan. Tindakan ini tidak dapat
               dibatalkan.
             </AlertDialogDescription>

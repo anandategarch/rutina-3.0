@@ -82,11 +82,11 @@ export function SectionCard({
         <div className="flex items-center gap-2 mb-3">
           {icon}
           {title && (
-            <h2 className={cn("text-sm font-bold tracking-wide uppercase", tone ? toneText[tone] : "text-foreground")}>
+            <h2 className={cn("min-w-0 flex-1 truncate text-sm font-bold tracking-wide uppercase", tone ? toneText[tone] : "text-foreground")}>
               {title}
             </h2>
           )}
-          {action && <div className="ml-auto">{action}</div>}
+          {action && <div className="ml-auto shrink-0">{action}</div>}
         </div>
       )}
       {children}
@@ -132,8 +132,8 @@ export function StatTile({
   return (
     <div className={cn("rounded-xl p-4 min-w-0 shadow-soft", t.bg, className)}>
       <div className="flex items-center gap-1.5 mb-1">
-        {icon && <span className={t.fg}>{icon}</span>}
-        <span className={cn("text-xs font-semibold uppercase tracking-wide leading-tight", t.fg)}>{label}</span>
+        {icon && <span className={cn(t.fg, "shrink-0")}>{icon}</span>}
+        <span className={cn("min-w-0 truncate text-xs font-semibold uppercase tracking-wide leading-tight", t.fg)}>{label}</span>
       </div>
       {/* break-words bukan truncate (bento #39 "content fits cards"): nilai
           uang 3-kolom boleh lipat ke baris kedua alih-alih terpotong "…" */}
@@ -171,8 +171,8 @@ export function EmptyState({
           {icon}
         </div>
       )}
-      <p className="font-semibold text-foreground text-sm">{title}</p>
-      {description && <p className="text-sm text-muted-foreground mt-1 max-w-[260px] leading-relaxed">{description}</p>}
+      <p className="font-semibold text-foreground text-sm break-words">{title}</p>
+      {description && <p className="text-sm text-muted-foreground mt-1 max-w-[260px] leading-relaxed break-words">{description}</p>}
       {action && <div className="mt-3">{action}</div>}
     </div>
   );
@@ -306,7 +306,7 @@ export function Pill({
   return (
     <span
       className={cn(
-        "inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-xs font-semibold",
+        "inline-flex min-w-0 max-w-full items-center gap-1 rounded-full px-2.5 py-1 text-xs font-semibold",
         t.bg,
         t.fg,
         className

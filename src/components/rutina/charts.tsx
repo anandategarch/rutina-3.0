@@ -267,12 +267,16 @@ export function MiniBars({
       {showLabels && (
         <div className="flex mt-1.5">
           {data.map((d, i) => (
+            /* Audit teks mobile: sel label WAJIB bisa menyusut (min-w-0) dan
+               terpotong ellipsis — label "12 Des" di grid 3 kolom (±103px per
+               grafik) dulu menolak menyusut & menabrak grafik sebelahnya.
+               Slot kosong dirender tanpa konten (bukan visibility:hidden) agar
+               lebar tetap terbagi rata flex-1 tanpa min-content. */
             <div
               key={i}
-              className="flex-1 text-center text-xs text-muted-foreground tabular"
-              style={{ visibility: i % labelEvery === 0 ? "visible" : "hidden" }}
+              className="flex-1 min-w-0 truncate text-center text-xs text-muted-foreground tabular"
             >
-              {d.label}
+              {i % labelEvery === 0 ? d.label : ""}
             </div>
           ))}
         </div>
@@ -811,7 +815,11 @@ export function RingStat({
           <span className="text-sm font-extrabold tabular">{value}</span>
         </div>
       </div>
-      {caption && <span className="text-xs font-medium text-muted-foreground text-center leading-tight">{caption}</span>}
+      {caption && (
+        <span className="max-w-full text-xs font-medium text-muted-foreground text-center leading-tight break-words line-clamp-2">
+          {caption}
+        </span>
+      )}
     </div>
   );
 }

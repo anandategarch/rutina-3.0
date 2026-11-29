@@ -989,7 +989,7 @@ function EntrySheet({ entry, onClose }: { entry: JournalEntry | null; onClose: (
                       )}
                     >
                       <Icon className="h-5 w-5" />
-                      <span className="text-xs font-semibold leading-none">{m.label}</span>
+                      <span className="truncate text-[11px] font-semibold leading-none">{m.label}</span>
                     </button>
                   );
                 })}
@@ -1031,7 +1031,7 @@ function EntrySheet({ entry, onClose }: { entry: JournalEntry | null; onClose: (
         <AlertDialogContent>
           <AlertDialogHeader>
             <AlertDialogTitle>Hapus catatan ini?</AlertDialogTitle>
-            <AlertDialogDescription>
+            <AlertDialogDescription className="break-words">
               Catatan &ldquo;{entry?.title || "Tanpa judul"}&rdquo; akan dihapus permanen.
             </AlertDialogDescription>
           </AlertDialogHeader>

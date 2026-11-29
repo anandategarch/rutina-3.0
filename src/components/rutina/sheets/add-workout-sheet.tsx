@@ -514,6 +514,7 @@ export default function AddWorkoutSheet({ open, onClose }: { open: boolean; onCl
                 onChange={(e) => setTitle(e.target.value)}
                 className="h-11"
                 enterKeyHint="next"
+                maxLength={60}
                 onKeyDown={enterFocusNext("wo-notes")}
               />
             </div>
