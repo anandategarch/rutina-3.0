@@ -18,8 +18,9 @@ export default function Error({
     console.error(error);
   }, [error]);
 
+  // #1 grid place-items-center: centering dua sumbu tanpa hack margin.
   return (
-    <main className="min-h-dvh w-full bg-background flex items-center justify-center p-6">
+    <main className="min-h-dvh w-full bg-background grid place-items-center p-6">
       {/* role=alert: kegagalan harus diumumkan ke screen reader (ux #44) */}
       <div role="alert" className="w-full max-w-sm rounded-3xl border border-border/70 bg-card p-6 text-center shadow-clay">
         <span className="mx-auto h-12 w-12 rounded-2xl bg-garden-soft text-garden-deep flex items-center justify-center">

@@ -2,8 +2,9 @@ import { Compass } from "lucide-react";
 import Link from "next/link";
 
 export default function NotFound() {
+  // #1 grid place-items-center: centering dua sumbu tanpa hack margin.
   return (
-    <main className="min-h-dvh w-full bg-background flex items-center justify-center p-6">
+    <main className="min-h-dvh w-full bg-background grid place-items-center p-6">
       <div className="w-full max-w-sm rounded-3xl border border-border/70 bg-card p-6 text-center shadow-clay">
         <span className="mx-auto h-12 w-12 rounded-2xl bg-secondary text-muted-foreground flex items-center justify-center">
           <Compass className="h-6 w-6" />

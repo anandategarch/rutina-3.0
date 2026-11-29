@@ -110,7 +110,7 @@ function BottomNav() {
   return (
     <nav
       aria-label="Navigasi utama"
-      className="absolute bottom-0 left-0 right-0 z-40 bg-card/95 backdrop-blur-lg border-t border-border/70"
+      className="absolute inset-x-0 bottom-0 z-40 bg-card/95 supports-[backdrop-filter]:bg-card/80 backdrop-blur-lg backdrop-saturate-150 border-t border-border/70"
     >
       <div className="grid grid-cols-5 items-end px-2 pb-1 mx-auto w-full max-w-[512px]">
         {TABS.slice(0, 2).map((t) => (

@@ -27,7 +27,7 @@ export function ScreenHeader({
     writer: "text-writer-deep",
   };
   return (
-    <header className="sticky top-0 z-30 bg-background/90 backdrop-blur-md pt-[max(0.75rem,env(safe-area-inset-top))] pb-2 px-4 border-b border-border/60">
+    <header className="sticky top-0 z-30 bg-background/95 supports-[backdrop-filter]:bg-background/75 backdrop-blur-md backdrop-saturate-150 pt-[max(0.75rem,env(safe-area-inset-top))] pb-2 px-4 border-b border-border/60">
       <div className="flex items-center gap-3">
         {onBack && (
           <button
@@ -77,7 +77,7 @@ export function SectionCard({
     clay: "text-clay-deep",
   };
   return (
-    <section className={cn("bg-card rounded-xl border border-border/70 shadow-clay p-4", className)}>
+    <section className={cn("bg-card rounded-xl border border-border/70 shadow-clay p-4 isolate", className)}>
       {(title || action) && (
         <div className="flex items-center gap-2 mb-3">
           {icon}
@@ -286,7 +286,9 @@ export function ProgressRing({
           }}
         />
       </svg>
-      <div className="absolute inset-0 flex items-center justify-center">{children}</div>
+      {/* #1 grid place-items-center: satu deklarasi meratakan overlay di
+          kedua sumbu (block + inline), aman utk konten dinamis dua baris. */}
+      <div className="absolute inset-0 grid place-items-center">{children}</div>
     </div>
   );
 }
