@@ -62,7 +62,8 @@ import type { JournalEntry } from "@/types/rutina";
 import { cn } from "@/lib/utils";
 import { invalidateAfterMutation } from "@/lib/rutina/queries";
 
-const FOLDERS = ["Umum", "Refleksi", "Ide", "Sorotan"];
+// Urut A-Z (permintaan produk); chip "Semua" tetap dipasang paling depan.
+const FOLDERS = ["Ide", "Refleksi", "Sorotan", "Umum"];
 const FOLDER_TONE: Record<string, "stone" | "writer" | "studio" | "garden"> = {
   Umum: "stone",
   Refleksi: "writer",

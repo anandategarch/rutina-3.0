@@ -262,11 +262,13 @@ export default function AddHabitSheet({
                   <SelectValue placeholder="Pilih kategori" />
                 </SelectTrigger>
                 <SelectContent>
-                  {Object.entries(HABIT_CATEGORY_META).map(([key, meta]) => (
-                    <SelectItem key={key} value={key}>
-                      {meta.label}
-                    </SelectItem>
-                  ))}
+                  {Object.entries(HABIT_CATEGORY_META)
+                    .sort((a, b) => a[1].label.localeCompare(b[1].label, "id"))
+                    .map(([key, meta]) => (
+                      <SelectItem key={key} value={key}>
+                        {meta.label}
+                      </SelectItem>
+                    ))}
                 </SelectContent>
               </Select>
             </div>

@@ -106,11 +106,15 @@ export default function AddWorkoutSheet({ open, onClose }: { open: boolean; onCl
   const filteredExercises: ExerciseItem[] = React.useMemo(() => {
     const all = exercisesQuery.data?.exercises ?? [];
     const q = exSearch.trim().toLowerCase();
-    return all.filter((e) => {
-      const okGroup = muscleFilter ? e.muscleGroup === muscleFilter : true;
-      const okSearch = q.length > 0 ? e.name.toLowerCase().includes(q) : true;
-      return okGroup && okSearch;
-    });
+    // Urut nama A-Z (permintaan produk: semua daftar pemilihan terurut a-z)
+    // — label kelompok otot tetap tampil di baris kedua tiap item.
+    return all
+      .filter((e) => {
+        const okGroup = muscleFilter ? e.muscleGroup === muscleFilter : true;
+        const okSearch = q.length > 0 ? e.name.toLowerCase().includes(q) : true;
+        return okGroup && okSearch;
+      })
+      .sort((a, b) => a.name.localeCompare(b.name, "id"));
   }, [exercisesQuery.data, exSearch, muscleFilter]);
 
   const addExercise = (e: ExerciseItem) => {

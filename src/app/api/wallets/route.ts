@@ -40,8 +40,9 @@ function computeBalance(
 export async function GET() {
   try {
     const [wallets, txs] = await Promise.all([
-      // Urutan tetap by id: cuid mempertahankan urutan pembuatan (perilaku lama dipertahankan).
-      db.wallet.findMany({ orderBy: { id: "asc" } }),
+      // Urut nama A-Z (permintaan produk: semua dropdown terurut a-z).
+      // Dompet default di lembar transaksi = dompet pertama abjad.
+      db.wallet.findMany({ orderBy: { name: "asc" } }),
       db.transaction.findMany({
         select: { type: true, amount: true, walletId: true, toWalletId: true },
       }),

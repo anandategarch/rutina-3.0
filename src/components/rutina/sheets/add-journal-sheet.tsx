@@ -20,7 +20,8 @@ import { invalidateAfterMutation } from "@/lib/rutina/queries";
 import { cn } from "@/lib/utils";
 import ConfirmDiscard from "@/components/rutina/sheets/confirm-discard";
 
-const FOLDERS = ["Umum", "Refleksi", "Ide", "Sorotan"];
+// Urut A-Z (permintaan produk); "Umum" tetap folder default pilihan awal.
+const FOLDERS = ["Ide", "Refleksi", "Sorotan", "Umum"];
 
 export const JOURNAL_MOODS = [
   { key: "great", label: "Luar biasa", icon: Laugh },

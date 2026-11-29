@@ -1934,9 +1934,9 @@ export default function FinanceScreen() {
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
-                    <SelectItem value="cash">Tunai</SelectItem>
                     <SelectItem value="bank">Bank</SelectItem>
                     <SelectItem value="ewallet">E-Wallet</SelectItem>
+                    <SelectItem value="cash">Tunai</SelectItem>
                   </SelectContent>
                 </Select>
               </div>
