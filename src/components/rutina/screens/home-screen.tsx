@@ -11,7 +11,6 @@ import {
   ArchiveRestore,
   NotebookText,
   BarChart3,
-  ChevronLeft,
   ChevronRight,
   Quote as QuoteIcon,
   BookmarkPlus,
@@ -78,19 +77,17 @@ export default function HomeScreen() {
   const setPage = useRutinaStore((s) => s.setPage);
   const openTransactionSheet = useRutinaStore((s) => s.openTransactionSheet);
   const openJournalSheet = useRutinaStore((s) => s.openJournalSheet);
-  const [selectedDate, setSelectedDate] = React.useState(todayStr());
 
   // ux-guidelines #84 & #115 (progressive disclosure): kembalikan agenda ke
-  // mode preview setiap tanggal berganti, agar daftar tak meledak jadi 20 baris.
+  // mode preview saat payload baru datang, agar daftar tak meledak jadi 20 baris.
   const [showAllAgenda, setShowAllAgenda] = React.useState(false);
-  React.useEffect(() => {
-    setShowAllAgenda(false);
-  }, [selectedDate]);
 
   const { data, isLoading, isError, error: homeError, refetch, isSuccess: homeSuccess } = useQuery({
-    // audit B2-H2: tanggal terpilih masuk query key — ganti tanggal = refetch beranda
-    queryKey: ["home", selectedDate],
-    queryFn: () => rutinaApi.home(selectedDate),
+    // Beranda selalu hari ini WIB — pemilih tanggal & progres tabungan dihapus
+    // (permintaan produk): agenda ringkas fokus "hari ini", intensitas misi
+    // tetap rolling 7 hari dari payload.
+    queryKey: ["home"],
+    queryFn: () => rutinaApi.home(),
   });
 
   // Data pendukung visual (cache dibagikan dengan layar Statistik/Keuangan) —
@@ -117,27 +114,27 @@ export default function HomeScreen() {
     queryFn: rutinaApi.budgets,
     enabled: secondaryEnabled,
   });
-  const goalsQuery = useQuery({
-    queryKey: ["goals"],
-    queryFn: rutinaApi.goals,
-    enabled: secondaryEnabled,
-  });
+  // permintaan produk: ring "Progres tabungan" dihapus dari Beranda —
+  // progres tujuan cukup dilihat di tab Keuangan (kartu Tujuan Tabungan),
+  // sehingga query goals tidak lagi dibutuhkan di layar ini.
 
   const checkMutation = useMutation({
+    // Tanggal aktif selalu "hari ini" dari payload — mutasi hanya bisa dipicu
+    // dari baris agenda yang render setelah data tersedia.
     mutationFn: ({ id, value }: { id: string; value?: number }) =>
-      rutinaApi.checkHabit(id, selectedDate, value),
+      rutinaApi.checkHabit(id, data?.today ?? todayStr(), value),
     onMutate: async ({ id, value }) => {
-      await qc.cancelQueries({ queryKey: ["home", selectedDate] });
-      const prev = qc.getQueryData<HomePayload>(["home", selectedDate]);
-      // Optimistic: toggle log pada tanggal yang dipilih di payload home
-      qc.setQueryData<HomePayload>(["home", selectedDate], (old) => {
+      await qc.cancelQueries({ queryKey: ["home"] });
+      const prev = qc.getQueryData<HomePayload>(["home"]);
+      // Optimistic: toggle log hari ini di payload home
+      qc.setQueryData<HomePayload>(["home"], (old) => {
         if (!old) return old;
         return {
           ...old,
           agenda: old.agenda.map((a) => {
             if (a.habit.id !== id) return a;
             const logs = [...(a.habit.logs ?? [])];
-            const idx = logs.findIndex((l) => l.date === selectedDate);
+            const idx = logs.findIndex((l) => l.date === old.today);
             if (idx >= 0) {
               const existing = logs[idx];
               if (
@@ -160,18 +157,17 @@ export default function HomeScreen() {
               logs.push({
                 id: `optimistic-${a.habit.id}`,
                 habitId: a.habit.id,
-                date: selectedDate,
+                date: old.today,
                 status: "done",
                 value: nextValue,
                 note: null,
               });
             }
-            const dayLog = logs.find((l) => l.date === selectedDate) ?? null;
+            const dayLog = logs.find((l) => l.date === old.today) ?? null;
             return {
               ...a,
               habit: { ...a.habit, logs },
-              // field `log` bawaan payload hanya berlaku untuk hari ini
-              log: selectedDate === old.today ? dayLog : a.log,
+              log: dayLog,
             };
           }),
         };
@@ -179,7 +175,7 @@ export default function HomeScreen() {
       return { prev };
     },
     onError: (e: Error, _vars, ctx) => {
-      if (ctx?.prev) qc.setQueryData(["home", selectedDate], ctx.prev);
+      if (ctx?.prev) qc.setQueryData(["home"], ctx.prev);
       toast.error(e.message);
     },
     onSettled: () => {
@@ -221,7 +217,6 @@ export default function HomeScreen() {
     cashflowBars,
     cashflowTodayIdx,
     topBudget,
-    topGoals,
   } = React.useMemo(() => {
     const dd = data as HomePayload | undefined;
     // rolling 7 hari berakhir hari ini
@@ -267,14 +262,10 @@ export default function HomeScreen() {
       topBudget: [...(budgetsQuery.data?.budgets ?? [])]
         .filter((b) => b.monthlyLimit > 0)
         .sort((a, b) => (b.spent ?? 0) / b.monthlyLimit - (a.spent ?? 0) / a.monthlyLimit)[0],
-      topGoals: [...(goalsQuery.data?.goals ?? [])]
-        .filter((g) => g.targetAmount > 0)
-        .sort((a, b) => b.currentAmount / b.targetAmount - a.currentAmount / a.targetAmount)
-        .slice(0, 3),
     };
-    // selectedDate tidak dibaca blok ini (rolling 7 hari memakai dd.today
-    // dari payload), jadi tidak masuk deps — hitungan kalender mengikuti data.
-  }, [data, statsQuery.data, budgetsQuery.data, goalsQuery.data]);
+    // Rolling 7 hari memakai dd.today dari payload — hitungan kalender
+    // mengikuti data, bukan state tanggal lokal.
+  }, [data, statsQuery.data, budgetsQuery.data]);
 
   if (isError && !data) {
     return (
@@ -294,24 +285,22 @@ export default function HomeScreen() {
 
   const d = data as HomePayload;
   const profile = d.profile;
+  // Agenda selalu "hari ini" (WIB) — filter jadwal dw-hari sesuai hari ini.
   const agenda = d.agenda.filter(
     (a) =>
       a.habit.scheduleType === "daily" ||
-      a.habit.daysOfWeek.split(",").map(Number).includes(parseDateStr(selectedDate).getDay())
+      a.habit.daysOfWeek.split(",").map(Number).includes(parseDateStr(d.today).getDay())
   );
-  const agendaForSelected = agenda;
-  // Log milik tanggal terpilih (payload server hanya menyertakan `log` untuk hari ini)
+  // Log milik hari ini (payload server menyertakan `log` untuk tanggal diminta)
   const dayLogOf = (a: (typeof agenda)[number]) =>
-    a.habit.logs?.find((l) => l.date === selectedDate) ?? null;
-  const doneForSelected = agendaForSelected.filter((a) => {
+    a.habit.logs?.find((l) => l.date === d.today) ?? null;
+  const doneForSelected = agenda.filter((a) => {
     const dayLog = dayLogOf(a);
     return dayLog?.status === "done" || (a.habit.unitTarget && (dayLog?.value ?? 0) >= a.habit.unitTarget);
   }).length;
 
-  const isTodaySelected = selectedDate === d.today;
-
   const grouped: Record<string, typeof agenda> = { morning: [], afternoon: [], evening: [], anytime: [] };
-  agendaForSelected.forEach((a) => grouped[a.habit.timeOfDay]?.push(a));
+  agenda.forEach((a) => grouped[a.habit.timeOfDay]?.push(a));
   const groupLabels: { key: string; label: string }[] = [
     { key: "morning", label: "Pagi" },
     { key: "afternoon", label: "Siang" },
@@ -321,8 +310,8 @@ export default function HomeScreen() {
 
   // Preview daftar untuk render saja (ux-guidelines #84, #115): saat collapsed
   // dibatasi kuota total & per kelompok (urutan Pagi→Siang→Malam→Kapan saja),
-  // saat expanded tampilkan semua. `agendaForSelected` & `grouped` penuh tetap
-  // dipakai ring misi / done count / server missions.
+  // saat expanded tampilkan semua. `agenda` & `grouped` penuh tetap dipakai
+  // ring misi / done count / server missions.
   let agendaQuota = AGENDA_PREVIEW_TOTAL;
   const agendaPreviewGroups = groupLabels
     .map((g) => {
@@ -436,8 +425,8 @@ export default function HomeScreen() {
             className="press bento-tile row-span-3 bg-card rounded-xl border border-border/70 shadow-soft p-4 flex flex-col items-center justify-center"
           >
             <RingStat
-              progress={agendaForSelected.length ? doneForSelected / agendaForSelected.length : 0}
-              value={`${doneForSelected}/${agendaForSelected.length}`}
+              progress={agenda.length ? doneForSelected / agenda.length : 0}
+              value={`${doneForSelected}/${agenda.length}`}
               caption="misi hari ini"
               size={104}
               stroke={10}
@@ -542,7 +531,7 @@ export default function HomeScreen() {
           className="absolute -top-2.5 left-1/2 -translate-x-1/2 -rotate-2 h-5 w-24 rounded-sm bg-gold-soft/80 border border-border/60 shadow-soft pointer-events-none"
         />
         <SectionCard
-          title={isTodaySelected ? "Agenda Hari Ini" : `Agenda ${formatDateID(selectedDate)}`}
+          title="Agenda Hari Ini"
           tone="garden"
           icon={<Target className="h-4 w-4 text-garden-deep" />}
           action={
@@ -554,7 +543,7 @@ export default function HomeScreen() {
             </button>
           }
         >
-          {agendaForSelected.length === 0 ? (
+          {agenda.length === 0 ? (
             <EmptyState
               icon={<Target className="h-6 w-6" />}
               illustration={<IlloSproutMission className="mx-auto" />}
@@ -592,7 +581,6 @@ export default function HomeScreen() {
                             key={a.habit.id}
                             habit={a.habit}
                             log={dayLog}
-                            isToday={isTodaySelected}
                             checking={checkMutation.isPending && checkMutation.variables?.id === a.habit.id}
                             onCheck={(value) => checkMutation.mutate({ id: a.habit.id, value })}
                           />
@@ -604,8 +592,8 @@ export default function HomeScreen() {
               })}
               {/* ux-guidelines #84 & #115: disclosure "+n" — buka sisa agenda / lipat kembali */}
               <ShowAllToggle
-                total={agendaForSelected.length}
-                visibleCount={showAllAgenda ? agendaForSelected.length : Math.min(agendaForSelected.length, AGENDA_PREVIEW_TOTAL)}
+                total={agenda.length}
+                visibleCount={showAllAgenda ? agenda.length : Math.min(agenda.length, AGENDA_PREVIEW_TOTAL)}
                 expanded={showAllAgenda}
                 onToggle={() => setShowAllAgenda((v) => !v)}
                 controlsId="agenda-hari-ini-list"
@@ -622,54 +610,12 @@ export default function HomeScreen() {
         </SectionCard>
       </div>
 
-      {/* ===== Calendar strip ===== */}
+      {/* ===== Intensitas misi (rolling 7 hari) ===== */}
+      {/* Pemilih tanggal (strip kalender) dihapus — permintaan produk: Beranda
+          fokus "hari ini"; riwayat per kebiasaan tetap ada di tab Kebiasaan. */}
       <div className="px-4 mt-4">
-        <div className="flex items-center justify-between gap-1">
-          <button
-            aria-label="Hari sebelumnya"
-            onClick={() => setSelectedDate(addDays(selectedDate, -1))}
-            className="press h-11 w-11 rounded-full bg-card border border-border flex items-center justify-center shrink-0"
-          >
-            <ChevronLeft className="h-4 w-4" />
-          </button>
-          <div
-            className="flex-1 grid grid-cols-7 gap-1"
-            data-audit-tap-exception="chip-kalender-7-kolom"
-          >
-            {stripDays.map((ds) => {
-              const active = ds === selectedDate;
-              const isToday = ds === d.today;
-              return (
-                <button
-                  key={ds}
-                  onClick={() => setSelectedDate(ds)}
-                  className={cn(
-                    "press relative w-full flex flex-col items-center py-2 rounded-xl min-h-[52px] justify-center border after:content-[''] after:absolute after:inset-y-0 after:-left-2 after:-right-2",
-                    active
-                      ? "bg-gold text-white border-gold shadow-soft"
-                      : "bg-card border-border/60 text-foreground"
-                  )}
-                >
-                  <span className={cn("text-xs font-semibold", active ? "text-white/95" : "text-muted-foreground")}>
-                    {dayName(ds, true)}
-                  </span>
-                  <span className={cn("text-sm font-bold tabular", isToday && !active && "text-gold")}>
-                    {ds.slice(8)}
-                  </span>
-                </button>
-              );
-            })}
-          </div>
-          <button
-            aria-label="Hari berikutnya"
-            onClick={() => setSelectedDate(addDays(selectedDate, 1))}
-            className="press h-11 w-11 rounded-full bg-card border border-border flex items-center justify-center shrink-0"
-          >
-            <ChevronRight className="h-4 w-4" />
-          </button>
-        </div>
         {statsQuery.data && (
-          <div className="mt-2">
+          <div>
             <p className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground mb-1">
               Intensitas misi · 7 hari terakhir
             </p>
@@ -721,23 +667,6 @@ export default function HomeScreen() {
                 <p className="text-xs text-muted-foreground mt-1.5 tabular">
                   {formatRupiah(topBudget.spent ?? 0)} dari {formatRupiah(topBudget.monthlyLimit)} limit bulanan
                 </p>
-              </div>
-            )}
-            {d.highlight.kind === "goal" && topGoals.length > 0 && (
-              <div className="relative mt-3 rounded-xl bg-card p-3 shadow-soft">
-                <p className="text-xs font-bold text-muted-foreground uppercase tracking-wide">Progres tabungan</p>
-                <div className="flex gap-3 mt-2 overflow-x-auto no-scrollbar">
-                  {topGoals.map((g) => (
-                    <RingStat
-                      key={g.id}
-                      size={56}
-                      stroke={6}
-                      progress={g.currentAmount / g.targetAmount}
-                      value={`${Math.round((g.currentAmount / g.targetAmount) * 100)}%`}
-                      caption={g.name}
-                    />
-                  ))}
-                </div>
               </div>
             )}
           </div>
@@ -1029,13 +958,11 @@ const DayCloseRow = React.memo(function DayCloseRow({
 const AgendaRow = React.memo(function AgendaRow({
   habit,
   log,
-  isToday,
   checking,
   onCheck,
 }: {
   habit: Habit;
   log: import("@/types/rutina").HabitLog | null;
-  isToday: boolean;
   /** Guard dobel-ketuk: true saat mutasi check baris ini sedang berjalan
       (pola sama dengan habits-screen) agar tap cepat 2× tidak toggle maju-mundur. */
   checking: boolean;
@@ -1048,8 +975,6 @@ const AgendaRow = React.memo(function AgendaRow({
   const done =
     log?.status === "done" || (habit.unitTarget !== null && (log?.value ?? 0) >= (habit.unitTarget ?? Infinity));
   const isMeasured = habit.unitTarget !== null;
-  // Baris tanggal lampau hanya dibaca: pencatatan hanya diizinkan untuk hari ini
-  const locked = !isToday;
 
   // motion rule check-pop (ux #119): aksen pop sekali per aksi sukses — check
   // jadi done atau +step menaikkan nilai. Counter lokal pendek-umur di-increment
@@ -1103,10 +1028,9 @@ const AgendaRow = React.memo(function AgendaRow({
           onClick={incr}
           aria-label={`Tambah progres ${habit.name}`}
           className={cn(
-            "press h-11 min-w-11 px-2 rounded-xl bg-garden text-white font-bold text-sm flex items-center justify-center gap-1 disabled:opacity-50",
-            locked && !done && "opacity-60"
+            "press h-11 min-w-11 px-2 rounded-xl bg-garden text-white font-bold text-sm flex items-center justify-center gap-1 disabled:opacity-50"
           )}
-          disabled={done || locked || checking}
+          disabled={done || checking}
         >
           {/* motion rule check-pop: key=pop → remount span → pop sekali per aksi */}
           <span key={pop} className={cn("inline-flex items-center justify-center", pop > 0 && "check-pop")}>
@@ -1119,10 +1043,9 @@ const AgendaRow = React.memo(function AgendaRow({
           aria-label={`Tandai ${habit.name} selesai`}
           className={cn(
             "press h-11 w-11 rounded-xl flex items-center justify-center border-2 transition-colors disabled:opacity-60",
-            done ? "bg-garden border-garden text-white" : "border-input text-muted-foreground",
-            locked && !done && "opacity-60"
+            done ? "bg-garden border-garden text-white" : "border-input text-muted-foreground"
           )}
-          disabled={locked || checking}
+          disabled={checking}
         >
           {/* motion rule check-pop: key=pop → remount span → pop sekali per aksi */}
           <span key={pop} className={cn("inline-flex", pop > 0 && "check-pop")}>
@@ -1131,7 +1054,6 @@ const AgendaRow = React.memo(function AgendaRow({
         </button>
       )}
       {log?.status === "rest" && <Pill tone="gold">Jeda</Pill>}
-      {locked && !done && <Pill tone="stone">Hanya hari ini</Pill>}
     </div>
   );
 });
@@ -1140,7 +1062,7 @@ const AgendaRow = React.memo(function AgendaRow({
 
 // Skeleton beranda — meniru tata letak home asli (stacks/shadcn.csv #41:
 // skeleton matches content layout): header band, bento 2 kolom dengan satu
-// tile tinggi (row-span-3), kartu agenda 3 baris, strip kalender 7 pill,
+// tile tinggi (row-span-3), kartu agenda 3 baris, peta intensitas,
 // kartu rekap pekan. skeleton-shimmer menggantikan animate-pulse
 // (reduced-motion → latar statis, tanpa sweep).
 function HomeSkeleton() {
@@ -1167,16 +1089,6 @@ function HomeSkeleton() {
             <div className="h-14 rounded-xl bg-secondary skeleton-shimmer" />
           </div>
         </div>
-      </div>
-      {/* Strip kalender: tombol prev/next + 7 pill */}
-      <div className="px-4 mt-4 flex items-center gap-1">
-        <div className="h-11 w-11 shrink-0 rounded-full bg-secondary skeleton-shimmer" />
-        <div className="grid flex-1 grid-cols-7 gap-1">
-          {Array.from({ length: 7 }).map((_, i) => (
-            <div key={i} className="h-[52px] rounded-xl bg-secondary skeleton-shimmer" />
-          ))}
-        </div>
-        <div className="h-11 w-11 shrink-0 rounded-full bg-secondary skeleton-shimmer" />
       </div>
       {/* Kartu rekap pekan */}
       <div className="px-4 mt-4">
