@@ -286,6 +286,18 @@
     font-family: inherit;
   }
   /* ============================================================
+     #7 scroll-margin — saat keyboard mobile muncul, browser men-
+     scroll-into-view input yang fokus ke scroll container terdekat
+     (badan sheet). scroll-margin memberi jarak aman agar field tidak
+     menyempil di balik header sheet yang sticky — tanpa spacer div,
+     tanpa JS scroll offset.
+     ============================================================ */
+  input,
+  textarea,
+  select {
+    scroll-margin-block: 3rem;
+  }
+  /* ============================================================
      IMPECCABLE (pbakaus/impeccable) — craft-floor "browser surfaces":
      "the parts you did not draw still carry the design. Text selection,
      the caret, custom scrollbars ... all ship with browser defaults that
@@ -426,6 +438,11 @@
    .press.bento-tile (tile interaktif saja).
    ============================================================ */
 .bento-tile {
+  /* #14 isolation: konteks stacking mandiri — z-index apa pun di dalam
+     tile (badge, overlay ring) terkurung di sini dan tak bisa bocor
+     melawan header sticky (z-30) maupun bottom-nav (z-40); mencegah
+     perang z-index lintas komponen tanpa efek layout lain. */
+  isolation: isolate;
   transition:
     transform 0.18s var(--ease-ui),
     border-color 0.18s var(--ease-ui),
@@ -464,12 +481,14 @@
   }
 }
 
-/* Safe area helpers */
+/* Safe area helpers — #13 logical properties: padding-block-* mengikuti
+   aliran dokumen (bukan arah fisik), tata letak tetap benar bila suatu
+   saat mendukung mode penulisan RTL/vertikal. */
 .pb-safe {
-  padding-bottom: env(safe-area-inset-bottom, 0px);
+  padding-block-end: env(safe-area-inset-bottom, 0px);
 }
 .pt-safe {
-  padding-top: env(safe-area-inset-top, 0px);
+  padding-block-start: env(safe-area-inset-top, 0px);
 }
 
 /* ============================================================
@@ -487,35 +506,60 @@
   background-size: 22px 22px;
 }
 
-/* Custom scrollbars for scrollable lists */
+/* ============================================================
+   Custom scrollbars — #11 properti standar scrollbar-width /
+   scrollbar-color (tanpa kaskade ::-webkit-scrollbar yang verbose);
+   fallback webkit tetap disertakan utk Chromium lama, disusun native
+   nesting (#4). Warna thumb di-mix dari token (#15 color-mix) sehingga
+   ikut menyesuaikan light/dark otomatis — bukan rgba hardcode.
+   ============================================================ */
 .scroll-thin {
   scrollbar-width: thin;
-  scrollbar-color: rgba(96, 106, 99, 0.35) transparent;
-}
-.scroll-thin::-webkit-scrollbar {
-  width: 6px;
-  height: 6px;
-}
-.scroll-thin::-webkit-scrollbar-thumb {
-  background: rgba(96, 106, 99, 0.3);
-  border-radius: 999px;
-}
-.scroll-thin::-webkit-scrollbar-track {
-  background: transparent;
+  scrollbar-color: color-mix(in srgb, var(--muted-foreground) 40%, transparent) transparent;
+
+  &::-webkit-scrollbar {
+    width: 6px;
+    height: 6px;
+  }
+  &::-webkit-scrollbar-thumb {
+    background: color-mix(in srgb, var(--muted-foreground) 35%, transparent);
+    border-radius: 999px;
+  }
+  &::-webkit-scrollbar-track {
+    background: transparent;
+  }
 }
 
 /* Hide scrollbar but keep scroll (tab strips) */
 .no-scrollbar {
   -ms-overflow-style: none;
   scrollbar-width: none;
-}
-.no-scrollbar::-webkit-scrollbar {
-  display: none;
+
+  &::-webkit-scrollbar {
+    display: none;
+  }
 }
 
 /* Number ticker feel for stats */
 .tabular {
   font-variant-numeric: tabular-nums;
+}
+
+/* ============================================================
+   #2 Tipografi fluid dengan clamp(min, preferred, max) — transisi
+   ukuran mulus antar viewport tanpa breakpoint bertingkat. Nilai
+   tengah SELALU memuat basis rem di samping unit vw (bukan vw murni)
+   agar font-zoom pengguna tetap menaikkan teks secara aksesibel.
+   Shell app max-width 512px: nilai max clamp menahan ukuran di layar
+   lebar, nilai min menjaga keterbacaan di ponsel sempit (320px).
+   ============================================================ */
+.text-fluid-display {
+  font-size: clamp(1.375rem, 4vw + 0.5rem, 1.625rem);
+  line-height: 1.15;
+}
+.text-fluid-stat {
+  font-size: clamp(1.125rem, 3.5vw + 0.25rem, 1.375rem);
+  line-height: 1.2;
 }
 
 /* Stagger-in animation for screen content */
