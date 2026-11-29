@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { db } from "@/lib/db";
-import { REQUIRED_TABLES } from "@/lib/rutina/schema-ensure";
+import { readSchemaReadiness } from "@/lib/rutina/schema-ensure";
 import { dbMode } from "@/lib/rutina/obs";
 
 export const dynamic = "force-dynamic";
@@ -11,14 +11,17 @@ export const dynamic = "force-dynamic";
  * Pelajaran insiden produksi 2026-11-29: "ok: SELECT 1 berhasil" TIDAK cukup —
  * Turso merespons SELECT 1 dengan 200/ok sementara 7 route API mati karena
  * tabel katalog belum pernah dibuat (P2021). Health check sekarang memeriksa
- * KEHADIRAN SELURUH TABEL WAJIB (read-only via sqlite_master — tidak membuat
- * apa pun, aman dipanggil dari uptime monitor).
+ * KEHADIRAN SELURUH TABEL + KOLOM + INDEKS wajib dalam SATU query baca
+ * (sqlite_master — read-only, tanpa efek samping, aman dari uptime monitor).
  *
  * Respons:
- * - ok: SELECT 1 lolos (DB terjangkau) — 500 hanya bila DB tak terhubungi.
- * - ready: ok DAN tidak ada tabel wajib yang hilang.
- * - tables.missing: daftar nama tabel yang belum ada (nama saja, tanpa data).
- * Tidak membocorkan URL/token — hanya mode, latensi, dan nama tabel.
+ * - ok      : SELECT 1 lolos (DB terjangkau) — 500 hanya bila DB tak terhubungi.
+ * - ready   : ok DAN skema lengkap (tabel + kolom + indeks wajib).
+ * - tables  : daftar tabel wajib yang hilang (nama saja, tanpa data).
+ * - columns : daftar kolom wajib yang hilang ("Tabel.kolom").
+ * - indexes : daftar indeks wajib yang hilang (indeks = performa query, bukan
+ *   keberadaan data — route tetap bisa melayani tanpa indeks).
+ * Tidak membocorkan URL/token — hanya mode, latensi, dan nama skema.
  */
 export async function GET() {
   const startedAt = Date.now();
@@ -28,27 +31,41 @@ export async function GET() {
     await db.$queryRaw`SELECT 1`;
     const latencyMs = Date.now() - startedAt;
 
-    // Readiness: tabel wajib harus ada (baca sqlite_master — murah & bebas efek samping).
-    let missing: string[] = [];
+    // Readiness penuh: tabel + kolom + indeks dalam satu query murah.
+    let readiness = {
+      missingTables: [] as string[],
+      missingColumns: [] as Array<{ table: string; column: string }>,
+      missingIndexes: [] as string[],
+      healthy: true,
+    };
     try {
-      const rows = await db.$queryRawUnsafe<{ name: string }[]>(
-        "SELECT name FROM sqlite_master WHERE type='table'"
-      );
-      const present = new Set(rows.map((r) => String(r.name)));
-      missing = REQUIRED_TABLES.filter((t) => !present.has(t));
+      readiness = await readSchemaReadiness();
     } catch {
-      missing = [];
+      // sqlite_master tak terbaca (kebijakan row Turso?) — ok tetap true,
+      // ready dilaporkan konservatif false agar tidak menyembunyikan masalah.
+      readiness = {
+        missingTables: ["<tidak-terbaca>"],
+        missingColumns: [],
+        missingIndexes: [],
+        healthy: false,
+      };
     }
 
     return NextResponse.json({
       ok: true,
-      ready: missing.length === 0,
+      ready: readiness.healthy,
       db: mode,
       latencyMs,
       tables: {
-        total: REQUIRED_TABLES.length,
-        ...(missing.length > 0 ? { missing } : {}),
+        total: 18,
+        ...(readiness.missingTables.length > 0 ? { missing: readiness.missingTables } : {}),
       },
+      ...(readiness.missingColumns.length > 0
+        ? { columns: { missing: readiness.missingColumns.map((c) => `${c.table}.${c.column}`) } }
+        : {}),
+      ...(readiness.missingIndexes.length > 0
+        ? { indexes: { missing: readiness.missingIndexes } }
+        : {}),
       checkedAt: new Date().toISOString(),
     });
   } catch (e) {

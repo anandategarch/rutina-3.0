@@ -1,40 +1,38 @@
 import { db } from "@/lib/db";
 import { withDbRetry } from "@/lib/rutina/db-retry";
-import {
-  ensureAchievementCatalog,
-  ensureExerciseCatalog,
-  ensureFoodCatalog,
-  ensureQuoteCatalog,
-  isP2002,
-} from "@/lib/rutina/catalog-ensure";
+import { isP2002 } from "@/lib/rutina/catalog-ensure";
 import { ensureSchema } from "@/lib/rutina/schema-ensure";
 import { classifyDbError, obsBootEvent } from "@/lib/rutina/obs";
 
 /**
- * ensureBootData — satu gerbang data boot, kini TAHAN-CACAT (fault-isolated).
+ * Boot data Rutina — dipisah per tanggung jawab (perf/critical-first-load).
  *
- * SEJARAH INSIDEN (forensik 2026-11-29): produksi Vercel+Turso 500 deterministik
- * di SEMUA route yang meng-await fungsi ini — Prisma P2021 "table Quote does not
- * exist" dari ensureQuoteCatalog, dilempar ke seluruh aplikasi. Satu tabel
- * katalog yang hilang membuat Beranda/Statistik/Kebiasaan/Profil/Kutipan/
- * Latihan/Saran-makanan SEMUanya mati → infinite loading + "Ada kendala memuat
- * data" + siklus auto-retry yang tak pernah pulih.
+ * SEJARAH (versi lama): `ensureBootData` menjalankan SEKALIGUS schema-heal +
+ * buat profil + 4 katalog referensi BERURUTAN di depan SETIAP route GET pertama
+ * per proses. Pada cold start serverless + Turso itu ±6 round-trip katalog
+ * (quote/food/achievement: COUNT; exercise: findMany 1000 baris) SETELAH ±35
+ * round-trip schema — semua BLOK data utama Beranda, padahal:
+ *  - Beranda hanya butuh: schema siap + profil + data utama.
+ *  - Katalog kutipan/makanan/piala/gerakan cuma dipakai modul terkait.
  *
- * Desain baru (perbaikan permanen):
- * 1. LAYER 1 — ensureSchema(): self-heal DDL aditif (CREATE TABLE IF NOT EXISTS
- *    + ALTER TABLE ADD COLUMN) MEMPERBAIKI drift skema produksi secara otomatis
- *    pada request pertama setelah deploy. Murni aditif; tanpa drop/reset.
- * 2. LAYER 2 — profil default: create-if-missing; kegagalan non-P2002 dicatat
- *    dan DITOLERANSI (getProfile jatuh ke DEFAULT_PROFILE yang jujur).
- * 3. LAYER 3 — katalog referensi: SETIAP ensure berjalan MANDIRI; kegagalan
- *    satu katalog (mis. token read-only / drift yang tak terpulihkan) hanya
- *    menonaktifkan fitur terkait — tidak menjatuhkan route lain.
- * 4. Tetap single-flight per proses (globalThis, kebal HMR); langkah yang
- *    berhasil di-memo oleh once() di catalog-ensure.
+ * Desain baru — tiga lapis terpisah, dipilih SESUAI KEBUTUHAN route:
+ * 1. ensureSchemaReady() — self-heal skema DDL aditif; fast-path 1 query pada
+ *    DB sehat (lihat schema-ensure.ts). WAJIB sebelum query yang bergantung
+ *    pada tabel (memperbaiki race P2021: dulu query utama berjalan paralel
+ *    dengan self-heal yang masih berlangsung).
+ * 2. getProfile() — baca profil; create-if-missing race-safe (P2002 = sudah
+ *    dibuat instance lain). Gagal baca → fallback DEFAULT_PROFILE yang jujur.
+ *    Versi lama selalu MENCoba INSERT setiap cold boot; kini tulis hanya bila
+ *    barisnya memang belum ada (hemat 1 tulis Turso per instance).
+ * 3. ensureQuoteCatalog / ensureFoodCatalog / ensureAchievementCatalog /
+ *    ensureExerciseCatalog — diinisialisasi OLEH ROUTE MODUL TERKAIT saat
+ *    pertama kali dipanggil (sekali per proses, memoized di catalog-ensure),
+ *    bukan di jalur kritis Beranda.
  *
- * ensureBootData kini TIDAK melempar untuk kegagalan data-boot; kesalahan
- * koneksi DB yang sesungguhnya tetap terjadi di query route masing-masing
- * (dipetakan 500 oleh handler route — jujur, bukan disembunyikan).
+ * Semua tetap idempoten & aman untuk instance Vercel yang berjalan bersamaan.
+ * Kegagalan katalog/data-boot dicatat (obs) — tidak pernah melempar ke jalur
+ * baca; kegagalan koneksi DB yang sesungguhnya tetap terjadi di query route
+ * masing-masing (dipetakan 500 oleh handler route — jujur, bukan disembunyikan).
  */
 
 /** Profil default — mirror default kolom di prisma/schema.prisma. */
@@ -48,11 +46,24 @@ export const DEFAULT_PROFILE = {
 };
 
 /**
+ * Schema readiness — gerbang WAJIB sebelum query yang bergantung pada tabel.
+ * Murah setelah proses pertama (memo selamanya); DB sehat = total 1 query.
+ */
+export function ensureSchemaReady(): Promise<void> {
+  return ensureSchema();
+}
+
+const g = globalThis as unknown as { __rutinaWalDone?: boolean };
+
+/**
  * WAL persisten: journal_mode tersimpan di header file DB, jadi sekali
  * terpasang semua koneksi berikutnya (pool Prisma termasuk) otomatis WAL.
  * Idempoten — PRAGMA pada DB yang sudah WAL cuma mengembalikan "wal".
+ * Sekali per proses (memo globalThis), hanya SQLite lokal.
  */
-async function enableWalIfLocalSqlite(): Promise<void> {
+async function enableWalOnce(): Promise<void> {
+  if (g.__rutinaWalDone) return;
+  g.__rutinaWalDone = true; // set dululu — kegagalan pragma tidak fatal & tidak diulang
   if (process.env.TURSO_DATABASE_URL) return; // Turso mengelola konkurensi sendiri
   try {
     await db.$queryRawUnsafe("PRAGMA journal_mode=WAL");
@@ -61,70 +72,56 @@ async function enableWalIfLocalSqlite(): Promise<void> {
   }
 }
 
-async function runBootData(): Promise<void> {
-  await enableWalIfLocalSqlite();
-
-  // LAYER 1 — self-heal skema (additif; tidak pernah throw; lihat schema-ensure).
-  await ensureSchema();
-
-  // LAYER 2 — profil default: create-if-missing. P2002 = sudah dibuat proses/
-  // instance lain → sukses. Kegagalan lain (mis. read-only) dicatat — getProfile
-  // punya fallback DEFAULT_PROFILE sehingga Beranda tetap tampil.
-  try {
-    await withDbRetry(async () => {
-      try {
-        await db.profile.create({ data: { id: "main" } });
-      } catch (e) {
-        if (!isP2002(e)) throw e;
-      }
-    });
-  } catch (e) {
-    const { class: errorClass, code } = classifyDbError(e);
-    obsBootEvent("boot:profile-create-failed", { errorClass, errorCode: code ?? null });
-  }
-
-  // LAYER 3 — katalog referensi: MANDIRI per katalog. Urutan tetap berurutan
-  // (satu penulis pada satu waktu di DB lokal), namun kegagalan satu langkah
-  // tidak lagi membatalkan langkah berikutnya.
-  const catalogs: Array<[string, () => Promise<number>]> = [
-    ["quote", ensureQuoteCatalog],
-    ["food", ensureFoodCatalog],
-    ["achievement", ensureAchievementCatalog],
-    ["exercise", ensureExerciseCatalog],
-  ];
-  for (const [name, ensure] of catalogs) {
-    try {
-      await withDbRetry(ensure);
-    } catch (e) {
-      const { class: errorClass, code } = classifyDbError(e);
-      obsBootEvent("boot:catalog-failed", { catalog: name, errorClass, errorCode: code ?? null });
-      // Jangan lempar — katalog lain tetap diupayakan, route tetap melayani bacaan.
-    }
-  }
-}
-
-const g = globalThis as unknown as { __rutinaBoot?: Promise<void> };
-
-/** Await di awal SETIAP route GET — murah setelah boot pertama (memoized). */
-export function ensureBootData(): Promise<void> {
-  g.__rutinaBoot ??= runBootData();
-  return g.__rutinaBoot;
-}
-
 /**
- * Baca profil untuk kebutuhan GET — selalu ada nilainya (tidak pernah null,
- * tidak pernah menulis). Kegagalan baca (mis. tabel Profile tak terpulihkan)
- * jatuh ke DEFAULT_PROFILE — nilai default aplikasi yang jujur, bukan data
- * sukses palsu. Dipakai /api/home dan /api/profile.
+ * Baca profil untuk kebutuhan GET — selalu ada nilainya (tidak pernah null).
+ * Create-if-missing: baca dulu, tulis HANYA bila belum ada (instance lain
+ * yang menang duluan → P2002 → baca ulang). Kegagalan baca/tulis (mis. tabel
+ * Profile tak terpulihkan / token read-only) jatuh ke DEFAULT_PROFILE —
+ * nilai default aplikasi yang jujur, bukan data sukses palsu.
+ * Dipakai /api/home dan /api/profile.
  */
 export async function getProfile() {
-  await ensureBootData();
+  await ensureSchemaReady();
+  await enableWalOnce();
   try {
-    const profile = await db.profile.findUnique({ where: { id: "main" } });
-    return profile ?? DEFAULT_PROFILE;
+    const existing = await db.profile.findUnique({ where: { id: "main" } });
+    if (existing) return existing;
   } catch (e) {
     const { class: errorClass, code } = classifyDbError(e);
     obsBootEvent("boot:profile-read-failed", { errorClass, errorCode: code ?? null });
     return DEFAULT_PROFILE;
   }
+  try {
+    return await withDbRetry(async () => {
+      try {
+        return await db.profile.create({ data: { id: "main" } });
+      } catch (e) {
+        if (!isP2002(e)) throw e;
+        // Race antar instance — baris sudah dibuat orang lain: baca ulang.
+        return (await db.profile.findUnique({ where: { id: "main" } })) ?? DEFAULT_PROFILE;
+      }
+    });
+  } catch (e) {
+    const { class: errorClass, code } = classifyDbError(e);
+    obsBootEvent("boot:profile-create-failed", { errorClass, errorCode: code ?? null });
+    return DEFAULT_PROFILE;
+  }
 }
+
+/* ---------------- Katalog referensi: lazy per modul ---------------- */
+/*
+ * Route pemilik masing-masing katalog memanggil ensure-* saat pertama kali
+ * dibuka (memoized sekali per proses oleh once() di catalog-ensure.ts):
+ *   /api/quote       → ensureQuoteCatalog   (dipakai juga blok sekunder /api/home)
+ *   /api/food-items  → ensureFoodCatalog
+ *   /api/stats       → ensureAchievementCatalog
+ *   /api/exercises   → ensureExerciseCatalog
+ * Kegagalan satu katalog hanya menonaktifkan fitur terkait — tidak menjatuhkan
+ * route lain (fault-isolation tetap dipertahankan dari versi sebelumnya).
+ */
+export {
+  ensureQuoteCatalog,
+  ensureFoodCatalog,
+  ensureAchievementCatalog,
+  ensureExerciseCatalog,
+} from "@/lib/rutina/catalog-ensure";

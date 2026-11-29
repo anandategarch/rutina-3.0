@@ -1,8 +1,8 @@
 import { NextResponse } from "next/server";
 import { db, getXpData, computeStreaks } from "@/lib/rutina/server";
-import { ensureBootData } from "@/lib/rutina/boot";
+import { ensureSchemaReady, ensureAchievementCatalog } from "@/lib/rutina/boot";
 import { withDbRetry } from "@/lib/rutina/db-retry";
-import { observeApi } from "@/lib/rutina/obs";
+import { classifyDbError, observeApi, obsBootEvent } from "@/lib/rutina/obs";
 import {
   addDays,
   rangeDays,
@@ -52,11 +52,18 @@ export async function GET() {
   try {
     const today = jakartaToday();
 
-    // Top-up definisi piala dijamin ensureBootData (sekali per proses,
-    // berurutan) — audit E-B1: GET kini tidak menulis apa pun, sehingga tidak
-    // pernah balapan transaksi tulis dengan pembaca paralel (akar 500
-    // intermiten "Gagal memuat statistik"/"Gagal memuat kebiasaan" saat boot dingin).
-    await ensureBootData();
+    // Top-up definisi piala LAZY di route ini (pemilik sah katalog Achievement
+    // — perf/critical-first-load; dulu dibayar SEMUA route via ensureBootData).
+    // audit E-B1: GET tetap murni baca — kegagalan top-up dicatat & ditoleransi
+    // (daftar piala lama tetap terbaca), tidak pernah balapan tulis dengan
+    // pembaca paralel.
+    await ensureSchemaReady();
+    try {
+      await ensureAchievementCatalog();
+    } catch (e) {
+      const { class: errorClass, code } = classifyDbError(e);
+      obsBootEvent("boot:catalog-failed", { catalog: "achievement", errorClass, errorCode: code ?? null });
+    }
 
     const [xpData, streak, habits, allLogs, workouts, bodyMetrics, checkinRows, wallets, transactions, journalEntries, achievements] =
       await withDbRetry(() =>
