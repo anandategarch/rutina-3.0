@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { db, computeHabitStreaks, computeStreaks } from "@/lib/rutina/server";
-import { ensureBootData } from "@/lib/rutina/boot";
+import { ensureSchemaReady } from "@/lib/rutina/boot";
 import { withDbRetry } from "@/lib/rutina/db-retry";
 import {
   addDays,
@@ -55,12 +55,14 @@ function computeMissPattern(h: {
  */
 export async function GET() {
   try {
-    // audit E-B1: tunggu seeding boot (profil + katalog) selesai dulu —
-    // sebelumnya request ini (read-only) bisa kalah balapan lock dengan
-    // transaksi tulis seeding dari GET paralel lain di SQLite non-WAL →
-    // SQLITE_BUSY → 500 "Gagal memuat kebiasaan". ensureBootData memoized,
-    // jadi setelah boot pertama ini praktis gratis.
-    await ensureBootData();
+    // audit E-B1: tunggu seeding boot selesai dulu — sebelumnya request ini
+    // (read-only) bisa kalah balapan lock dengan transaksi tulis seeding dari
+    // GET paralel lain di SQLite non-WAL → SQLITE_BUSY → 500 "Gagal memuat
+    // kebiasaan". perf/critical-first-load: route Kebiasaan tidak butuh
+    // katalog referensi (kutipan/makanan/piala/gerakan) — cukup schema
+    // readiness (fast-path 1 query, memoized). WAL dipasang oleh getProfile
+    // pada boot Beranda; katalog kini lazy per modul pemiliknya.
+    await ensureSchemaReady();
 
     // Jendela 35 hari mengikuti zona WIB (bukan TZ server), konsisten dengan hari ini WIB
     const sinceStr = addDays(jakartaToday(), -34); // 35 hari inklusif

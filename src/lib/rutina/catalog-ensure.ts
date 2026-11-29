@@ -107,10 +107,15 @@ export async function ensureAchievementCatalog(): Promise<number> {
  * Audit E-B1: dipindah ke sini (satu pola dengan katalog lain) plus guard
  * P2002 — Exercise.name @unique dan createMany tanpa guard bisa 500
  * "Gagal memuat library gerakan" saat dua request pertama berbarengan.
+ * perf/critical-first-load: fast-path COUNT (bukan findMany 1000 baris —
+ * memuat seluruh library gerakan hanya untuk cek kelengkapan itu mahal di
+ * Turso); diff nama hanya diunduh bila count di bawah ukuran katalog.
  */
 export async function ensureExerciseCatalog(): Promise<number> {
   return once("exercise", async () => {
-    const existing = await db.exercise.findMany({ select: { name: true }, take: 1000 });
+    const count = await db.exercise.count();
+    if (count >= EXERCISE_CATALOG.length) return 0;
+    const existing = await db.exercise.findMany({ select: { name: true } });
     const have = new Set(existing.map((e) => e.name.toLowerCase()));
     const missing = EXERCISE_CATALOG.filter((e) => !have.has(e.name.toLowerCase()));
     if (missing.length === 0) return 0;

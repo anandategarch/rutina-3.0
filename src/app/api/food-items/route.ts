@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { db } from "@/lib/rutina/server";
-import { ensureBootData } from "@/lib/rutina/boot";
+import { ensureSchemaReady, ensureFoodCatalog } from "@/lib/rutina/boot";
+import { classifyDbError, obsBootEvent } from "@/lib/rutina/obs";
 
 export const dynamic = "force-dynamic";
 
@@ -13,10 +14,17 @@ export async function GET(req: Request) {
     // audit B3-M5: buang wildcard LIKE (% dan _) dari q
     const q = (url.searchParams.get("q") ?? "").replace(/[%_]/g, "").trim().toLowerCase();
 
-    // Top-up katalog makanan dijamin ensureBootData (sekali per proses) —
-    // audit E-B1: GET kini tidak menulis apa pun (dulu createMany di sini bisa
-    // balapan & memblokir pembaca paralel di SQLite non-WAL).
-    await ensureBootData();
+    // Top-up katalog makanan LAZY di sini (route pemilik sah katalog FoodItem —
+    // perf/critical-first-load; dulu dibayar oleh SEMUA route via ensureBootData).
+    // Kegagalan top-up dicatat & ditoleransi — daftar makanan tetap terbaca
+    // dari baris yang sudah ada; jangan buang 500 hanya karena seeding gagal.
+    await ensureSchemaReady();
+    try {
+      await ensureFoodCatalog();
+    } catch (e) {
+      const { class: errorClass, code } = classifyDbError(e);
+      obsBootEvent("boot:catalog-failed", { catalog: "food", errorClass, errorCode: code ?? null });
+    }
 
     let items;
     if (q.length > 0) {

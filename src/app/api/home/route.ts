@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { getXpData, computeStreaks, db } from "@/lib/rutina/server";
-import { getProfile } from "@/lib/rutina/boot";
+import { getProfile, ensureSchemaReady, ensureQuoteCatalog } from "@/lib/rutina/boot";
 import { withDbRetry } from "@/lib/rutina/db-retry";
 import { observeApi } from "@/lib/rutina/obs";
 import {
@@ -21,20 +21,30 @@ export const dynamic = "force-dynamic";
 const QUOTE_EPOCH = "2024-01-01";
 
 /**
- * GET /api/home — jalur utama startup. Prinsip (audit forensik 2026-11-29):
+ * GET /api/home — jalur utama startup. Prinsip (audit forensik 2026-11-29
+ * + perf/critical-first-load):
  *
+ * 0. SCHEMA FIRST (urutan baru): ensureSchemaReady() di-AWAIT SEBELUM blok
+ *    query data — menutup race P2021 lama (dulu getProfile() memicu self-heal
+ *    DI DALAM Promise.all, sementara query habit/XP berjalan paralel terhadap
+ *    tabel yang belum selesai dibuat → 500 intermiten pada DB ber-drift).
+ *    DB sehat = fast-path 1 query (murah); DB drift = heal dulu, query aman.
  * 1. DATA UTAMA (profil, XP, kebiasaan+log, streak, rekap pekan, arus kas)
  *    diambil PARALEL dalam satu blok — kegagalannya tetap 500 (jujur: Beranda
  *    memang tak bisa ditampilkan tanpa data inti).
  * 2. DATA SEKUNDER (kutipan, draf jurnal, ritus Tutup Hari, sorotan anggaran/
- *    target) diambil best-effort: gagal → bagian itu null + penanda `degraded`
- *    — KARTU SEKUNDER TIDAK BOLEH MENJATUHKAN BERANDA.
+ *    target) diambil best-effort SETELAH blok utama selesai: gagal → bagian
+ *    itu null + penanda `degraded` — KARTU SEKUNDER TIDAK BOLEH MENJATUHKAN
+ *    BERANDA. Top-up katalog kutipan (lazy, sekali per proses) ikut blok ini.
  * 3. Semua semantik data (streak WIB, jendela log, guard createdAt, rekap
  *    pekan Senin–Minggu) TIDAK berubah dari versi sebelumnya.
  */
 export async function GET(req: Request) {
   return observeApi("GET /api/home", async () => {
     try {
+      // LAYER 0 — schema readiness SEBELUM query apa pun yang bergantung tabel.
+      await ensureSchemaReady();
+
       const todayStr = jakartaToday();
       // audit B2-H2: ?date= opsional — default hari ini WIB; tanggal sampah → 400
       const dateParam = new URL(req.url).searchParams.get("date");
@@ -63,6 +73,9 @@ export async function GET(req: Request) {
       const txSince = monthStart <= monday ? monthStart : monday;
 
       // ============ BLOK DATA UTAMA — paralel, gagal = 500 ============
+      // audit perf: transaction hanya membutuhkan kolom type/amount/date/category
+      // (agregasi arus kas + sorotan anggaran) — select 4 kolom, bukan 10;
+      // menghemat transfer payload pada DB cloud (Turso) tanpa mengubah semantik.
       const [profile, xpData, habits, streak, weekLogs, weekWorkouts, transactions] =
         await withDbRetry(() =>
           Promise.all([
@@ -87,6 +100,7 @@ export async function GET(req: Request) {
             db.workout.count({ where: { date: { in: weekDates } } }),
             db.transaction.findMany({
               where: { type: { in: ["income", "expense"] }, date: { gte: txSince } },
+              select: { type: true, amount: true, date: true, category: true },
             }),
           ])
         );
@@ -153,7 +167,12 @@ export async function GET(req: Request) {
       const [budgetsR, topGoalR, quotesR, journalDraftR, dayCloseCountsR] = await Promise.allSettled([
         db.budget.findMany(),
         db.savingsGoal.findMany({ orderBy: { currentAmount: "desc" } }),
-        db.quote.findMany({ orderBy: { id: "asc" } }),
+        // Katalog kutipan diinisialisasi LAZY di sini (sekali per proses, lihat
+        // boot.ts) — pada DB sehat hanya +1 COUNT murah; pada DB baru katalog
+        // terisi pada respons PERTAMA tanpa memblokir blok data utama di atas.
+        ensureQuoteCatalog()
+          .catch(() => undefined) // gagal top-up ≠ gagal beranda — kutipan kosong saja
+          .then(() => db.quote.findMany({ orderBy: { id: "asc" } })),
         db.journalEntry.findMany({ orderBy: { updatedAt: "desc" }, take: 1 }),
         reqDate === todayStr
           ? Promise.all([

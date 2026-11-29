@@ -12,6 +12,11 @@ Panduan untuk agent AI yang bekerja di repo ini.
   Data via API route handlers (`src/app/api/**`) — **jangan pakai Server Actions**.
 - **Runtime**: bun. `bun run dev` (port 3000), `bun run lint`, `bun run typecheck`,
   `bun run db:push` setelah mengubah `prisma/schema.prisma`.
+- **Test startup**: `bun run test:startup` (16 skenario integrasi + 12 performa,
+  lihat `docs/PERF-FIRST-LOAD.md`). Schema boot: `ensureSchemaReady()` fast-path
+  1 query pada DB sehat — JANGAN mengembalikan verifikasi per-tabel/DDL berulang.
+  Katalog referensi di-ensure LAZY oleh route pemiliknya, bukan di jalur boot
+  Beranda. Perf budget: first usable home ≤ 5 dtk (cold) / ≤ 3 dtk (warm) p50.
 - **PERINGATAN DATABASE_URL**: shell sandbox bisa mengekspor `DATABASE_URL` lama yang
   menunjuk ke folder proyek lain — env proses **meng-override** `.env`. Saat memulai
   server, paksa secara eksplisit:
