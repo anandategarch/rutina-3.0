@@ -562,6 +562,37 @@
   line-height: 1.2;
 }
 
+/* ============================================================
+   Aturan radius konsentris (nested rounded corners)
+   Dua rounded rectangle hanya terlihat paralel bila
+     r_inner = r_outer − gap   (gap = border-width + padding)
+   — pusat arc keduanya berimpit saat p + r = R; nilai lain
+   membuat celah menggembung di diagonal 45° (sudut "pinched").
+
+   Pemakaian (TURUNKAN, jangan hardcode dua angka):
+   1) Host (kontainer rounded ber-padding) menaruh token dinding:
+        [--r-outer:var(--radius-xl)] [--r-gap:calc(1rem_+_1px)]
+      (underscore = spasi di arbitrary value Tailwind; lebar
+      BORDER ikut dihitung — radius berlaku pada border box).
+   2) Blok flush di dalamnya memakai utility .r-inner.
+
+   Clamp max(0px, …) WAJIB: radius negatif invalid, dan di
+   dalam fungsi math CSS nol harus berunit — max(0, …) unitless
+   invalid → seluruh deklarasi dibuang senyap, persis bug yang
+   mau dihindari. Padding tak simetris (gap-x ≠ gap-y) memakai
+   bentuk ellipse r-h / r-v (saat ini tidak ada di rutina).
+   Dua pengecualian: (a) pill/rounded-full — biarkan browser
+   clamp ke setengah tinggi tiap box sendiri; (b) jaga R ≤ ½
+   sisi terpendek host — bila jumlah radius satu sisi melebihi
+   panjang sisi, browser menskalakan SEMUA radius dgn faktor
+   f < 1 saat used-value, sementara calc() di anak tetap pakai
+   nilai spec → gap diam-diam meleset (computed style pun
+   menampilkan nilai spec, bukan used).
+   ============================================================ */
+.r-inner {
+  border-radius: max(0px, calc(var(--r-outer, var(--radius-xl)) - var(--r-gap, calc(1rem + 1px))));
+}
+
 /* Stagger-in animation for screen content */
 @keyframes rise-in {
   from {
