@@ -593,6 +593,26 @@
   border-radius: max(0px, calc(var(--r-outer, var(--radius-xl)) - var(--r-gap, calc(1rem + 1px))));
 }
 
+/* Varian sudut-bawah saja: tile flush di DASAR host (sudut atasnya
+   berada di tengah kartu, tidak menumpang arc sudut host, jadi
+   bebas memakai radius sendiri). Audit 2026-11 (token project:
+   --radius 14px → rounded-xl 18px):
+   • TabsList fitness: anak 18px vs wajib 14px → drift 4px, FIXED (.r-inner).
+   • 3 segmented grid (habits, add-habit, add-transaction): kebetulan
+     benar (rounded-lg 14px) → kini diturunkan, bukan di-hardcode.
+   • Tile budget hero home: sudut bawah 18px vs wajib 2px → .r-inner-b.
+   Aturan hanya bermakna visual saat gap < R_outer (sudut anak di
+   dalam zona arc sudut host). Saat gap ≥ R atau elemen tidak bisa
+   mengetahui radius host (chip ikon lepasan), fallback artikel
+   memadai: radius ≤ ½ sisi terpendek — chip 32–48px dgn 10–18px
+   memenuhi itu; TIDAK diubah. List divide-y ber-overflow clip
+   memakai pola sahabatnya (anak kotak + clip) — juga final.
+   Bar chart (slot 4px + fill flush 4px, gap 0) sudah konsentris. */
+.r-inner-b {
+  border-bottom-left-radius: max(0px, calc(var(--r-outer, var(--radius-xl)) - var(--r-gap, calc(1rem + 1px))));
+  border-bottom-right-radius: max(0px, calc(var(--r-outer, var(--radius-xl)) - var(--r-gap, calc(1rem + 1px))));
+}
+
 /* Stagger-in animation for screen content */
 @keyframes rise-in {
   from {

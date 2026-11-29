@@ -658,7 +658,10 @@ export default function HomeScreen() {
               </div>
             </div>
             {d.highlight.kind === "budget" && topBudget && (
-              <div className="relative mt-3 rounded-xl bg-card p-3 shadow-soft">
+              // Radius konsentris: sudut bawah tile flush di dasar hero
+              // (rounded-xl 18px, gap p-4 16px, tanpa border) → 18−16 = 2px;
+              // sudut atas bebas (di tengah kartu, bukan di bawah arc host).
+              <div className="relative mt-3 rounded-xl r-inner-b [--r-outer:var(--radius-xl)] [--r-gap:calc(var(--spacing)*4)] bg-card p-3 shadow-soft">
                 <div className="flex items-center justify-between gap-2">
                   <span className="min-w-0 truncate text-xs font-bold text-muted-foreground uppercase tracking-wide">
                     Anggaran {topBudget.category}
