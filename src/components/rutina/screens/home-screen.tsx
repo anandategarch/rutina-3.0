@@ -386,7 +386,9 @@ export default function HomeScreen() {
         <div className="flex items-start justify-between">
           <div className="min-w-0">
             <p className="text-xs font-semibold text-muted-foreground">{formatDateID(d.today, true)}</p>
-            <h1 className="text-2xl font-bold leading-tight mt-0.5 line-clamp-2 break-words">
+            {/* #2 tipografi fluid clamp(): sapaan tumbuh mulus 22→26px
+                mengikuti lebar viewport, min/rem menjaga aksesibilitas. */}
+            <h1 className="text-fluid-display font-bold mt-0.5 line-clamp-2 break-words">
               {greeting()}, {profile?.name ?? "Sahabat"}
             </h1>
             {profile?.identityVoice && (
@@ -450,7 +452,7 @@ export default function HomeScreen() {
               )}
             </div>
             <div className="min-w-0">
-              <p className="text-xl font-extrabold tabular leading-none">
+              <p className="text-fluid-stat font-extrabold tabular">
                 {d.streak.current} <span className="text-xs font-bold text-muted-foreground">hari</span>
               </p>
               {statsQuery.data && (
@@ -479,7 +481,7 @@ export default function HomeScreen() {
               Level <span className="font-extrabold text-foreground">{d.level}</span>
             </p>
             <div className="min-w-0">
-              <p className="text-xl font-extrabold tabular leading-none">
+              <p className="text-fluid-stat font-extrabold tabular">
                 {d.xp.toLocaleString("id-ID")} <span className="text-xs font-bold text-muted-foreground">XP</span>
               </p>
               <MetricBar value={d.levelProgress * 100} max={100} height={7} className="mt-2" />
