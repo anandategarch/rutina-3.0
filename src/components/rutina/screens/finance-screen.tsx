@@ -2,6 +2,7 @@
 
 import * as React from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { AnimatePresence, motion } from "framer-motion";
 import {
   Plus,
   Pencil,
@@ -1820,12 +1821,23 @@ export default function FinanceScreen() {
             />
           ) : (
             <div id="mutasi-list" className="max-h-[520px] overflow-y-auto scroll-thin rounded-xl">
-              {groups.map((g) => (
-                // react-performance #26: content-visibility per grup hari —
-                // grup di luar viewport dilompati saat daftar panjang diperluas
-                <div
+              {/* Anchored-recipes #9/#19 (glide reflow): grup & baris meluncur ke
+                  slotnya — hapus transaksi terakhir: baris meluncur tertutup,
+                  grup runtuh, dan seluruh baris di bawahnya naik mulus via
+                  framer layout (satu kurva --ease-ui, tanpa overshoot).
+                  AnimatePresence initial={false}: mount pertama tanpa animasi
+                  ganda dengan entrance layar (.rise-in per-section). */}
+              <AnimatePresence initial={false}>
+                {groups.map((g) => (
+                // content-visibility #26 dilepas dari wrapper grup: pengukuran
+                // tinggi layout-glide butuh box akurat (contain-intrinsic-size
+                // memberi estimasi 360px yang membuat animasi kolom melompat);
+                // daftar sudah terbatas max-h-520px, kompromi performa wajar.
+                <motion.div
                   key={g.date}
-                  className="[content-visibility:auto] [contain-intrinsic-size:auto_360px]"
+                  layout
+                  exit={{ opacity: 0, height: 0, overflow: "hidden" }}
+                  transition={{ duration: 0.25, ease: [0.2, 0.8, 0.2, 1] }}
                 >
                   <div className="sticky top-0 z-10 bg-card/95 px-1 py-2 backdrop-blur-sm">
                     <div className="flex items-center justify-between gap-2">
@@ -1852,12 +1864,27 @@ export default function FinanceScreen() {
                   <div className="divide-y divide-border/50">
                     {/* Baris di-memo: mengetik di pencarian tidak me-render ulang seluruh daftar */}
                     {/* ux-guidelines #84: saat tertutup, maksimal 5 baris per grup hari */}
-                    {(showAllTx ? g.items : g.items.slice(0, 5)).map((t) => (
-                      <TxRow key={t.id} t={t} deletePending={deleteTx.isPending} onDelete={onDeleteTx} />
-                    ))}
+                    {/* recipe #19: baris tingginya meluncur tertutup saat
+                        dihapus — overflow:hidden hanya dipasang saat exit agar
+                        ring fokus tombol tidak terpotong saat istirahat. */}
+                    <AnimatePresence initial={false}>
+                      {(showAllTx ? g.items : g.items.slice(0, 5)).map((t) => (
+                        <motion.div
+                          key={t.id}
+                          layout
+                          initial={{ opacity: 0, y: -8 }}
+                          animate={{ opacity: 1, y: 0 }}
+                          exit={{ opacity: 0, height: 0, overflow: "hidden" }}
+                          transition={{ duration: 0.22, ease: [0.2, 0.8, 0.2, 1] }}
+                        >
+                          <TxRow t={t} deletePending={deleteTx.isPending} onDelete={onDeleteTx} />
+                        </motion.div>
+                      ))}
+                    </AnimatePresence>
                   </div>
-                </div>
+                </motion.div>
               ))}
+              </AnimatePresence>
               {/* ux-guidelines #84: disclosure "Lihat semua" di bawah grup terakhir (aria-controls → mutasi-list) */}
               {(txHidden > 0 || showAllTx) && (
                 <ShowAllToggle
