@@ -1,9 +1,16 @@
 import { spawn, type ChildProcess } from "node:child_process";
+import { existsSync } from "node:fs";
+import { join } from "node:path";
 
 /**
- * Helper test: men-boot server Next dev dengan DATABASE_URL tertentu dan
- * menunggunya siap (root 200). Server dev = kompilasi on-demand per route —
- * persis karakteristik cold start yang dihadapi pengguna pertama kali.
+ * Helper test: men-boot server Next (dev ATAU production standalone) dengan
+ * DATABASE_URL tertentu dan menunggunya siap (root 200).
+ *
+ * mode "dev"  (default) — `next dev`: kompilasi on-demand per route, persis
+ *   karakteristik cold start yang dihadapi pengguna pertama kali di development.
+ * mode "prod" — `node .next/standalone/server.js`: runtime produksi hasil
+ *   `bun run build` (dipakai test performa startup-perf; jalur deploy Vercel
+ *   menggunakan runtime serverless yang sama). Butuh build sebelum dipakai.
  */
 export interface TestServer {
   port: number;
@@ -12,12 +19,42 @@ export interface TestServer {
   stop: () => Promise<void>;
 }
 
-export async function bootServer(port: number, databaseUrl: string): Promise<TestServer> {
-  const proc = spawn("bunx", ["next", "dev", "-p", String(port)], {
-    cwd: process.cwd(),
-    env: { ...process.env, DATABASE_URL: databaseUrl },
-    stdio: ["ignore", "pipe", "pipe"],
-  });
+export type ServerMode = "dev" | "prod";
+
+export interface BootOptions {
+  /** dev (default) atau prod (standalone server). */
+  mode?: ServerMode;
+  /** Set TURSO_DATABASE_URL (jalur adapter libsql — kode jalur produksi Turso)
+   *  alih-alih DATABASE_URL SQLite lokal. */
+  tursoUrl?: string;
+}
+
+export async function bootServer(
+  port: number,
+  databaseUrl: string,
+  opts: BootOptions = {}
+): Promise<TestServer> {
+  const mode: ServerMode = opts.mode ?? "dev";
+  const standalone = join(process.cwd(), ".next", "standalone", "server.js");
+  if (mode === "prod" && !existsSync(standalone)) {
+    throw new Error(
+      "Mode prod membutuhkan build produksi: jalankan `bun run build` terlebih dahulu."
+    );
+  }
+
+  const env: NodeJS.ProcessEnv = opts.tursoUrl
+    ? { ...process.env, TURSO_DATABASE_URL: opts.tursoUrl }
+    : { ...process.env, DATABASE_URL: databaseUrl };
+
+  const proc =
+    mode === "prod"
+      ? spawn("node", [standalone], { cwd: process.cwd(), env: { ...env, PORT: String(port) }, stdio: ["ignore", "pipe", "pipe"] })
+      : spawn("bunx", ["next", "dev", "-p", String(port)], {
+          cwd: process.cwd(),
+          env,
+          stdio: ["ignore", "pipe", "pipe"],
+        });
+
   const logs: string[] = [];
   // Duplikat log ke file agar kegagalan runtime server test bisa diaudit
   // (server di-spawn dengan stdio pipe — tanpa ini log-nya hilang).

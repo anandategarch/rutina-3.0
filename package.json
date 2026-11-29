@@ -17,7 +17,11 @@
     "db:generate": "prisma generate",
     "seed": "bun scripts/seed.ts",
     "test:startup": "playwright test -c playwright.config.ts",
-    "audit:design": "node scripts/design-audit.mjs --url http://localhost:3000 --out design-audit"
+    "audit:design": "node scripts/design-audit.mjs --url http://localhost:3000 --out design-audit",
+    "test:startup:integration": "playwright test -c playwright.config.ts tests/startup.spec.ts",
+    "test:startup:perf": "playwright test -c playwright.config.ts tests/startup-perf.spec.ts",
+    "perf:measure": "node scripts/perf-measure.mjs",
+    "db:sync": "bun scripts/turso-sync.ts"
   },
   "dependencies": {
     "@libsql/client": "^0.18.0",
