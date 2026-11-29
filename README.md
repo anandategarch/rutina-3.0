@@ -107,7 +107,17 @@ Vercel menjalankan `next build`; Prisma Client di-generate otomatis lewat skrip 
 
 ### 4. Verifikasi koneksi
 
-Buka `https://<project>.vercel.app/api/health` — bila JSON-nya `"ok": true, "db": "turso"` berarti aplikasi benar-benar tersambung ke Turso di production (endpoint ini juga bisa dipakai kapan saja untuk cek kesehatan database; tidak membocorkan token).
+Buka `https://<project>.vercel.app/api/health` — bila JSON-nya `"ok": true, "ready": true, "db": "turso"` berarti aplikasi tersambung ke Turso **dan seluruh tabel wajib sudah ada** (endpoint ini juga bisa dipakai kapan saja untuk cek kesehatan database; tidak membocorkan token). `"ready": false` disertai `tables.missing` berarti ada tabel yang belum dibuat — lihat "Ketahanan startup" di bawah.
+
+### Ketahanan startup, self-heal schema, dan diagnosa
+
+Insiden produksi 2026-11-29 ("Ada kendala memuat data" + infinite loading pada pembukaan pertama) berakar pada drift skema: tabel katalog (`Quote`, `FoodItem`, `Achievement`, `Exercise`) tidak pernah dibuat di database Turso produksi, sehingga `ensureBootData()` melempar Prisma P2021 ke seluruh route yang bergantung padanya. Tiga lapis pertahanan sekarang melekat di aplikasi:
+
+1. **Self-heal schema** (`src/lib/rutina/schema-ensure.ts`) — pada request pertama setelah boot, aplikasi membuat tabel/kolom yang hilang secara aditif dan idempoten (`CREATE TABLE IF NOT EXISTS` + `ALTER TABLE ADD COLUMN`); tanpa drop/reset data. Bila skrip ops `turso-sync.ts` terlewat, produksi tetap pulih sendiri.
+2. **Boot tahan-cacat** (`src/lib/rutina/boot.ts`) — kegagalan satu katalog tidak lagi menjatuhkan route lain; Beranda tetap tampil meski kartu kutipan/piala gagal dimuat (bagian yang gagal dilaporkan jujur lewat field `degraded` di payload `/api/home`).
+3. **Observability** (`src/lib/rutina/obs.ts`) — setiap request penting mencatat baris `RUTINA-OBS {reqId, endpoint, status, durationMs, db, errorClass, errorCode}` di log Vercel (tanpa token/data pribadi), sehingga penyebab kegagalan produksi dapat dipastikan dalam hitungan detik, bukan ditebak.
+
+Regresi dijaga oleh CI: workflow `Startup Integration Tests` (`.github/workflows/startup-tests.yml`) menguji 16 skenario first-visit — database normal/kosong/drift/tidak terjangkau, kegagalan API sekunder, offline cache, CORS `Origin: null`, dan viewport 390/768/1440. Jalankan lokal dengan `bun run test:startup`.
 
 ### Cara kerja koneksi ganda
 

@@ -16,6 +16,7 @@
     "db:push": "prisma db push",
     "db:generate": "prisma generate",
     "seed": "bun scripts/seed.ts",
+    "test:startup": "playwright test -c playwright.config.ts",
     "audit:design": "node scripts/design-audit.mjs --url http://localhost:3000 --out design-audit"
   },
   "dependencies": {
@@ -45,6 +46,7 @@
     "zustand": "5"
   },
   "devDependencies": {
+    "@playwright/test": "1.65.1",
     "@tailwindcss/postcss": "^4",
     "@types/react": "^19",
     "@types/react-dom": "^19",
