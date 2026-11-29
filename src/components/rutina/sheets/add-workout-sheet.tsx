@@ -2,7 +2,7 @@
 
 import * as React from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { toast } from "sonner";
+import { toast } from "@/lib/rutina/notify";
 import {
   Footprints,
   PersonStanding,
@@ -538,7 +538,7 @@ export default function AddWorkoutSheet({ open, onClose }: { open: boolean; onCl
           <div className="border-t border-border/60 bg-background p-4 pb-[max(1.5rem,env(safe-area-inset-bottom,0px))]">
             <Button
               type="submit"
-              onClick={() => handleSubmit()}
+              onClick={(e) => { e.preventDefault(); handleSubmit(); }}
               disabled={!canSubmit}
               className="press w-full h-12 rounded-xl text-sm font-bold bg-studio text-white hover:bg-studio-deep min-h-[44px]"
             >

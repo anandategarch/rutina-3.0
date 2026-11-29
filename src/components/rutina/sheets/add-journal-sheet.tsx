@@ -3,7 +3,7 @@
 import * as React from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Loader2, Pin, Laugh, Smile, Meh, Frown, CloudRain } from "lucide-react";
-import { toast } from "sonner";
+import { toast } from "@/lib/rutina/notify";
 import { Drawer, DrawerContent, DrawerHeader, DrawerTitle, DrawerDescription } from "@/components/ui/drawer";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -229,7 +229,7 @@ export default function AddJournalSheet({
           <div className="border-t border-border/60 bg-background p-4 pb-[max(1.5rem,env(safe-area-inset-bottom,0px))]">
             <button
               type="submit"
-              onClick={() => handleSubmit()}
+              onClick={(e) => { e.preventDefault(); handleSubmit(); }}
               disabled={!canSubmit}
               className="press w-full min-h-[48px] rounded-xl bg-writer-deep text-white font-bold text-sm flex items-center justify-center gap-2 disabled:opacity-50"
             >

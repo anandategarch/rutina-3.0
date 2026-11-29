@@ -3,7 +3,7 @@
 import * as React from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { Loader2, Plus, Banknote, Landmark, Smartphone, ArrowLeftRight, WifiOff, Tag, X } from "lucide-react";
-import { toast } from "sonner";
+import { toast } from "@/lib/rutina/notify";
 import { rutinaApi } from "@/lib/rutina/api";
 import { invalidateAfterMutation } from "@/lib/rutina/queries";
 import { todayStr, formatNumber } from "@/lib/rutina/format";
@@ -566,7 +566,7 @@ export default function AddTransactionSheet({
             )}
             <button
               type="submit"
-              onClick={() => handleSubmit()}
+              onClick={(e) => { e.preventDefault(); handleSubmit(); }}
               disabled={createTx.isPending || qWallets.isLoading || !wallets.length}
               className="press flex min-h-[48px] w-full items-center justify-center gap-2 rounded-xl bg-vault text-sm font-bold text-white disabled:cursor-not-allowed disabled:opacity-60"
             >

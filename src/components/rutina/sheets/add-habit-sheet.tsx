@@ -2,7 +2,7 @@
 
 import * as React from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { toast } from "sonner";
+import { toast } from "@/lib/rutina/notify";
 import { Check, Loader2 } from "lucide-react";
 import {
   Drawer,
@@ -188,8 +188,10 @@ export default function AddHabitSheet({
   // audit G2: ev dilebarkan + opsional — iframe Preview Panel disandbox TANPA
   // `allow-forms`, sehingga submisi form native (klik tombol submit maupun
   // Enter) DIBLOKIR browser sebelum event submit terbentuk → tombol Simpan
-  // mati diam-diam. Tombol submit kini juga memanggil handler via onClick;
-  // preventDefault mencegah dobel di konteks biasa.
+  // mati diam-diam. Tombol submit kini juga memanggil handler via onClick —
+  // e.preventDefault() DI CLICK membatalkan aktivasi tombol submit (implicit
+  // form submission) sehingga handler tepat berjalan 1x di konteks biasa;
+  // di iframe sandbox, submit native memang tidak pernah terbentuk.
   const handleSubmit = (ev?: { preventDefault: () => void }) => {
     ev?.preventDefault();
     // audit 3-b#7: guard dobel-submit (onClick + Enter/submit bersamaan)
@@ -511,7 +513,7 @@ export default function AddHabitSheet({
           <div className="border-t border-border/60 bg-background p-4 pb-[max(1.5rem,env(safe-area-inset-bottom,0px))]">
             <button
               type="submit"
-              onClick={() => handleSubmit()}
+              onClick={(e) => { e.preventDefault(); handleSubmit(); }}
               disabled={mutation.isPending}
               className="press w-full h-11 rounded-xl bg-garden-deep text-white text-sm font-bold flex items-center justify-center gap-2 disabled:opacity-60"
             >
