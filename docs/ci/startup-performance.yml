@@ -1,0 +1,67 @@
+name: Startup & Performance
+
+# Pipeline startup/performance Rutina 3.0 (perf/critical-first-load).
+#
+# Melindungi Definition of Done: pengguna pertama kali membuka aplikasi tanpa
+# cache → Beranda tampil CEPAT, tanpa infinite loading, tanpa error database.
+#
+# Tahap:
+#  1. Lint + typecheck + build produksi (standalone).
+#  2. Integration startup tests (16 skenario, server dev — kompilasi on-demand,
+#     replika karakteristik cold-start development).
+#  3. Performance startup tests (server PRODUCTION standalone — runtime yang
+#     sama dengan deploy Vercel) dengan performance budget:
+#       - first usable home ≤ 5 dtk (cold, p50)
+#       - first usable home ≤ 3 dtk (warm, p50)
+#  4. Upload report Playwright + trace saat gagal.
+#
+# Test jalur Turso memakai TURSO_DATABASE_URL=file:… (adapter PrismaLibSQL,
+# kode jalur produksi) — latensi cloud Turso sesungguhnya diverifikasi manual
+# terhadap https://rutina-30.vercel.app (lihat docs/PERF-FIRST-LOAD.md).
+
+on:
+  push:
+    branches: [main, "perf/**", "fix/**"]
+  pull_request:
+    branches: [main]
+
+jobs:
+  startup-performance:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: latest
+
+      - name: Install dependencies
+        run: bun install
+
+      - name: Lint
+        run: bun run lint
+
+      - name: Typecheck
+        run: bun run typecheck
+
+      - name: Build production (standalone)
+        run: bun run build
+
+      - name: Install Playwright browsers
+        run: bunx playwright install --with-deps chromium
+
+      - name: Startup integration tests (16 skenario, dev server)
+        run: bun run test:startup:integration
+
+      - name: Startup performance tests (production runtime + budget)
+        run: RUTINA_PERF_SERVER=prod bun run test:startup:perf
+
+      - name: Upload Playwright report & traces (saat gagal)
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-startup-failure
+          path: |
+            tests/.artifacts
+          retention-days: 7
