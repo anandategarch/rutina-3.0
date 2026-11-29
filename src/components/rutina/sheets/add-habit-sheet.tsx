@@ -224,7 +224,7 @@ export default function AddHabitSheet({
 
   return (
     <Drawer open={open} onOpenChange={handleOpenChange}>
-      <DrawerContent className="max-h-[85dvh]">
+      <DrawerContent className="max-h-[85svh]">
         <DrawerHeader className="px-4 text-left">
           <DrawerTitle className="text-base font-bold">
             {isEdit ? "Sunting Kebiasaan" : "Tanam Kebiasaan Baru"}

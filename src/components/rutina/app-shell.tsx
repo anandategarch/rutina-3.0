@@ -199,7 +199,10 @@ function QuickActionHub() {
 
   return (
     <Drawer open={hubOpen} onOpenChange={setHubOpen}>
-      <DrawerContent className="max-h-[85dvh]">
+      {/* #9 svh: max-height dihitung dari viewport TERKECIL — saat address
+          bar mobile ekspansi (keyboard/toolbar), seluruh isi sheet tetap
+          terlihat dan bisa digulir, tidak terpotong di bawah lipatan. */}
+      <DrawerContent className="max-h-[85svh]">
         {/* flex-1 min-h-0: konten selalu bisa menggulir di dalam drawer flex-col,
             tidak peduli tinggi isinya melebihi max-h (drawer hygiene). */}
         <div className="flex-1 min-h-0 px-4 pt-1 pb-[max(1.5rem,env(safe-area-inset-bottom,0px))] overflow-y-auto scroll-thin">

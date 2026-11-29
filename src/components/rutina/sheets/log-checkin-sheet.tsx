@@ -211,7 +211,7 @@ export default function LogCheckInSheet({ open, onClose }: { open: boolean; onCl
 
   return (
     <Drawer open={open} onOpenChange={handleOpenChange}>
-      <DrawerContent className="max-h-[94dvh]">
+      <DrawerContent className="max-h-[94svh]">
         <DrawerHeader className="pb-2">
           <DrawerTitle className="text-studio-deep">Check-in Harian</DrawerTitle>
           <DrawerDescription>Ceritakan kondisimu hari ini untuk saran latihan yang lebih akurat.</DrawerDescription>

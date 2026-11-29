@@ -229,7 +229,7 @@ export default function AddWorkoutSheet({ open, onClose }: { open: boolean; onCl
 
   return (
     <Drawer open={open} onOpenChange={handleOpenChange}>
-      <DrawerContent className="max-h-[94dvh]">
+      <DrawerContent className="max-h-[94svh]">
         <DrawerHeader className="pb-2">
           <DrawerTitle className="text-studio-deep">Catat Latihan</DrawerTitle>
           <DrawerDescription>Pilih jenis sesi, isi durasi, dan simpan progresmu.</DrawerDescription>

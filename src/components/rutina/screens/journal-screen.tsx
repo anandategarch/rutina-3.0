@@ -913,7 +913,7 @@ function EntrySheet({ entry, onClose }: { entry: JournalEntry | null; onClose: (
           }
         }}
       >
-        <DrawerContent className="max-h-[92dvh]">
+        <DrawerContent className="max-h-[92svh]">
           <DrawerHeader className="pb-2">
             <DrawerTitle className="text-writer-deep">Baca & Edit Catatan</DrawerTitle>
             {entry && (

@@ -531,7 +531,7 @@ export default function ProfileScreen() {
           }
         }}
       >
-        <DrawerContent className="flex flex-col h-auto max-h-[85dvh] rounded-t-2xl">
+        <DrawerContent className="flex flex-col h-auto max-h-[85svh] rounded-t-2xl">
           <DrawerHeader className="px-4 text-left">
             <DrawerTitle>Edit Profil</DrawerTitle>
             <DrawerDescription>Perbarui nama dan suara identitasmu.</DrawerDescription>
@@ -602,7 +602,7 @@ export default function ProfileScreen() {
 
       {/* ===== Dialog FAQ ===== */}
       <Dialog open={faqOpen} onOpenChange={setFaqOpen}>
-        <DialogContent className="max-h-[85dvh] overflow-y-auto scroll-thin">
+        <DialogContent className="max-h-[85svh] overflow-y-auto scroll-thin">
           <DialogHeader>
             <DialogTitle>Pertanyaan Umum</DialogTitle>
             <DialogDescription>Hal-hal yang sering ditanyakan tentang Rutina.</DialogDescription>

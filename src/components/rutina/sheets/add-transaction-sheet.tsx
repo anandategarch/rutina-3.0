@@ -312,7 +312,7 @@ export default function AddTransactionSheet({
 
   return (
     <Drawer open={open} onOpenChange={handleOpenChange}>
-      <DrawerContent className="max-h-[92dvh]">
+      <DrawerContent className="max-h-[92svh]">
         <DrawerHeader className="pb-2">
           <DrawerTitle>Catat Transaksi</DrawerTitle>
           <DrawerDescription>Pencatatan masuk, keluar, atau transfer antar dompet.</DrawerDescription>

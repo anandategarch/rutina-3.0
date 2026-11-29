@@ -1619,7 +1619,7 @@ function HabitDetailDrawer({
 
   return (
     <Drawer open={open} onOpenChange={(o) => !o && onClose()}>
-      <DrawerContent className="max-h-[85dvh]">
+      <DrawerContent className="max-h-[85svh]">
         <DrawerHeader className="px-4 text-left pb-2">
           <div className="flex items-center gap-3">
             <span className={cn("flex h-14 w-14 shrink-0 items-center justify-center rounded-xl", color.soft)}>

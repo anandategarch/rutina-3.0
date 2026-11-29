@@ -131,7 +131,7 @@ export default function QuickSearchSheet() {
 
   return (
     <Drawer open={searchOpen} onOpenChange={setSearchOpen}>
-      <DrawerContent className="max-h-[88dvh]">
+      <DrawerContent className="max-h-[88svh]">
         <div className="flex-1 min-h-0 px-4 pt-1 pb-[max(1.5rem,env(safe-area-inset-bottom,0px))] overflow-y-auto scroll-thin">
           <DrawerTitle className="text-base font-bold">Pencarian Cepat</DrawerTitle>
           <DrawerDescription className="text-xs text-muted-foreground mb-3">

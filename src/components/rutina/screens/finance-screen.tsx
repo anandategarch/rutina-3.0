@@ -1910,7 +1910,7 @@ export default function FinanceScreen() {
 
       {/* ============ Drawer: Dompet Baru ============ */}
       <Drawer open={walletOpen} onOpenChange={(o) => !o && setWalletOpen(false)}>
-        <DrawerContent className="flex flex-col h-auto max-h-[85dvh] rounded-t-2xl">
+        <DrawerContent className="flex flex-col h-auto max-h-[85svh] rounded-t-2xl">
           <DrawerHeader className="px-4 text-left">
             <DrawerTitle>Dompet Baru</DrawerTitle>
             <DrawerDescription>Tambahkan sumber dana untuk mencatat transaksi.</DrawerDescription>
@@ -1961,7 +1961,7 @@ export default function FinanceScreen() {
 
       {/* ============ Drawer: Rekonsiliasi Kas (Jaga Catatan) ============ */}
       <Drawer open={reconOpen} onOpenChange={(o) => !o && setReconOpen(false)}>
-        <DrawerContent className="flex flex-col h-auto max-h-[85dvh] rounded-t-2xl">
+        <DrawerContent className="flex flex-col h-auto max-h-[85svh] rounded-t-2xl">
           <DrawerHeader className="px-4 text-left">
             <DrawerTitle>Rekonsiliasi Kas</DrawerTitle>
             <DrawerDescription>
@@ -2024,7 +2024,7 @@ export default function FinanceScreen() {
 
       {/* ============ Drawer: Edit Limit Anggaran ============ */}
       <Drawer open={!!editBudget} onOpenChange={(o) => !o && setEditBudget(null)}>
-        <DrawerContent className="flex flex-col h-auto max-h-[85dvh] rounded-t-2xl">
+        <DrawerContent className="flex flex-col h-auto max-h-[85svh] rounded-t-2xl">
           <DrawerHeader className="px-4 text-left">
             <DrawerTitle className="break-words">Limit {editBudget ? catLabel(editBudget.category) : ""}</DrawerTitle>
             <DrawerDescription>Atur batas pengeluaran bulanan untuk kategori ini.</DrawerDescription>
@@ -2045,7 +2045,7 @@ export default function FinanceScreen() {
 
       {/* ============ Drawer: Tambah Dana Tujuan ============ */}
       <Drawer open={!!contribGoal} onOpenChange={(o) => !o && setContribGoal(null)}>
-        <DrawerContent className="flex flex-col h-auto max-h-[85dvh] rounded-t-2xl">
+        <DrawerContent className="flex flex-col h-auto max-h-[85svh] rounded-t-2xl">
           <DrawerHeader className="px-4 text-left">
             <DrawerTitle>Tambah Dana</DrawerTitle>
             <DrawerDescription className="break-words">
@@ -2070,7 +2070,7 @@ export default function FinanceScreen() {
 
       {/* ============ Drawer: Tujuan Baru ============ */}
       <Drawer open={newGoalOpen} onOpenChange={(o) => !o && setNewGoalOpen(false)}>
-        <DrawerContent className="flex flex-col h-auto max-h-[85dvh] rounded-t-2xl">
+        <DrawerContent className="flex flex-col h-auto max-h-[85svh] rounded-t-2xl">
           <DrawerHeader className="px-4 text-left">
             <DrawerTitle>Tujuan Baru</DrawerTitle>
             <DrawerDescription>Rencanakan tabungan dengan target yang jelas.</DrawerDescription>

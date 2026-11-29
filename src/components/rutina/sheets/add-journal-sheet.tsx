@@ -118,7 +118,7 @@ export default function AddJournalSheet({
 
   return (
     <Drawer open={open} onOpenChange={handleOpenChange}>
-      <DrawerContent className="max-h-[92dvh]">
+      <DrawerContent className="max-h-[92svh]">
         <DrawerHeader className="pb-2">
           <DrawerTitle className="text-writer-deep">Tulis Catatan</DrawerTitle>
           <DrawerDescription className="text-xs text-muted-foreground">

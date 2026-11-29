@@ -772,7 +772,7 @@ function DayDetailDrawer({ day, stats, onClose }: { day: string | null; stats: S
 
   return (
     <Drawer open={!!day} onOpenChange={(o) => !o && onClose()}>
-      <DrawerContent className="max-h-[80dvh]">
+      <DrawerContent className="max-h-[80svh]">
         <DrawerHeader className="pb-2">
           <DrawerTitle className="text-gold">{day ? formatDateID(day, true) : ""}</DrawerTitle>
           <p className="text-xs text-muted-foreground">Ringkasan aktivitas lintas modul</p>

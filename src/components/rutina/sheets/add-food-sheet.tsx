@@ -161,7 +161,7 @@ export default function AddFoodSheet({ open, onClose }: { open: boolean; onClose
 
   return (
     <Drawer open={open} onOpenChange={handleOpenChange}>
-      <DrawerContent className="max-h-[94dvh]">
+      <DrawerContent className="max-h-[94svh]">
         <DrawerHeader className="pb-2">
           <DrawerTitle className="text-studio-deep">Catat Asupan</DrawerTitle>
           <DrawerDescription className="break-words">
@@ -184,7 +184,7 @@ export default function AddFoodSheet({ open, onClose }: { open: boolean; onClose
               />
             </div>
 
-            <div className="max-h-[46dvh] overflow-y-auto scroll-thin rounded-xl border border-border/60 divide-y divide-border/60">
+            <div className="max-h-[46svh] overflow-y-auto scroll-thin rounded-xl border border-border/60 divide-y divide-border/60">
               {itemsQuery.isLoading ? (
                 <div className="flex items-center justify-center gap-2 py-8 text-sm text-muted-foreground">
                   <Loader2 className="h-4 w-4 animate-spin" /> Memuat daftar makanan...
