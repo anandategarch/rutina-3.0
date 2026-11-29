@@ -602,7 +602,13 @@
 
 /* Stagger entrance utk list pendek (maks 8 anak; baris baru yang muncul
    lewat "Lihat semua" tampil langsung tanpa animasi) */
-.stagger-rows > * { animation: rise-in var(--motion-slow) var(--ease-out) both; }
+/* Anchored-recipes glide (framer layout): fill HARUS backwards, bukan both —
+   fill both terus "menempel" nilai keyframe akhir (transform: translateY(0))
+   selamanya, dan origin animation menang atas inline style sehingga transform
+   layout-glide framer-motion pada baris daftar terkunci mati. backwards:
+   delay tetap mulus (keyframe awal opacity 0), dan setelah entrance selesai
+   elemen kembali ke style natural — visual identik, transform framer bekerja. */
+.stagger-rows > * { animation: rise-in var(--motion-slow) var(--ease-out) backwards; }
 .stagger-rows > *:nth-child(1) { animation-delay: 0ms; }
 .stagger-rows > *:nth-child(2) { animation-delay: 40ms; }
 .stagger-rows > *:nth-child(3) { animation-delay: 80ms; }

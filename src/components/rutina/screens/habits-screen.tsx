@@ -2,6 +2,7 @@
 
 import * as React from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { AnimatePresence, motion } from "framer-motion";
 import {
   Sprout,
   Leaf,
@@ -1210,21 +1211,34 @@ export default function HabitsScreen() {
             ) : (
               <>
                 {/* ux-guidelines #84: saat tertutup, maksimal 8 habit teratas */}
-                {(showAllHabits ? visibleHabits : visibleHabits.slice(0, 8)).map((h) => (
-                  <HabitCard
-                    key={h.id}
-                    habit={h}
-                    today={today}
-                    checking={checkMutation.isPending && checkMutation.variables?.id === h.id}
-                    onOpen={() => setDetailId(h.id)}
-                    onCheck={() => checkMutation.mutate({ id: h.id })}
-                    onStep={() => {
-                      const log = logOn(h, today);
-                      const next = Math.min(h.unitTarget ?? 0, (log?.value ?? 0) + (h.unitStep || 1));
-                      checkMutation.mutate({ id: h.id, value: next });
-                    }}
-                  />
-                ))}
+                {/* Anchored-recipes #11/#19 (glide): arsip/pulihkan kebiasaan
+                    membuat kartu meluncur tertutup & baris lain naik mulus;
+                    overflow:hidden + marginTop hanya saat exit. */}
+                <AnimatePresence initial={false}>
+                  {(showAllHabits ? visibleHabits : visibleHabits.slice(0, 8)).map((h) => (
+                    <motion.div
+                      key={h.id}
+                      layout
+                      initial={{ opacity: 0, y: -8 }}
+                      animate={{ opacity: 1, y: 0 }}
+                      exit={{ opacity: 0, height: 0, marginTop: 0, overflow: "hidden" }}
+                      transition={{ duration: 0.24, ease: [0.2, 0.8, 0.2, 1] }}
+                    >
+                      <HabitCard
+                        habit={h}
+                        today={today}
+                        checking={checkMutation.isPending && checkMutation.variables?.id === h.id}
+                        onOpen={() => setDetailId(h.id)}
+                        onCheck={() => checkMutation.mutate({ id: h.id })}
+                        onStep={() => {
+                          const log = logOn(h, today);
+                          const next = Math.min(h.unitTarget ?? 0, (log?.value ?? 0) + (h.unitStep || 1));
+                          checkMutation.mutate({ id: h.id, value: next });
+                        }}
+                      />
+                    </motion.div>
+                  ))}
+                </AnimatePresence>
                 {/* ux-guidelines #84: disclosure "Lihat semua" di bawah daftar (aria-controls → perpustakaan-list) */}
                 {(visibleHabits.length > 8 || showAllHabits) && (
                   <ShowAllToggle
