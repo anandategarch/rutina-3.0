@@ -67,13 +67,23 @@ export default function RootLayout({
         className={`${nunito.variable} ${dmSans.variable} ${caveat.variable} antialiased bg-background text-foreground`}
       >
         {children}
-        {/* Offset toast memperhitungkan notch/safe-area agar tidak tertutup status bar.
-            duration 8000: toast error/gagal mutasi tidak boleh menghilang dalam 4s
-            sebelum user sempat membacanya (ux-guidelines #138 persistent errors). */}
+        {/* Offset toast memperhitungkan notch/safe-area agar tidak tertutup status bar;
+            mobileOffset (layar <= 640px, sonner v2) menambahkan env(safe-area-inset-top)
+            agar presisi di perangkat berponi. duration 8000 = fallback default — durasi
+            per-severity dikurus @/lib/rutina/notify, error/gagal mutasi tetap persistent
+            (ux-guidelines #138: jangan hilang < 4s sebelum user membacanya).
+            richColors: warna semantik success/error/info agar bisa dipisah sekilas di
+            layar kecil. visibleToasts 2 + gap 8: maksimal 2 toast bertumpuk supaya
+            tidak menutupi setengah layar ponsel. */}
         <Toaster
           position="top-center"
           duration={8000}
+          richColors
+          visibleToasts={2}
+          gap={8}
+          containerAriaLabel="Notifikasi"
           offset={{ top: "calc(16px + env(safe-area-inset-top, 0px))" }}
+          mobileOffset={{ top: "calc(12px + env(safe-area-inset-top, 0px))" }}
         />
       </body>
     </html>
