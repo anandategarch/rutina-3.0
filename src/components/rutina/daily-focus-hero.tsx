@@ -126,10 +126,18 @@ export function DailyFocusHero({
       {/* Kepala tile: heading nyata + stempel tanggal editorial (format pendek;
           tanggal lengkap tetap di header sapaan tepat di atasnya). */}
       <div className="flex items-baseline justify-between gap-2">
-        <h2 className="min-w-0 break-words font-display text-base font-bold leading-tight">
+        {/* Marker data-audit-full-label: label hero ikut regresi text-clipping
+            (8 viewport × light/dark) — temuan audit PR#4-F. */}
+        <h2
+          data-audit-full-label="hero-title"
+          className="min-w-0 break-words font-display text-base font-bold leading-tight"
+        >
           Fokus Hari Ini
         </h2>
-        <span className="shrink-0 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground tabular">
+        <span
+          data-audit-full-label="hero-date"
+          className="shrink-0 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground tabular"
+        >
           {formatDayMonth(today)}
         </span>
       </div>
@@ -152,8 +160,8 @@ export function DailyFocusHero({
 
         <div className="min-w-0 flex-1">
           {/* Pesan kontekstual — selalu berasal dari kondisi aktual payload. */}
-          <p className="text-sm font-bold leading-snug break-words">{message}</p>
-          <p className="text-xs text-muted-foreground mt-0.5 leading-snug break-words">{subMessage}</p>
+          <p data-audit-full-label="hero-message" className="text-sm font-bold leading-snug break-words">{message}</p>
+          <p data-audit-full-label="hero-submessage" className="text-xs text-muted-foreground mt-0.5 leading-snug break-words">{subMessage}</p>
 
           {/* Misi berikutnya (state idle / in-progress): chip bisa diketuk →
               ekspansi daftar + langsung ke BARIS misi di Agenda Hari Ini
@@ -172,7 +180,7 @@ export function DailyFocusHero({
                 {nextIconEl}
               </span>
               <span className="min-w-0 flex-1">
-                <span className="block text-xs font-bold leading-tight break-words">{nextMission.habit.name}</span>
+                <span data-audit-full-label="hero-next-mission" className="block text-xs font-bold leading-tight break-words">{nextMission.habit.name}</span>
                 <span className="block text-[11px] text-muted-foreground leading-snug">
                   {nextMission.timeLabel} · misi berikutnya
                 </span>
