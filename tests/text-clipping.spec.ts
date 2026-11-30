@@ -74,8 +74,8 @@ interface ClipIssue {
 
 /** Audit DOM: semua elemen berpenanda wajib utuh + halaman tanpa overflow horizontal. */
 async function auditClipping(page: Page, screen: string): Promise<ClipIssue[]> {
-  return page.evaluate((screenName: string) => {
-    const issues: { kind: string; where: string; detail: string }[] = [];
+  return page.evaluate((screenName: string): ClipIssue[] => {
+    const issues: ClipIssue[] = [];
     const where = (el: Element) =>
       `${screenName} · [${(el as HTMLElement).dataset.auditFullLabel}] "${(el.textContent ?? "").trim().slice(0, 32)}"`;
 

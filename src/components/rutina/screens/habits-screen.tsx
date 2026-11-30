@@ -1385,7 +1385,9 @@ function HabitCard({
             {React.createElement(habitIcon(habit.icon), { className: cn("h-5 w-5", color.deep) })}
           </span>
           <span className="min-w-0 flex-1">
-            <span className="block truncate text-sm font-bold leading-tight">{habit.name}</span>
+            {/* Audit teks 2026-12: nama kebiasaan membungkus, tidak pernah
+                terpotong ("Minum air put..." -> utuh). */}
+            <span className="block break-words leading-snug text-sm font-bold">{habit.name}</span>
             <span className="mt-1 flex items-center gap-1.5 flex-wrap">
               <Pill tone={catMeta.tone}>{catMeta.label}</Pill>
               {/* Rumah Kaca aktif pekan ini — pelindung streak terlihat sekilas */}
@@ -1404,7 +1406,9 @@ function HabitCard({
                     className="min-w-[40px] flex-1"
                     label={`Progres ${habit.name} hari ini`}
                   />
-                  <span className="min-w-0 truncate text-xs text-muted-foreground tabular">
+                  {/* Angka progres tidak boleh terpotong (ellipsis pada angka =
+                      data hilang) — nowrap + shrink-0, MetricBar yang menyusut. */}
+                  <span className="shrink-0 whitespace-nowrap text-xs text-muted-foreground tabular">
                     {formatNumber(log.value ?? 0, 1)}/{formatNumber(habit.unitTarget, 1)}
                   </span>
                 </span>

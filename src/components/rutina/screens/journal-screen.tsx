@@ -484,7 +484,8 @@ export default function JournalScreen() {
               <span className="block text-xs font-bold uppercase tracking-widest text-writer-deep">
                 Lanjutkan Menulis
               </span>
-              <span className="block text-sm font-bold leading-tight truncate mt-0.5">
+              {/* Audit teks 2026-12: judul entri membungkus, bukan ellipsis. */}
+              <span className="block text-sm font-bold leading-snug break-words mt-0.5">
                 {lastEntry.title || "Tanpa judul"}
               </span>
               <span className="block text-xs text-muted-foreground break-words leading-snug mt-0.5">
@@ -779,7 +780,7 @@ export default function JournalScreen() {
                     <div className="flex items-start gap-2">
                       {e.pinned && <Pin className="h-4 w-4 text-writer-deep shrink-0 mt-0.5 fill-writer-soft" />}
                       <div className="min-w-0 flex-1">
-                        <p className="text-sm font-bold leading-tight truncate">{e.title || "Tanpa judul"}</p>
+                        <p className="text-sm font-bold leading-snug break-words">{e.title || "Tanpa judul"}</p>
                         <p className="text-xs text-muted-foreground line-clamp-2 mt-1 leading-relaxed">{e.content}</p>
                       </div>
                     </div>

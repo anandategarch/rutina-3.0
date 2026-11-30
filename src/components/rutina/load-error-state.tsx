@@ -121,7 +121,7 @@ export function LoadErrorState({
           : description}
       </p>
       {error?.message ? (
-        <p className="mt-2 text-xs text-muted-foreground/80 max-w-[280px] leading-relaxed line-clamp-2">
+        <p className="mt-2 text-xs text-muted-foreground/80 max-w-[280px] leading-relaxed break-words">
           {error.message}
         </p>
       ) : null}

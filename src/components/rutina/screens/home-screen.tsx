@@ -1031,8 +1031,10 @@ const AgendaRow = React.memo(function AgendaRow({
         {IconEl}
       </span>
       <div className="min-w-0 flex-1">
-        <p className={cn("text-sm font-bold leading-tight truncate", done && "text-garden-deep")}>{habit.name}</p>
-        <p className="text-xs text-muted-foreground truncate">
+        {/* Audit teks 2026-12: nama kebiasaan = label semantik, wajib utuh
+            (membungkus, bukan ellipsis) walau panjang. */}
+        <p className={cn("text-sm font-bold leading-tight break-words", done && "text-garden-deep")}>{habit.name}</p>
+        <p className="text-xs text-muted-foreground break-words leading-snug">
           {isMeasured
             ? `${log?.value ?? 0}/${habit.unitTarget} ${habit.unitLabel}`
             : habit.stackAfter

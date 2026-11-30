@@ -477,16 +477,19 @@ const TxRow = React.memo(function TxRow({
       </span>
       <div className="min-w-0 flex-1">
         <div className="flex items-center gap-1.5">
-          <span className="truncate text-sm font-semibold">{t.note ?? catLabel(t.category)}</span>
+          {/* Audit teks 2026-12: catatan/kategori transaksi = label semantik
+              wajib utuh (membungkus), ikon berulang shrink-0. */}
+          <span className="min-w-0 break-words leading-snug text-sm font-semibold">{t.note ?? catLabel(t.category)}</span>
           {t.recurring !== "none" && <Repeat className="h-3 w-3 shrink-0 text-muted-foreground" />}
         </div>
         <div className="mt-0.5 flex items-center gap-1.5 text-xs text-muted-foreground">
           {!isTransfer && (
             <Pill tone={catTone} className="min-w-0 max-w-[55%] px-1.5 py-0.5">
-              <span className="truncate">{catLabel(t.category)}</span>
+              {/* Kategori dalam pill membungkus 2 baris alih-alih terpotong. */}
+              <span className="whitespace-normal break-words leading-tight">{catLabel(t.category)}</span>
             </Pill>
           )}
-          <span className="min-w-0 truncate">
+          <span className="min-w-0 break-words leading-snug">
             {isTransfer
               ? `${t.wallet?.name ?? "?"} → ${t.toWallet?.name ?? "?"}`
               : t.wallet?.name}
@@ -1236,7 +1239,7 @@ export default function FinanceScreen() {
                   className="inline-flex max-w-full items-center gap-1.5 rounded-full bg-white/15 px-2.5 py-1 text-xs font-semibold text-white/95"
                 >
                   <span className="h-2 w-2 shrink-0 rounded-full" style={{ background: w.color }} aria-hidden />
-                  <span className="truncate">{w.name}</span>
+                  <span className="break-words leading-snug">{w.name}</span>
                   {walletRows.length > 1 && w.share > 0 && (
                     <span className="font-bold tabular text-white/95">{Math.round(w.share * 100)}%</span>
                   )}

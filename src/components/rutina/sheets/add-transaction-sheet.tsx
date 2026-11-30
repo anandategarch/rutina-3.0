@@ -465,7 +465,8 @@ export default function AddTransactionSheet({
                       <SelectItem key={w.id} value={w.id}>
                         <span className="flex min-w-0 items-center gap-2">
                           <Icon className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
-                          <span className="truncate">{w.name}</span>
+                          {/* Audit teks 2026-12: nama dompet membungkus di dropdown. */}
+                          <span className="break-words leading-snug">{w.name}</span>
                         </span>
                       </SelectItem>
                     );
@@ -492,7 +493,7 @@ export default function AddTransactionSheet({
                         <SelectItem key={w.id} value={w.id}>
                           <span className="flex min-w-0 items-center gap-2">
                             <Icon className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
-                            <span className="truncate">{w.name}</span>
+                            <span className="break-words leading-snug">{w.name}</span>
                           </span>
                         </SelectItem>
                       );

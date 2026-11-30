@@ -215,9 +215,10 @@ export default function AddFoodSheet({ open, onClose }: { open: boolean; onClose
                     className="press w-full flex items-center justify-between gap-3 px-3 py-3 text-left min-h-[56px] hover:bg-studio-soft/60"
                   >
                     <span className="min-w-0">
-                      <span className="block text-sm font-semibold truncate">{item.name}</span>
+                      {/* Audit teks 2026-12: nama makanan membungkus, bukan ellipsis. */}
+                      <span className="block break-words leading-snug text-sm font-semibold">{item.name}</span>
                       {item.serving && (
-                        <span className="block text-xs text-muted-foreground truncate">{item.serving}</span>
+                        <span className="block break-words leading-snug text-xs text-muted-foreground">{item.serving}</span>
                       )}
                     </span>
                     <span className="flex items-center gap-1 text-xs font-bold text-studio-deep tabular shrink-0">
@@ -246,9 +247,9 @@ export default function AddFoodSheet({ open, onClose }: { open: boolean; onClose
                   <ArrowLeft className="h-4 w-4" />
                 </button>
                 <div className="min-w-0">
-                  <p className="text-sm font-bold truncate">{selected.name}</p>
+                  <p className="text-sm font-bold break-words leading-snug">{selected.name}</p>
                   {selected.serving && (
-                    <p className="text-xs text-muted-foreground truncate">Standar: {selected.serving}</p>
+                    <p className="text-xs text-muted-foreground break-words leading-snug">Standar: {selected.serving}</p>
                   )}
                 </div>
               </div>

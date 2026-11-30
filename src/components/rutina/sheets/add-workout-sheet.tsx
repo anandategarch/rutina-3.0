@@ -418,7 +418,8 @@ export default function AddWorkoutSheet({ open, onClose }: { open: boolean; onCl
                         className="press w-full flex items-center justify-between gap-2 px-3 py-2.5 text-left min-h-[44px] hover:bg-studio-soft/60"
                       >
                         <span className="min-w-0">
-                          <span className="block text-sm font-semibold truncate">{e.name}</span>
+                          {/* Audit teks 2026-12: nama gerakan membungkus, bukan ellipsis. */}
+                          <span className="block break-words leading-snug text-sm font-semibold">{e.name}</span>
                           <span className="block text-xs text-muted-foreground">
                             {MUSCLE_LABEL[e.muscleGroup] ?? e.muscleGroup}
                             {e.equipment ? ` · ${e.equipment}` : ""}
@@ -437,7 +438,7 @@ export default function AddWorkoutSheet({ open, onClose }: { open: boolean; onCl
                       <div key={it.exercise} className="rounded-xl border border-border/70 bg-card p-2.5">
                         <div className="flex items-center gap-2 mb-2">
                           <div className="min-w-0 flex-1">
-                            <p className="text-sm font-bold truncate">{it.exercise}</p>
+                            <p className="text-sm font-bold break-words leading-snug">{it.exercise}</p>
                             <p className="text-xs text-muted-foreground">
                               {MUSCLE_LABEL[it.muscleGroup] ?? it.muscleGroup}
                             </p>

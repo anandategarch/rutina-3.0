@@ -73,8 +73,9 @@ function Row({
       className="press flex w-full min-h-[44px] items-center gap-2.5 px-3 py-2 text-left hover:bg-secondary/60"
     >
       <span className="min-w-0 flex-1">
-        <span className="block truncate text-sm font-bold leading-tight">{title}</span>
-        {sub && <span className="block truncate text-xs text-muted-foreground mt-0.5">{sub}</span>}
+        {/* Audit teks 2026-12: hasil pencarian membungkus — bukan ellipsis. */}
+        <span className="block break-words leading-snug text-sm font-bold">{title}</span>
+        {sub && <span className="block break-words leading-snug text-xs text-muted-foreground mt-0.5">{sub}</span>}
       </span>
       {right && <span className="shrink-0 text-xs font-bold tabular">{right}</span>}
     </button>
@@ -193,7 +194,7 @@ export default function QuickSearchSheet() {
                     key={h.id}
                     title={
                       <span className="flex min-w-0 items-center gap-1.5">
-                        <span className="truncate">{h.name}</span>
+                        <span className="min-w-0 break-words leading-snug">{h.name}</span>
                         {h.archived && (
                           <span className="shrink-0 rounded-full bg-secondary px-1.5 py-0.5 text-[11px] font-bold text-muted-foreground">
                             arsip
@@ -214,7 +215,7 @@ export default function QuickSearchSheet() {
                   <Row
                     key={t.id}
                     title={
-                      <span className={cn("truncate", t.type === "expense" ? "text-clay-deep" : t.type === "income" ? "text-garden-deep" : "text-muted-foreground")}>
+                      <span className={cn("whitespace-nowrap tabular", t.type === "expense" ? "text-clay-deep" : t.type === "income" ? "text-garden-deep" : "text-muted-foreground")}>
                         {t.type === "expense" ? "−" : t.type === "income" ? "+" : ""}
                         {formatRupiah(t.amount)}
                       </span>
