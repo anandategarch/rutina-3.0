@@ -187,6 +187,13 @@ bun run audit:design               # audit heuristik 6 viewport → design-audit
 Audit heuristik juga berjalan otomatis di setiap PR yang menyentuh UI
 (`.github/workflows/design-review.yml`) dengan laporan + screenshot sebagai artifact.
 
+## Standar Copy
+
+Copy aplikasi mengadopsi [humanizer](https://github.com/blader/humanizer) (MIT) — 26
+pola tulisan AI yang dihapus dari prose, tanpa mengubah maknanya. Kebijakan tanda
+baca, pengecualian (kutipan, nama piala, tagline), dan peta permukaan copy ada di
+[`docs/VOICE.md`](./docs/VOICE.md).
+
 ## Lisensi
 
 [MIT](./LICENSE)

@@ -56,6 +56,16 @@ diadaptasi — file skill-nya benar-benar ada dan callable):
   `src/app/globals.css` — DESIGN.md root hanyalah cerminan; jangan biarkan keduanya
   berbeda nilai.
 
+## Skill tulisan terpasang (WAJIB untuk copy & dokumen)
+
+- **humanizer** 4.0.0 (MIT, © blader) — `.claude/skills/humanizer/` (SKILL.md
+  verbatim + provenance `UPSTREAM.md`). Standar prosa repo: hapus pola tulisan
+  AI ("bukan X melainkan Y", penutup satu baris, pembuka panggung, em dash
+  konektor universal, sisa chatbot, dst. — 26 pola) TANPA mengubah makna.
+  Baca SKILL.md saat menulis/menyunting prose; kebijakan tanda baca,
+  pengecualian (kutipan, nama piala, tagline), dan peta permukaan copy ada di
+  `docs/VOICE.md` — itu sumber kebenaran copy, SKILL.md hanya metodenya.
+
 ## Design loop (wajib untuk perubahan UI)
 
 Gabungan disiplin ui-ux-pro-max + impeccable (keduanya ter-install; lihat bagian
