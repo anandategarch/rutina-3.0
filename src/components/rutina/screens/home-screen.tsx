@@ -423,7 +423,7 @@ export default function HomeScreen() {
               {greeting()}, {profile?.name ?? "Sahabat"}
             </h1>
             {profile?.identityVoice && (
-              <p className="font-script text-lg text-garden-deep leading-snug mt-1 line-clamp-2">
+              <p className="font-script text-lg text-garden-deep leading-snug mt-1 line-clamp-2 text-balance">
                 “{profile.identityVoice}”
               </p>
             )}
