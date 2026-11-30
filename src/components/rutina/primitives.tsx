@@ -149,12 +149,14 @@ export function StatTile({
 }) {
   const t = toneMap[tone];
   return (
-    <div className={cn("rounded-xl p-4 min-w-0 shadow-soft", t.bg, className)}>
+    <div className={cn("rounded-xl p-3 sm:p-4 min-w-0 shadow-soft", t.bg, className)}>
       {/* Audit teks 2026-12: label metrik wajib utuh — 3-kolom sempit dulu
-          memotong "RATA-R…". Solusi 2 lapis: (1) label pakai langkah mikro
+          memotong "RATA-R…". Solusi 3 lapis: (1) label pakai langkah mikro
           11px (uppercase+tracked+semibold — langkah mikro resmi ramp DESIGN.md);
           (2) flex-wrap basis 56px: bila baris ikon+label tak muat, label turun
-          ke baris sendiri — kata tidak pernah patah di tengah. */}
+          ke baris sendiri — kata tidak pernah patah di tengah; (3) padding
+          p-3 di mobile memberi konten ±64px di 320px sehingga kata 9 huruf
+          ("Pemasukan") tetap muat utuh per baris. */}
       <div className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5 mb-1">
         {icon && <span className={cn(t.fg, "shrink-0 self-center")}>{icon}</span>}
         <span
@@ -167,7 +169,7 @@ export function StatTile({
       {/* break-words bukan truncate (bento #39 "content fits cards"): nilai
           uang 3-kolom boleh lipat ke baris kedua alih-alih terpotong "…" */}
       <div className={cn("text-xl font-bold tabular leading-tight break-words", valueClassName, t.fg)}>{value}</div>
-      {sub && <div className="text-xs text-muted-foreground mt-0.5 break-words leading-snug">{sub}</div>}
+      {sub && <div className="text-[11px] text-muted-foreground mt-0.5 break-words leading-snug">{sub}</div>}
       {chart && <div className="mt-2 -mx-0.5">{chart}</div>}
     </div>
   );

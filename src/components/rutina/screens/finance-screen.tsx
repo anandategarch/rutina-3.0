@@ -52,6 +52,7 @@ import {
   addDays,
   dayName,
   formatDayMonth,
+  formatDayMonthLong,
   monthName,
   formatRupiah,
   formatNumber,
@@ -376,19 +377,24 @@ function HariBolongCard({
             {gapDays.map((ds) => (
               <div
                 key={ds}
-                className="flex items-center gap-2 rounded-xl border border-border/70 bg-card p-2 pr-2.5"
+                /* Audit teks 2026-12: baris flex-wrap — di 320px tombol "Catat
+                    Mundur" (124px) memecah "November" jadi "Novemb/er" (kolom
+                    teks tinggal 58px). Kini teks diberi min-w-[80px] (muat
+                    "September"); bila tombol tak muat sebaris, tombol turun
+                    ke baris kedua dan tanggal tampil utuh satu baris. */
+                className="flex flex-wrap items-center gap-x-2 gap-y-1 rounded-xl border border-border/70 bg-card p-2 pr-2.5"
               >
                 <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-clay-soft">
                   <CalendarX2 className="h-4 w-4 text-clay" />
                 </span>
-                <div className="min-w-0 flex-1">
+                <div className="min-w-[80px] flex-1">
                   {/* Tanggal hari bolong — selalu terbaca penuh (judul baris). */}
                   <p className="text-sm font-bold leading-tight break-words">{formatDateIDRow(ds)}</p>
                   <p className="text-xs text-muted-foreground">Tanpa satu pun catatan</p>
                 </div>
                 <button
                   onClick={() => onBackfill(ds)}
-                  className="press inline-flex min-h-[44px] shrink-0 items-center gap-1 rounded-full bg-vault-soft px-3 text-xs font-bold text-vault-deep"
+                  className="press inline-flex min-h-[44px] shrink-0 items-center gap-1 rounded-full bg-vault-soft px-3 text-xs font-bold text-vault-deep ml-auto"
                   aria-label={`Catat mundur untuk ${formatDateIDRow(ds)}`}
                 >
                   <RotateCcw className="h-3.5 w-3.5" />
@@ -439,9 +445,10 @@ function HariBolongCard({
   );
 }
 
-/** "16 Nov" — label pendek daftar hari bolong (tanpa tahun, hemat ruang). */
+/** "19 November" — judul baris daftar hari bolong: nama bulan PENUH
+ *  (aturan §format docs/DESIGN.md: daftar rincian wajib bulan lengkap). */
 function formatDateIDRow(s: string) {
-  return formatDayMonth(s);
+  return formatDayMonthLong(s);
 }
 
 // ============ Baris transaksi (di-memo) ============

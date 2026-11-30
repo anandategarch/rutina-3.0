@@ -25,6 +25,7 @@ import {
   weekStart,
   startOfMonth,
   formatDateID,
+  formatDateIDLong,
   rangeDays,
   parseDateStr,
   toDateStr,
@@ -75,7 +76,9 @@ function relativeDate(s: string): string {
   const today = todayStr();
   if (s === today) return "Hari ini";
   if (s === addDays(today, -1)) return "Kemarin";
-  return formatDateID(s);
+  // Audit teks 2026-12: metadata rincian memakai nama bulan penuh
+  // ("28 November 2026"), bukan "28 Nov 2026" — bukan sel chart/sampit.
+  return formatDateIDLong(s);
 }
 
 /* ---------------- Halaman pertama jurnal (state kosong asli) ---------------- */

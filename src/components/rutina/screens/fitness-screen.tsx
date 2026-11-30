@@ -75,6 +75,7 @@ import {
   addDays,
   dayName,
   formatDateID,
+  formatDateIDLong,
   formatNumber,
   formatDuration,
   formatPace,
@@ -937,7 +938,10 @@ const WorkoutHistoryCard = React.memo(function WorkoutHistoryCard({ workout: w }
         </span>
         <div className="min-w-0 flex-1">
           <p className="break-words leading-snug text-sm font-bold">{w.title ?? meta.label}</p>
-          <p className="text-xs text-muted-foreground">{formatDateID(w.date, true)}</p>
+          <p className="text-xs text-muted-foreground break-words leading-snug">
+            {/* Audit teks 2026-12: baris rincian = nama bulan penuh. */}
+            {formatDateIDLong(w.date, true)}
+          </p>
           <div className="mt-1.5 flex flex-wrap gap-x-3 gap-y-1 text-xs tabular text-muted-foreground">
             <span className="flex items-center gap-1">
               <Clock3 className="h-3.5 w-3.5" /> {formatDuration(w.durationMin)}
@@ -972,7 +976,7 @@ const WorkoutHistoryCard = React.memo(function WorkoutHistoryCard({ workout: w }
             <AlertDialogHeader>
               <AlertDialogTitle>Hapus latihan ini?</AlertDialogTitle>
               <AlertDialogDescription className="break-words">
-                Sesi &ldquo;{w.title ?? meta.label}&rdquo; pada {formatDateID(w.date)} akan dihapus permanen.
+                Sesi &ldquo;{w.title ?? meta.label}&rdquo; pada {formatDateIDLong(w.date)} akan dihapus permanen.
               </AlertDialogDescription>
             </AlertDialogHeader>
             <AlertDialogFooter>
@@ -1071,22 +1075,22 @@ function PersonalRecords({ workouts }: { workouts: Workout[] }) {
     rec.heaviest && {
       label: "Beban terberat",
       value: `${formatNumber(rec.heaviest.weight, 1)} kg`,
-      sub: `${rec.heaviest.exercise} · ${formatDateID(rec.heaviest.date)}`,
+      sub: `${rec.heaviest.exercise} · ${formatDateIDLong(rec.heaviest.date)}`,
     },
     rec.farthest && {
       label: "Jarak terjauh",
       value: `${formatNumber(rec.farthest.distanceKm ?? 0, 1)} km`,
-      sub: `${TYPE_META[rec.farthest.type].label} · ${formatDateID(rec.farthest.date)}`,
+      sub: `${TYPE_META[rec.farthest.type].label} · ${formatDateIDLong(rec.farthest.date)}`,
     },
     rec.longest && {
       label: "Durasi terpanjang",
       value: formatDuration(rec.longest.durationMin),
-      sub: `${TYPE_META[rec.longest.type].label} · ${formatDateID(rec.longest.date)}`,
+      sub: `${TYPE_META[rec.longest.type].label} · ${formatDateIDLong(rec.longest.date)}`,
     },
     rec.hottest && {
       label: "Kalori terbanyak",
       value: `${formatNumber(rec.hottest.calories ?? 0)} kkal`,
-      sub: `${TYPE_META[rec.hottest.type].label} · ${formatDateID(rec.hottest.date)}`,
+      sub: `${TYPE_META[rec.hottest.type].label} · ${formatDateIDLong(rec.hottest.date)}`,
     },
   ].filter(Boolean) as { label: string; value: string; sub: string }[];
 

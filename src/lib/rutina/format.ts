@@ -80,6 +80,17 @@ export function formatDayMonth(s: string): string {
 }
 
 /**
+ * "19 November" — tanggal + nama bulan PENUH tanpa tahun. Wajib untuk
+ * judul baris daftar rincian (hari bolong, log, dsb. — aturan §format
+ * docs/DESIGN.md: daftar rincian memakai nama bulan lengkap; bentuk pendek
+ * "19 Nov" hanya untuk label sumbu chart compact & sel sempit).
+ */
+export function formatDayMonthLong(s: string): string {
+  const d = parseDateStr(s);
+  return `${d.getDate()} ${MONTH_NAMES[d.getMonth()]}`;
+}
+
+/**
  * Tanggal panjang berbahasa Indonesia: "14 November 2026" — dengan hari:
  * "Sabtu, 14 November 2026". Wajib untuk judul kalender, navigasi/heading
  * periode, dan daftar rincian bulanan (aturan §format docs/DESIGN.md:
