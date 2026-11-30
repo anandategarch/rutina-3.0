@@ -248,8 +248,10 @@ test.describe("Regresi text-clipping — label semantik wajib utuh", () => {
     await expect(
       page.locator('[data-audit-full-label="fitness-metric-title"]', { hasText: "Tonase beban" })
     ).toHaveCount(1);
-    await expect(page.getByText("Jarak kardio")).toBeVisible();
-    await expect(page.getByText("Kalori", { exact: true })).toBeVisible();
+    await expect(page.getByText("Jarak kardio", { exact: true })).toBeVisible();
+    await expect(
+      page.locator('[data-audit-full-label="fitness-metric-title"]', { hasText: "Kalori" })
+    ).toHaveCount(1);
 
     // Jurnal: Rata-rata — bukan "RATA-R…".
     await gotoScreen(page, "#jurnal", "stat-label");
@@ -257,8 +259,8 @@ test.describe("Regresi text-clipping — label semantik wajib utuh", () => {
 
     // Keuangan: legend Pemasukan & Pengeluaran + StatTile sub utuh.
     await gotoScreen(page, "#vault", "stat-label");
-    await expect(page.getByText("Pemasukan bulan ini")).toBeVisible();
-    await expect(page.getByText("Pengeluaran bulan ini")).toBeVisible();
+    await expect(page.getByText("Pemasukan bulan ini", { exact: true })).toBeVisible();
+    await expect(page.getByText("Pengeluaran bulan ini", { exact: true })).toBeVisible();
     const legend = page.locator('[data-audit-full-label="chart-legend"]');
     if ((await legend.count()) > 0) {
       await expect(legend.first()).toContainText("Pemasukan");
