@@ -292,6 +292,44 @@ Keputusan mengikat:
 - **Selotip washi tetap momen dekoratif puncak Beranda**; stempel tanggal
   Rekap Pekan adalah anotasi editorial (teks nyata), bukan ornamen kedua.
 
+## 4d. Golden Ratio — Supporting Composition Principle (Des 2026)
+
+Golden Ratio (φ = 1.618, proporsi mayor 61.8% : minor 38.2%) adalah prinsip
+komposisi tambahan di Rutina. Ia membantu memutuskan hubungan antara konten
+utama dan pendukung — ia bukan design system baru dan tidak menggantikan
+token resmi.
+
+Aturan yang mengikat:
+
+1. Rasio 61.8:38.2 dipakai hanya ketika memperjelas hubungan konten utama dan
+   pendukung. Tidak semua kartu dan layout membutuhkannya; pembagian 60:40,
+   2:1, atau 1:1 tetap sah bila UX-nya lebih baik.
+2. Pada layout dua kolom, gap dikurangi lebih dulu sebelum membagi proporsi:
+   `Available = Container − Gap`, lalu `Main = Available × 0.618` dan
+   `Secondary = Available × 0.382`.
+3. Typography dan spacing tetap mengikuti token Rutina (§ spacing resmi
+   4/8/10/12/16/24, ramp tipografi di `DESIGN.md` root). Hasil kalkulator
+   golden-ratio (6.11, 9.89, 25.89, dst.) bukan angka spacing yang sah.
+4. Komposisi ilustrasi boleh memakai phi grid atau golden spiral sebagai
+   panduan penempatan focal point dan ruang kosong — keduanya TIDAK boleh
+   tampil sebagai ornamen terlihat di UI.
+5. Responsive mengutamakan keterbacaan: di kolom sempit, komposisi phi boleh
+   diturunkan menjadi stack vertikal atau proporsi yang lebih longgar;
+   akurasi matematis tidak pernah mengalahkan usability.
+6. Kasus terdokumentasi (Des 2026): Daily Focus Hero memakai φ sebagai
+   referensi jarak visual-informasi — ring 88px + gap token 16px, sisanya
+   kolom informasi; rasio horizontal 61.8:38.2 sengaja TIDAK dipaksakan
+   karena ring berukuran tetap dan kolom informasi membutuhkan ruang agar
+   pesan dan chip misi tetap terbaca tanpa pemenggalan kasar. Hero Statistik
+   memakai φ untuk ritme vertikal: blok utama (ring + XP) dipisah 16px dari
+   zona pendukung (chip streak, riwayat sparkline) lewat pembatas editorial,
+   menggantikan kartu bersarang. Hero Total Saldo Keuangan TIDAK diubah —
+   nominal sudah menjadi focal point dan pita tombol grafik sudah
+   berimbang; memaksakan rasio hanya menghasilkan angka φ yang sempurna
+   tanpa keuntungan visual.
+7. Ilustrasi `JournalDoodle` (168×104 ≈ 1.615) dipertahankan; viewBox
+   `GardenIllustration` (320×170) tidak diubah demi mengejar angka φ.
+
 ## 5. Fitur "Jaga Catatan" (treatment lupa, ditambahkan 27 Nov 2026)
 
 Lapisan anti-lupa lintas modul — setiap kasus "lupa" pun dampak yang
