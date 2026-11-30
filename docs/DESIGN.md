@@ -1,10 +1,30 @@
 # Rutina 3.0 — Design System & Standar UI/UX
 
+## 0. Hubungan dokumen desain (satu sistem, bukan dua design system)
+
+Ada TIGA dokumen yang saling melengkapi — jangan dianggap sumber yang bersaing:
+
+| Dokumen | Isi | Konsumen |
+|---|---|---|
+| `src/app/globals.css` | **Sumber kebenaran token** (nilai CSS aktual, light + dark) | Semua komponen |
+| `DESIGN.md` (root) | Visual system + **token machine-readable** (format Impeccable/DESIGN.md spec: frontmatter YAML + 8 section kanonik) | Skill impeccable (context/critique/audit membaca ini), agent lain |
+| `docs/DESIGN.md` (file ini) | **Aturan implementasi, UX law, keputusan produk, backlog audit, atribusi** | Manusia + agent saat merancang/mereview |
+
+Aturan konsistensi:
+
+1. Token hanya boleh berubah di `globals.css`; `DESIGN.md` root adalah cerminan
+   (mirror) untuk alat machine-readable. Jika nilai keduanya berbeda, `globals.css`
+   menang dan mirror wajib diperbarui di commit yang sama.
+2. Keputusan UX/produk baru dicatat di file ini (§ berurutan), bukan di `DESIGN.md` root.
+3. Dilarang membuat design system paralel ketiga — perubahan identitas visual
+   (warna/font/radius baru) WAJIB lewat `globals.css` + sinkronisasi kedua dokumen.
+
 Dokumen ini mengikat keputusan desain Rutina 3.0 dan mengadopsi standar dari
 **[ui-ux-pro-max-skill](https://github.com/nextlevelbuilder/ui-ux-pro-max-skill)** (MIT,
 NextLevelBuilder): 80 UI styles, 194 palet warna, 74 font pairing, 141 UX guidelines,
 25 chart types, dan 22 tech-stack rule sets. Adaptasi dilakukan tanggal 25 Nov 2026
-(commit audit pertama mengadopsi standar).
+(commit audit pertama mengadopsi standar). **Sejak integrasi Nov 2026, kedua skill
+ter-install resmi dan callable** — lihat §4a dan `CLAUDE.md` "Design skills terpasang".
 
 ## 1. Identitas visual (committed aesthetic)
 
