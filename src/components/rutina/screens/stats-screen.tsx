@@ -5,7 +5,6 @@ import { useQuery } from "@tanstack/react-query";
 import {
   Flame,
   Trophy,
-  Lock,
   Lightbulb,
   Dumbbell,
   Wallet,
@@ -52,8 +51,9 @@ import {
   jakartaDateStr,
   todayStr,
 } from "@/lib/rutina/format";
-import { ScreenHeader, SectionCard, StatTile, ProgressRing, Pill, EmptyState, HABIT_CATEGORY_META, ShowAllToggle } from "@/components/rutina/primitives";
+import { ScreenHeader, SectionCard, StatTile, ProgressRing, EmptyState, HABIT_CATEGORY_META, ShowAllToggle } from "@/components/rutina/primitives";
 import { IlloSproutMission, IlloRunRoute, IlloTrendBars } from "@/components/rutina/illustrations";
+import { AchievementStamp } from "@/components/rutina/editorial";
 import { LoadErrorState } from "@/components/rutina/load-error-state";
 import { JOURNAL_MOODS } from "@/components/rutina/sheets/add-journal-sheet";
 import { Drawer, DrawerContent, DrawerHeader, DrawerTitle } from "@/components/ui/drawer";
@@ -913,33 +913,18 @@ function DayDetailDrawer({ day, stats, onClose }: { day: string | null; stats: S
 function AchievementCard({ achievement }: { achievement: AchievementItem }) {
   const Icon = ACHIEVEMENT_ICON[achievement.icon] ?? Trophy;
   const unlocked = !!achievement.unlockedAt;
+  // Expressive Field Notes: koleksi piala tampil sebagai stempel jurnal
+  // (dua ring + ikon katalog), BUKAN badge game. Data tetap sama:
+  // tanggal terbuka nyata (unlockedAt) / deskripsi katalog saat terkunci.
+  // Tone gold sesuai disiplin §1a: gold = achievement/milestone SAJA.
   return (
-    <div
-      className={cn(
-        "rounded-xl border p-2.5 flex flex-col items-center text-center gap-1.5",
-        unlocked ? "bg-garden-soft border-garden/30" : "bg-secondary border-border/60 opacity-60 grayscale"
-      )}
-    >
-      <span
-        className={cn(
-          "h-9 w-9 rounded-full flex items-center justify-center relative",
-          unlocked ? "bg-garden/15 text-garden-deep" : "bg-muted text-muted-foreground"
-        )}
-      >
-        <Icon className="h-5 w-5" />
-        {!unlocked && <Lock className="absolute -bottom-0.5 -right-0.5 h-3 w-3 text-muted-foreground bg-card rounded-full p-[1px]" />}
-      </span>
-      <p className={cn("line-clamp-2 text-xs font-bold leading-tight", unlocked ? "text-garden-deep" : "text-muted-foreground")}>
-        {achievement.title}
-      </p>
-      {unlocked ? (
-        <Pill tone="garden" className="text-[11px] px-1.5 py-0.5">
-          {formatDateID(achievement.unlockedAt!)}
-        </Pill>
-      ) : (
-        <span className="text-xs text-muted-foreground leading-tight line-clamp-2">{achievement.description}</span>
-      )}
-    </div>
+    <AchievementStamp
+      icon={Icon}
+      title={achievement.title}
+      date={unlocked ? formatDateID(achievement.unlockedAt!) : null}
+      description={achievement.description}
+      unlocked={unlocked}
+    />
   );
 }
 
