@@ -164,9 +164,11 @@ test.describe(`Perf A/B: first visit — server ${MODE} (DB normal)`, () => {
     const home = order.find((r) => r.path === "/api/home");
     expect(home, "/api/home harus terkirim").toBeTruthy();
     expect(homeRespondedAt, "/api/home harus merespons").toBeGreaterThan(0);
-    // Data sekunder (stats/budgets/goals) TIDAK boleh ditembak bersamaan dengan
+    // Data sekunder (stats/budgets) TIDAK boleh ditembak bersamaan dengan
     // home — harus menunggu home settle (request dimulai SETELAH respons home).
-    for (const path of ["/api/stats", "/api/budgets", "/api/goals"]) {
+    // /api/goals dihapus dari daftar: ring "Progres tabungan" dihapus dari
+    // Beranda (keputusan produk) sehingga Beranda tidak lagi mem-fetch goals.
+    for (const path of ["/api/stats", "/api/budgets"]) {
       const r = order.find((x) => x.path === path);
       expect(r, `${path} harus terkirim setelah home settle`).toBeTruthy();
       expect(
@@ -174,6 +176,11 @@ test.describe(`Perf A/B: first visit — server ${MODE} (DB normal)`, () => {
         `${path} dimulai sebelum /api/home merespons (harus setelahnya, bukan burst serentak)`
       ).toBeGreaterThanOrEqual(homeRespondedAt);
     }
+    // Negative assertion eksplisit: goals tidak boleh kembali dimuat Beranda.
+    expect(
+      order.find((x) => x.path === "/api/goals"),
+      "/api/goals tidak diharapkan dari Beranda (query goals dihapus sejak ring tabungan dihapus)"
+    ).toBeUndefined();
   });
 });
 
