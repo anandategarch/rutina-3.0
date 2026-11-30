@@ -482,6 +482,7 @@ export default function HomeScreen() {
             total={agenda.length}
             nextMission={nextMission}
             dayCloseAvailable={!!d.dayClose}
+            dayCloseClosed={!!d.dayClose?.closed}
             onAddHabit={() => setQuickAction("habit")}
             onGoAgenda={() => {
               // Temuan PR#4-C: chip menuju baris misi (ekspansi + scroll + fokus),

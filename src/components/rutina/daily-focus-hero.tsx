@@ -1,7 +1,7 @@
 "use client";
 
 import * as React from "react";
-import { ChevronRight, MoonStar, Plus } from "lucide-react";
+import { ChevronRight, MoonStar, NotebookText, Plus } from "lucide-react";
 import { RingStat } from "@/components/rutina/charts";
 import { IlloSproutMission } from "@/components/rutina/illustrations";
 import { habitColor, habitIcon } from "@/components/rutina/habit-icons";
@@ -54,6 +54,10 @@ interface DailyFocusHeroProps {
   nextMission: NextMissionInfo | null;
   /** Kartu ritual Tutup Hari tersedia di Beranda (payload dayClose). */
   dayCloseAvailable: boolean;
+  /** Ritual Tutup Hari HARI INI sudah ditutup (dayClose.closed) — hari
+   *  selesai adalah fakta, bukan tugas; hero tidak menawarkan aksi yang
+   *  seolah-olah belum dilakukan (temuan audit PR#4-D). */
+  dayCloseClosed: boolean;
   onAddHabit: () => void;
   onGoAgenda: () => void;
   onGoDayClose: () => void;
@@ -66,6 +70,7 @@ export function DailyFocusHero({
   total,
   nextMission,
   dayCloseAvailable,
+  dayCloseClosed,
   onAddHabit,
   onGoAgenda,
   onGoDayClose,
@@ -73,6 +78,9 @@ export function DailyFocusHero({
 }: DailyFocusHeroProps) {
   const state: "empty" | "idle" | "in-progress" | "completed" =
     total === 0 ? "empty" : done === 0 ? "idle" : done < total ? "in-progress" : "completed";
+
+  // Kartu Tutup Hari ada DAN belum ditutup → baru wajar menawarkan ritual.
+  const dayClosePending = dayCloseAvailable && !dayCloseClosed;
 
   const remaining = Math.max(0, total - done);
 
@@ -92,9 +100,11 @@ export function DailyFocusHero({
         ? `${total} misi menanti hari ini.`
         : state === "in-progress"
           ? `Tinggal ${remaining} misi lagi.`
-          : dayCloseAvailable
-            ? "Lanjutkan ritual Tutup Hari sebelum beristirahat."
-            : "Hari ini tuntas. Catat refleksimu di Jurnal.";
+          : dayCloseClosed
+            ? "Hari ini sudah ditutup. Selamat beristirahat."
+            : dayCloseAvailable
+              ? "Lanjutkan ritual Tutup Hari sebelum beristirahat."
+              : "Hari ini tuntas. Catat refleksimu di Jurnal.";
 
   // Ikon misi berikutnya via React.createElement (pola yang sama dengan
   // AgendaRow di home-screen) — komponen ikon dipetakan dari katalog, bukan
@@ -183,11 +193,15 @@ export function DailyFocusHero({
           )}
           {state === "completed" && (
             <button
-              onClick={dayCloseAvailable ? onGoDayClose : onGoJournal}
+              onClick={dayClosePending ? onGoDayClose : onGoJournal}
               className="press mt-2 inline-flex min-h-[44px] items-center gap-1.5 rounded-full bg-garden px-4 text-sm font-bold text-white"
             >
-              <MoonStar className="h-4 w-4" aria-hidden="true" />
-              {dayCloseAvailable ? "Tutup Hari" : "Buka Jurnal"}
+              {dayClosePending ? (
+                <MoonStar className="h-4 w-4" aria-hidden="true" />
+              ) : (
+                <NotebookText className="h-4 w-4" aria-hidden="true" />
+              )}
+              {dayClosePending ? "Tutup Hari" : "Buka Jurnal"}
             </button>
           )}
         </div>
