@@ -142,7 +142,11 @@ export function DailyFocusHero({
         </span>
       </div>
 
-      <div className="flex items-center gap-3.5">
+      {/* Jarak ring→informasi memakai token resmi 16px (phi-informed: zona
+          visual + jarak vs kolom informasi mendekati proporsi mayor/minor
+          tanpa memaksakan rasio — ring 88px tetap, keterbacaan diutamakan;
+          lihat docs/DESIGN.md §4d). */}
+      <div className="flex items-center gap-4">
         {state === "empty" ? (
           <div className="shrink-0 w-[88px] grid place-items-center" aria-hidden="true">
             <IlloSproutMission className="w-[88px] h-auto" />
@@ -182,7 +186,12 @@ export function DailyFocusHero({
               <span className="min-w-0 flex-1">
                 <span data-audit-full-label="hero-next-mission" className="block text-xs font-bold leading-tight break-words">{nextMission.habit.name}</span>
                 <span className="block text-[11px] text-muted-foreground leading-snug">
-                  {nextMission.timeLabel} · misi berikutnya
+                  {/* Dua kelompok kata nowrap → pemenggalan baris jatuh di
+                      pemisah ("Kapan saja ·" / "misi berikutnya"), tidak
+                      menyisakan satu kata yatim di baris kedua. */}
+                  <span className="whitespace-nowrap">{nextMission.timeLabel}</span>
+                  {" · "}
+                  <span className="whitespace-nowrap">misi berikutnya</span>
                 </span>
               </span>
               <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden="true" />
