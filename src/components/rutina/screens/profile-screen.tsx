@@ -27,6 +27,7 @@ import { useTheme } from "next-themes";
 import { useRutinaStore } from "@/store/rutina";
 import { rutinaApi } from "@/lib/rutina/api";
 import { ScreenHeader, SectionCard, Pill } from "@/components/rutina/primitives";
+import { PressedFlower } from "@/components/rutina/editorial";
 import { MetricBar } from "@/components/rutina/charts";
 import { formatNumber } from "@/lib/rutina/format";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -266,11 +267,19 @@ export default function ProfileScreen() {
         )}
 
         {/* ===== Kartu identitas ===== */}
+        {/* Expressive Field Notes: bunga pres menempel di sudut avatar seperti
+            stiker scrapbook — dekoratif (aria-hidden), tidak menyentuh kontrol
+            data & tidak menutup tombol edit. */}
         <SectionCard>
           {profile ? (
             <div className="flex items-start gap-4">
-              <div className="h-16 w-16 rounded-xl bg-garden text-white flex items-center justify-center text-2xl font-bold shrink-0 shadow-soft">
-                {profile.name.slice(0, 1).toUpperCase()}
+              <div className="relative h-16 w-16 shrink-0">
+                <div className="h-16 w-16 rounded-xl bg-garden text-white flex items-center justify-center text-2xl font-bold shadow-soft">
+                  {profile.name.slice(0, 1).toUpperCase()}
+                </div>
+                <div className="pointer-events-none absolute -right-2.5 -top-2.5" aria-hidden="true">
+                  <PressedFlower className="-rotate-6" />
+                </div>
               </div>
               <div className="min-w-0 flex-1">
                 <div className="flex items-center gap-2">

@@ -259,6 +259,39 @@ mengikat yang lahir dari temuan audit perilaku hero:
   misi berikutnya) diberi `data-audit-full-label` (`hero-*`) sehingga ikut
   sweep text-clipping 8 viewport × light/dark pada tiap CI.
 
+## 4c. Sistem ilustrasi "Expressive Field Notes" (Des 2026, status: active)
+
+Bahasa ilustrasi Rutina dikelola dalam TIGA skala — satu keluarga visual,
+bukan koleksi gambar acak. Semua komponen ilustrasi/aksen memakai token
+semantik (`var(--garden)` dst., ikut dark mode), stroke 1.6–2.2px, dan
+elemen dekoratif selalu `aria-hidden` tanpa layout shift.
+
+| Skala | Isi | Lokasi |
+|---|---|---|
+| A. Signature (120–180px) | Ilustrasi empty-state line-art (`Illo*` di `illustrations.tsx`), `GardenIllustration` 5 tahap, `JournalDoodle` | Empty state semua layar, Taman Pertumbuhan, Jurnal |
+| B. Editorial accents (20–64px) | `LeafSprig`, `TrailAccent`, `ReceiptDoodle`, `LeafBookmark`, `PressedFlower` (`editorial.tsx`) | Satu aksen per layar: Kebiasaan (label tahap), Bugar (penutup ringkasan pekan), Keuangan (penutup arus kas), Jurnal (header Pola Penulisan), Profil (sudut avatar) |
+| C. Achievement stamps | `AchievementStamp` (`editorial.tsx`) — dua ring (luar dashed, dalam solid) + ikon katalog | Koleksi Piala (Statistik), menggantikan kartu lingkaran lama |
+
+Keputusan mengikat:
+
+- **Stempel berbasis data nyata.** `AchievementStamp` menampilkan
+  `unlockedAt` terformat saat terbuka dan deskripsi katalog saat terkunci —
+  dilarang mengarang tanggal, angka, atau milestone demi menampilkan stempel.
+  `DateStamp` pada Rekap Pekan menampilkan rentang pekan berjalan yang
+  dihitung dari `d.today` via `weekStart` (menggantikan label statis
+  "Sen–Min").
+- **Disiplin tone stempel.** Piala memakai keluarga **gold** (achievement/
+  milestone SAJA, §1a) — koreksi dari kartu garden sebelumnya; terkunci
+  netral + dashed agar koleksi terasa "menunggu diisi", bukan gagal.
+- **Segel hari ditutup.** `SealCheck` (gold) hanya muncul saat
+  `dayClose.closed === true` — milestone nyata, bukan ornamen tanpa kondisi;
+  makna tetap dibawa teks kartu (segel dekoratif).
+- **Aksen tidak bersaing dengan data.** Aksen ditempatkan sebagai penutup
+  kartu (kanan-bawah) atau pengiring label, TIDAK di samping angka hero,
+  chart, atau nominal; satu aksen per layar, kartu lain tetap polos.
+- **Selotip washi tetap momen dekoratif puncak Beranda**; stempel tanggal
+  Rekap Pekan adalah anotasi editorial (teks nyata), bukan ornamen kedua.
+
 ## 5. Fitur "Jaga Catatan" (treatment lupa, ditambahkan 27 Nov 2026)
 
 Lapisan anti-lupa lintas modul — setiap kasus "lupa" pun dampak yang

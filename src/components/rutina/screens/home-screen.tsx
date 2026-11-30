@@ -29,6 +29,7 @@ import {
   greeting,
   formatDateID,
   formatDateIDLong,
+  formatDayMonth,
   dayName,
   addDays,
   todayStr,
@@ -37,6 +38,7 @@ import {
   weekStart,
 } from "@/lib/rutina/format";
 import { SectionCard, Pill, EmptyState, ShowAllToggle } from "@/components/rutina/primitives";
+import { DateStamp, SealCheck } from "@/components/rutina/editorial";
 import { LoadErrorState } from "@/components/rutina/load-error-state";
 import { DailyFocusHero } from "@/components/rutina/daily-focus-hero";
 import { invalidateAfterMutation } from "@/lib/rutina/queries";
@@ -380,6 +382,10 @@ export default function HomeScreen() {
   // ===== Fitur: Bagikan Rekap Pekan =====
   // Web Share API (mobile) dengan fallback salin ke clipboard — teks ringkas
   // berisi capaian pekan ini vs pekan lalu, tanpa data sensitif penuh.
+  // Rentang pekan nyata untuk stempel tanggal editorial (Rekap Pekan):
+  // dihitung dari d.today (WIB) via weekStart — bukan tanggal karangan.
+  const weekRecapStart = weekStart(d.today);
+  const weekRecapEnd = addDays(weekRecapStart, 6);
   const weekRecapText = [
     "Rekap pekan Rutina:",
     `- Misi selesai ${d.weekRecap.missionsDone}/${d.weekRecap.missionsTotal} (pekan lalu ${d.weekRecap.prevDone}/${d.weekRecap.prevTotal})`,
@@ -821,6 +827,10 @@ export default function HomeScreen() {
                   Hari ditutup rapi — misi, kas, dan refleksi semua tercatat.
                   Selamat beristirahat.
                 </p>
+                {/* Expressive Field Notes: segel "hari ditutup" — milestone
+                    nyata dari dayClose.closed (bukan ornamen tanpa kondisi).
+                    Dekoratif: makna dibawa teks di sebelahnya. */}
+                <SealCheck className="ml-auto" />
               </div>
             ) : (
               <p className="mt-3 px-1 text-xs text-muted-foreground">
@@ -840,7 +850,12 @@ export default function HomeScreen() {
           icon={<BarChart3 className="h-4 w-4 text-studio-deep" />}
           action={
             <div className="flex items-center gap-2">
-              <span className="text-xs text-muted-foreground font-semibold">Sen–Min</span>
+              {/* Expressive Field Notes: stempel tanggal pekan aktual
+                  (Sen–Min dihitung dari d.today) menggantikan label statis.
+                  Data nyata: rentang pekan berjalan. */}
+              <DateStamp>
+                {formatDayMonth(weekRecapStart)}–{formatDayMonth(weekRecapEnd)}
+              </DateStamp>
               <button
                 onClick={shareRecap}
                 aria-label="Bagikan rekap pekan"

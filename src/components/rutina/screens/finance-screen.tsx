@@ -63,6 +63,7 @@ import {
 import { ScreenHeader, SectionCard, StatTile, EmptyState, Pill, ShowAllToggle } from "@/components/rutina/primitives";
 import { LoadErrorState } from "@/components/rutina/load-error-state";
 import { IlloDonutChart, IlloEnvelopeBudget, IlloSavingsJar, IlloSubscriptionLoop, IlloSearchList } from "@/components/rutina/illustrations";
+import { ReceiptDoodle } from "@/components/rutina/editorial";
 import {
   CLAY,
   DeltaBadge,
@@ -1337,6 +1338,12 @@ export default function FinanceScreen() {
               <span className="font-bold tabular text-foreground">{formatRupiah(net30)}</span>
               {net30DeltaPct !== null && <DeltaBadge delta={net30DeltaPct} suffix="%" />}
             </span>
+          </div>
+          {/* Expressive Field Notes: potongan kuitansi sebagai penutup kartu
+              arus kas — kontekstual (ledger pribadi), dekoratif, tanpa angka
+              sehingga tidak menyaingi MiniBars & net30. */}
+          <div className="mt-2 flex justify-end" aria-hidden="true">
+            <ReceiptDoodle className="h-12 w-[66px]" />
           </div>
         </SectionCard>
 
