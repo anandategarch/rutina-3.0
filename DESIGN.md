@@ -50,6 +50,24 @@ colors:
   dark-primary: "#91b59b"
   dark-on-primary: "#17231b"
 typography:
+  scale:
+    "11": "11px"
+    "12": "0.75rem"
+    "14": "0.875rem"
+    "16": "1rem"
+    "18": "1.125rem"
+    "20": "1.25rem"
+    "22": "1.375rem"
+    "24": "1.5rem"
+    "26": "1.625rem"
+    "30": "1.875rem"
+  fluid:
+    hero-sm: "clamp(1.125rem, 3.5vw + 0.25rem, 1.375rem)"
+    hero-lg: "clamp(1.375rem, 4vw + 0.5rem, 1.625rem)"
+  ramp-note: >-
+    11px is the deliberate micro-label step (uppercase, tracked, semibold, 28
+    uses) — the floor for functional text; 10px is not part of the ramp.
+    Tailwind classes: text-xs(12) sm(14) base(16) lg(18) xl(20) 2xl(24) 3xl(30).
   display:
     fontFamily: "var(--font-display), ui-rounded, system-ui, sans-serif"
     fontWeight: 800

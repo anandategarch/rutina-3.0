@@ -195,7 +195,7 @@ export default function QuickSearchSheet() {
                       <span className="flex min-w-0 items-center gap-1.5">
                         <span className="truncate">{h.name}</span>
                         {h.archived && (
-                          <span className="shrink-0 rounded-full bg-secondary px-1.5 py-0.5 text-[10px] font-bold text-muted-foreground">
+                          <span className="shrink-0 rounded-full bg-secondary px-1.5 py-0.5 text-[11px] font-bold text-muted-foreground">
                             arsip
                           </span>
                         )}
