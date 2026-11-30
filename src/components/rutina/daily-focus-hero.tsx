@@ -1,0 +1,190 @@
+"use client";
+
+import * as React from "react";
+import { ChevronRight, MoonStar, Plus } from "lucide-react";
+import { RingStat } from "@/components/rutina/charts";
+import { IlloSproutMission } from "@/components/rutina/illustrations";
+import { habitColor, habitIcon } from "@/components/rutina/habit-icons";
+import { formatDayMonth } from "@/lib/rutina/format";
+import { cn } from "@/lib/utils";
+import type { Habit } from "@/types/rutina";
+
+/**
+ * Daily Focus Hero — tile full-width (col-span-2) di puncak papan Bento Beranda.
+ * Menggantikan tile ring 1 kolom × 3 baris: satu tempat untuk memahami kondisi
+ * hari ini (progres misi, misi berikutnya, langkah lanjutan) dalam 2–3 detik.
+ *
+ * State (turunan dari data aktual — TANPA angka palsu saat data belum ada):
+ *   empty      → belum ada misi terjadwal (agenda kosong)
+ *   idle       → misi ada, belum satu pun selesai ("Hari baru…")
+ *   in-progress→ sebagian selesai ("X dari Y misi sudah selesai.")
+ *   completed  → semua selesai ("Semua misi hari ini sudah selesai.")
+ *
+ * Desain (Field Notes — Operate):
+ *  - "Fokus Hari Ini" adalah HEADING, bukan eyebrow/kicker di atas heading
+ *    (craft floor: ban absolut). Stempel tanggal kecil di kanan = anotasi
+ *    editorial, bukan label hirarki.
+ *  - Ring memakai RingStat existing (garden); ilustrasi line-art hanya untuk
+ *    state empty (memahami konteks, bukan dekorasi).
+ *  - CTA per state mengarah ke alur yang SUDAH ada: sheet tambah kebiasaan,
+ *    scroll ke Agenda Hari Ini, scroll ke ritual Tutup Hari, atau layar Jurnal.
+ *  - Momen dekoratif Beranda tetap tunggal (selotip washi di kartu agenda) —
+ *    hero tidak menambah animasi; entrance memakai .rise-in yang di-guard
+ *    prefers-reduced-motion.
+ */
+
+export interface NextMissionInfo {
+  habit: Habit;
+  /** Label kelompok waktu misi ("Pagi", "Siang", "Malam", "Kapan saja"). */
+  timeLabel: string;
+}
+
+interface DailyFocusHeroProps {
+  today: string;
+  /** Misi selesai hari ini (dihitung dari log aktual, bukan estimasi). */
+  done: number;
+  /** Total misi terjadwal hari ini. */
+  total: number;
+  /** Misi berikutnya yang belum selesai (null bila tidak ada / semua selesai). */
+  nextMission: NextMissionInfo | null;
+  /** Kartu ritual Tutup Hari tersedia di Beranda (payload dayClose). */
+  dayCloseAvailable: boolean;
+  onAddHabit: () => void;
+  onGoAgenda: () => void;
+  onGoDayClose: () => void;
+  onGoJournal: () => void;
+}
+
+export function DailyFocusHero({
+  today,
+  done,
+  total,
+  nextMission,
+  dayCloseAvailable,
+  onAddHabit,
+  onGoAgenda,
+  onGoDayClose,
+  onGoJournal,
+}: DailyFocusHeroProps) {
+  const state: "empty" | "idle" | "in-progress" | "completed" =
+    total === 0 ? "empty" : done === 0 ? "idle" : done < total ? "in-progress" : "completed";
+
+  const remaining = Math.max(0, total - done);
+
+  const message =
+    state === "empty"
+      ? "Belum ada misi terjadwal."
+      : state === "idle"
+        ? "Hari baru, mulai satu langkah kecil."
+        : state === "in-progress"
+          ? `${done} dari ${total} misi sudah selesai.`
+          : "Semua misi hari ini sudah selesai.";
+
+  const subMessage =
+    state === "empty"
+      ? "Tanam kebiasaan pertama di Taman — satu langkah kecil cukup untuk memulai."
+      : state === "idle"
+        ? `${total} misi menanti hari ini.`
+        : state === "in-progress"
+          ? `Tinggal ${remaining} misi lagi.`
+          : dayCloseAvailable
+            ? "Lanjutkan ritual Tutup Hari sebelum beristirahat."
+            : "Nikmati hari yang ditutup rapi.";
+
+  // Ikon misi berikutnya via React.createElement (pola yang sama dengan
+  // AgendaRow di home-screen) — komponen ikon dipetakan dari katalog, bukan
+  // didefinisikan saat render (react-hooks/static-components).
+  const nextColor = nextMission ? habitColor(nextMission.habit.color) : null;
+  const nextIconEl =
+    nextMission && nextColor
+      ? React.createElement(habitIcon(nextMission.habit.icon), {
+          className: cn("h-4 w-4", nextColor.deep),
+          "aria-hidden": true,
+        })
+      : null;
+
+  return (
+    <section
+      aria-label="Fokus hari ini"
+      className="rise-in col-span-2 bento-tile bg-card rounded-xl border border-border/70 shadow-soft p-4 flex flex-col gap-3"
+    >
+      {/* Kepala tile: heading nyata + stempel tanggal editorial (format pendek;
+          tanggal lengkap tetap di header sapaan tepat di atasnya). */}
+      <div className="flex items-baseline justify-between gap-2">
+        <h2 className="min-w-0 break-words font-display text-base font-bold leading-tight">
+          Fokus Hari Ini
+        </h2>
+        <span className="shrink-0 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground tabular">
+          {formatDayMonth(today)}
+        </span>
+      </div>
+
+      <div className="flex items-center gap-3.5">
+        {state === "empty" ? (
+          <div className="shrink-0 w-[88px] grid place-items-center" aria-hidden="true">
+            <IlloSproutMission className="w-[88px] h-auto" />
+          </div>
+        ) : (
+          <RingStat
+            progress={total > 0 ? done / total : 0}
+            value={`${done}/${total}`}
+            caption="misi"
+            size={88}
+            stroke={9}
+            color="var(--garden)"
+          />
+        )}
+
+        <div className="min-w-0 flex-1">
+          {/* Pesan kontekstual — selalu berasal dari kondisi aktual payload. */}
+          <p className="text-sm font-bold leading-snug break-words">{message}</p>
+          <p className="text-xs text-muted-foreground mt-0.5 leading-snug break-words">{subMessage}</p>
+
+          {/* Misi berikutnya (state idle / in-progress): chip bisa diketuk →
+              menuju baris misi di Agenda Hari Ini. */}
+          {(state === "idle" || state === "in-progress") && nextMission && nextIconEl && nextColor && (
+            <button
+              onClick={onGoAgenda}
+              aria-label={`Menuju misi ${nextMission.habit.name} (${nextMission.timeLabel}) di Agenda Hari Ini`}
+              className="press mt-2 flex min-h-[44px] w-full items-center gap-2 rounded-lg bg-secondary/60 px-2.5 py-1.5 text-left transition-colors hover:bg-secondary"
+            >
+              <span
+                className={cn("h-8 w-8 shrink-0 rounded-lg flex items-center justify-center", nextColor.soft)}
+                aria-hidden="true"
+              >
+                {nextIconEl}
+              </span>
+              <span className="min-w-0 flex-1">
+                <span className="block text-xs font-bold leading-tight break-words">{nextMission.habit.name}</span>
+                <span className="block text-[11px] text-muted-foreground leading-snug">
+                  {nextMission.timeLabel} · misi berikutnya
+                </span>
+              </span>
+              <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+            </button>
+          )}
+
+          {/* CTA utama state empty / completed — pill garden (satu warna aksi). */}
+          {state === "empty" && (
+            <button
+              onClick={onAddHabit}
+              className="press mt-2 inline-flex min-h-[44px] items-center gap-1.5 rounded-full bg-garden px-4 text-sm font-bold text-white"
+            >
+              <Plus className="h-4 w-4" aria-hidden="true" />
+              Tambah Kebiasaan
+            </button>
+          )}
+          {state === "completed" && (
+            <button
+              onClick={dayCloseAvailable ? onGoDayClose : onGoJournal}
+              className="press mt-2 inline-flex min-h-[44px] items-center gap-1.5 rounded-full bg-garden px-4 text-sm font-bold text-white"
+            >
+              <MoonStar className="h-4 w-4" aria-hidden="true" />
+              {dayCloseAvailable ? "Tutup Hari" : "Buka Jurnal"}
+            </button>
+          )}
+        </div>
+      </div>
+    </section>
+  );
+}

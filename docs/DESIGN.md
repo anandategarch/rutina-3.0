@@ -212,10 +212,25 @@ dideprekasi dan menunjuk ke #39). Spesifikasi yang diadopsi:
 | `--hover-scale` | 1.02 via `.bento-tile` (hanya tile interaktif, pointer presisi, hormati reduced-motion) |
 
 Checklist skill #39 yang dipatuhi: grid responsif (2 kolom mobile →
-1 kolom layar sempit), span kartu bervariasi (hero ring 1 kolom × 2 baris;
-streak & level 1×1), sudut konsisten, shadow halus, konten muat di kartu,
-hover scale 1.02. Papan bento pertama: ringkasan Beranda
+1 kolom layar sempit), span kartu bervariasi, sudut konsisten, shadow halus,
+konten muat di kartu, hover scale 1.02. Papan bento pertama: ringkasan Beranda
 (`src/components/rutina/screens/home-screen.tsx`).
+
+**Komposisi Beranda (revisi Des 2026 — Daily Focus Hero):** tile ring misi
+1 kolom × 3 baris digantikan **Daily Focus Hero full-width (col-span-2)**
+di puncak papan (`src/components/rutina/daily-focus-hero.tsx`) — heading
+"Fokus Hari Ini" (bukan eyebrow/kicker — ban craft floor tetap berlaku),
+stempel tanggal editorial pendek di kanan, RingStat garden 88px, pesan
+kontekstual dari payload aktual, chip misi berikutnya (item agenda pertama
+belum selesai, urutan Pagi→Siang→Malam→Kapan saja), dan CTA per state:
+empty → Tambah Kebiasaan (sheet habit); idle/in-progress → chip menuju
+Agenda; completed → Tutup Hari (scroll ke `#ritual-tutup-hari`). Empat
+state (loading/empty/in-progress/completed) memakai data aktual — tanpa
+progres palsu saat skeleton. Susunan tile pendamping: Streak 1×1, Level
+1×1, Saldo full-span horizontal (figur hero kiri, sparkline pengeluaran
+kanan, turun baris di viewport sempit). Momen dekoratif Beranda tetap
+tunggal: selotip washi di kartu agenda — hero tidak menambah animasi
+selain `.rise-in` yang ter-guard reduced-motion.
 
 ## 5. Fitur "Jaga Catatan" (treatment lupa, ditambahkan 27 Nov 2026)
 

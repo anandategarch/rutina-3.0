@@ -38,6 +38,7 @@ import {
 } from "@/lib/rutina/format";
 import { SectionCard, Pill, EmptyState, ShowAllToggle } from "@/components/rutina/primitives";
 import { LoadErrorState } from "@/components/rutina/load-error-state";
+import { DailyFocusHero } from "@/components/rutina/daily-focus-hero";
 import { invalidateAfterMutation } from "@/lib/rutina/queries";
 import { IlloSproutMission } from "@/components/rutina/illustrations";
 import { habitIcon, habitColor } from "@/components/rutina/habit-icons";
@@ -48,7 +49,6 @@ import {
   MetricBar,
   MiniBars,
   NEUTRAL,
-  RingStat,
   SAGE,
   SAGE_DEEP,
   Sparkline,
@@ -118,6 +118,19 @@ export default function HomeScreen() {
   // permintaan produk: ring "Progres tabungan" dihapus dari Beranda —
   // progres tujuan cukup dilihat di tab Keuangan (kartu Tujuan Tabungan),
   // sehingga query goals tidak lagi dibutuhkan di layar ini.
+
+  // Scroll dalam-halaman untuk CTA Daily Focus Hero — hormati
+  // prefers-reduced-motion (auto alih-alih smooth saat pengguna meminta minim
+  // gerak). Target berupa section existing di layar yang sama (agenda &
+  // ritual Tutup Hari) — tidak membuat alur navigasi baru.
+  const scrollToSection = React.useCallback((id: string) => {
+    const el = document.getElementById(id);
+    if (!el) return;
+    const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    el.scrollIntoView({ behavior: reduced ? "auto" : "smooth", block: "start" });
+    // Fokus pindah ke section agar pengguna keyboard ikut diarahkan.
+    el.focus({ preventScroll: true });
+  }, []);
 
   const checkMutation = useMutation({
     // Tanggal aktif selalu "hari ini" dari payload — mutasi hanya bisa dipicu
@@ -326,6 +339,23 @@ export default function HomeScreen() {
 
   const HighlightIcon = d.highlight ? HIGHLIGHT_ICON[d.highlight.icon] ?? Flame : Flame;
 
+  // Misi berikutnya untuk Daily Focus Hero: item agenda pertama (urutan
+  // Pagi→Siang→Malam→Kapan saja) yang belum selesai menurut log hari ini.
+  // Daftar agenda kecil (≤ belasan item) — pencarian linear per render murah;
+  // useMemo tidak perlu (menghindari deps dayLogOf yang re-created tiap render).
+  const isNextMissionDone = (a: (typeof agenda)[number]) => {
+    const lg = dayLogOf(a);
+    return lg?.status === "done" || (a.habit.unitTarget !== null && (lg?.value ?? 0) >= a.habit.unitTarget);
+  };
+  let nextMission: { habit: Habit; timeLabel: string } | null = null;
+  for (const g of groupLabels) {
+    const candidate = (grouped[g.key] ?? []).find((a) => !isNextMissionDone(a));
+    if (candidate) {
+      nextMission = { habit: candidate.habit, timeLabel: g.label };
+      break;
+    }
+  }
+
   // ===== Fitur: Bagikan Rekap Pekan =====
   // Web Share API (mobile) dengan fallback salin ke clipboard — teks ringkas
   // berisi capaian pekan ini vs pekan lalu, tanpa data sensitif penuh.
@@ -417,25 +447,25 @@ export default function HomeScreen() {
         </div>
 
         {/* Progress: papan BENTO GRID (ui-ux-pro-max skill #39 "Bento Box Grid",
-            status active) — kartu modular dengan span bervariasi: hero ring
-            menempati 1 kolom × 3 baris, streak/level/saldo sebagai tile 1×1.
-            Gap 10px, radius rounded-xl (24px), shadow halus, hover scale 1.02. */}
+            status active) — komposisi baru: Daily Focus Hero full-width
+            (col-span-2) di puncak papan, lalu streak & level 1×1, saldo
+            full-span. Gap 10px, radius rounded-xl (18px), shadow halus,
+            hover scale 1.02. Rincian komposisi: docs/DESIGN.md §4b. */}
         <div className="mt-4 grid grid-cols-2 gap-2.5">
-          {/* Hero tile — 1 kolom × 3 baris (seimbang dengan streak+level+saldo) */}
-          <button
-            onClick={() => setPage("habits")}
-            aria-label="Lihat misi hari ini"
-            className="press bento-tile row-span-3 bg-card rounded-xl border border-border/70 shadow-soft p-4 flex flex-col items-center justify-center"
-          >
-            <RingStat
-              progress={agenda.length ? doneForSelected / agenda.length : 0}
-              value={`${doneForSelected}/${agenda.length}`}
-              caption="misi hari ini"
-              size={104}
-              stroke={10}
-              color="var(--garden)"
-            />
-          </button>
+          {/* Daily Focus Hero — full-width (2 kolom): progres hari ini,
+              pesan kontekstual dari data aktual, misi berikutnya, dan CTA
+              yang berfungsi (satu tujuan yang jelas). */}
+          <DailyFocusHero
+            today={d.today}
+            done={doneForSelected}
+            total={agenda.length}
+            nextMission={nextMission}
+            dayCloseAvailable={!!d.dayClose}
+            onAddHabit={() => setQuickAction("habit")}
+            onGoAgenda={() => scrollToSection("agenda-hari-ini-list")}
+            onGoDayClose={() => scrollToSection("ritual-tutup-hari")}
+            onGoJournal={() => setPage("journal")}
+          />
           {/* Streak — tile 1×1 */}
           <div className="bento-tile bg-card rounded-xl border border-border/70 shadow-soft p-3.5 flex flex-col justify-between gap-2 min-w-0">
             {/* Audit teks 2026-12: kata "Streak" wajib utuh di SEMUA viewport.
@@ -503,33 +533,43 @@ export default function HomeScreen() {
               </p>
             </div>
           </button>
-          {/* Saldo — tile 1×1 interaktif (intipan lintas modul ke The Vault) */}
+          {/* Saldo — full-span interaktif (intipan lintas modul ke The Vault).
+              Layout horizontal full-span: angka di kiri (figur hero tabular),
+              sparkline pengeluaran di kanan — dua figur uang + grafik muat
+              berdampingan tanpa membuat tile tinggi; flex-wrap menjaga
+              viewport sempit (sparkline turun baris alih-alih terdorong). */}
           <button
             onClick={() => setPage("finance")}
             aria-label="Buka keuangan"
-            className="press bento-tile bg-card rounded-xl border border-border/70 shadow-soft p-3.5 text-left flex flex-col justify-between gap-2"
+            className="press bento-tile col-span-2 bg-card rounded-xl border border-border/70 shadow-soft p-3.5 text-left"
           >
-            <div className="flex items-center gap-1.5 min-w-0">
-              <div className="h-8 w-8 rounded-full bg-vault-soft flex items-center justify-center shrink-0">
-                <Wallet className="h-4 w-4 text-vault-deep" />
+            <div className="flex flex-wrap items-end justify-between gap-x-5 gap-y-2">
+              <div className="min-w-0 flex-1 basis-44">
+                <div className="flex items-center gap-1.5 min-w-0">
+                  <div className="h-8 w-8 rounded-full bg-vault-soft flex items-center justify-center shrink-0">
+                    <Wallet className="h-4 w-4 text-vault-deep" />
+                  </div>
+                  <p className="text-[11px] font-bold uppercase tracking-wide text-muted-foreground">Saldo</p>
+                </div>
+                <div className="min-w-0 mt-1.5">
+                  {/* Nilai uang selalu utuh (break-words) — ellipsis pada saldo = data hilang.
+                      text-fluid-stat: satu skala dengan figur hero Streak/Level (DESIGN.md
+                      "hero numbers in Nunito, tabular"). */}
+                  <p className="text-fluid-stat font-extrabold tabular leading-none break-words">
+                    {statsQuery.data ? formatRupiah(statsQuery.data.finance.netBalance, { compact: true }) : "—"}
+                  </p>
+                  <p className="text-[11px] text-muted-foreground mt-1 break-words leading-snug tabular">
+                    keluar{" "}
+                    <span className="font-bold text-clay-deep">
+                      {statsQuery.data ? formatRupiah(statsQuery.data.finance.expense30d, { compact: true }) : "—"}
+                    </span>{" "}
+                    · 30 hari
+                  </p>
+                </div>
               </div>
-              <p className="text-[11px] font-bold uppercase tracking-wide text-muted-foreground">Saldo</p>
-            </div>
-            <div className="min-w-0">
-              {/* Nilai uang selalu utuh (break-words) — ellipsis pada saldo = data hilang. */}
-              <p className="text-lg font-extrabold tabular leading-none break-words">
-                {statsQuery.data ? formatRupiah(statsQuery.data.finance.netBalance, { compact: true }) : "—"}
-              </p>
-              <p className="text-[11px] text-muted-foreground mt-1 break-words leading-snug tabular">
-                keluar{" "}
-                <span className="font-bold text-clay-deep">
-                  {statsQuery.data ? formatRupiah(statsQuery.data.finance.expense30d, { compact: true }) : "—"}
-                </span>{" "}
-                · 30 hari
-              </p>
               {statsQuery.data && saldoSpark.length >= 2 && (
-                <div className="mt-1.5">
-                  <Sparkline data={saldoSpark} height={20} strokeWidth={2} color={CLAY} showDot={false} />
+                <div className="min-w-[120px] max-w-[230px] flex-1 basis-32">
+                  <Sparkline data={saldoSpark} height={26} strokeWidth={2} color={CLAY} showDot={false} />
                   <p className="text-[11px] text-muted-foreground mt-0.5 leading-snug">pengeluaran harian · 14 hari</p>
                 </div>
               )}
@@ -697,9 +737,10 @@ export default function HomeScreen() {
 
       {/* ===== Ritual Tutup Hari (Jaga Catatan) ===== */}
       {/* Tiga ketukan sebelum tidur: misi, kas, satu kalimat refleksi. Muncul
-          hanya untuk hari ini WIB — ritual hari ini, bukan tanggal lampau. */}
+          hanya untuk hari ini WIB — ritual hari ini, bukan tanggal lampau.
+          id="ritual-tutup-hari": target CTA "Tutup Hari" pada hero. */}
       {d.dayClose && (
-        <div className="px-4 mt-4">
+        <div id="ritual-tutup-hari" tabIndex={-1} className="px-4 mt-4">
           <SectionCard
             title="Tutup Hari"
             tone={d.dayClose.closed ? "gold" : "stone"}
@@ -1085,22 +1126,22 @@ const AgendaRow = React.memo(function AgendaRow({
 // ============ Skeleton ============
 
 // Skeleton beranda — meniru tata letak home asli (stacks/shadcn.csv #41:
-// skeleton matches content layout): header band, bento 2 kolom dengan satu
-// tile tinggi (row-span-3), kartu agenda 3 baris, peta intensitas,
+// skeleton matches content layout): header band, Daily Focus Hero full-width,
+// dua tile pendamping 1×1, tile saldo full-span, kartu agenda 3 baris,
 // kartu rekap pekan. skeleton-shimmer menggantikan animate-pulse
 // (reduced-motion → latar statis, tanpa sweep).
 function HomeSkeleton() {
   return (
     <div className="flex flex-col pb-4">
-      {/* Header band + bento 2 kolom (tile hero row-span-3 + 3 tile 1×1) */}
+      {/* Header band + Daily Focus Hero full-width + tile pendamping */}
       <div className="bg-garden-soft/30 px-4 pt-[max(1.5rem,env(safe-area-inset-top))] pb-4">
         <div className="h-3 w-40 rounded bg-secondary skeleton-shimmer" />
         <div className="mt-2 h-7 w-2/3 rounded-xl bg-secondary skeleton-shimmer" />
         <div className="mt-4 grid grid-cols-2 gap-2.5">
-          <div className="row-span-3 rounded-xl bg-secondary skeleton-shimmer" />
-          <div className="h-14 rounded-xl bg-secondary skeleton-shimmer" />
-          <div className="h-14 rounded-xl bg-secondary skeleton-shimmer" />
-          <div className="h-14 rounded-xl bg-secondary skeleton-shimmer" />
+          <div className="col-span-2 h-28 rounded-xl bg-secondary skeleton-shimmer" />
+          <div className="h-24 rounded-xl bg-secondary skeleton-shimmer" />
+          <div className="h-24 rounded-xl bg-secondary skeleton-shimmer" />
+          <div className="col-span-2 h-20 rounded-xl bg-secondary skeleton-shimmer" />
         </div>
       </div>
       {/* Kartu agenda: judul + 3 baris */}
