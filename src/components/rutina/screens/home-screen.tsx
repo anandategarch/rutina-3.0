@@ -132,6 +132,27 @@ export default function HomeScreen() {
     el.focus({ preventScroll: true });
   }, []);
 
+  // Temuan audit PR#4-C: chip "misi berikutnya" di hero dicari dari agenda
+  // PENUH, tapi preview daftar dibatasi kuota (6 item, 3 per kelompok) — chip
+  // bisa menunjuk misi yang TIDAK terlihat. Sekarang chip mengekspansi daftar
+  // lalu mengarahkan pengguna LANGSUNG ke baris misi: scroll + fokus programatik
+  // (elemen baris diberi tabIndex={-1} agar benar-benar dapat menerima fokus).
+  // Ekspansi via state → baris baru render dulu → effect berikutnya yang scroll.
+  const [focusHabitId, setFocusHabitId] = React.useState<string | null>(null);
+  const goToMission = React.useCallback((habitId: string) => {
+    setShowAllAgenda(true);
+    setFocusHabitId(habitId);
+  }, []);
+  React.useEffect(() => {
+    if (!focusHabitId) return;
+    const el = document.getElementById(`agenda-row-${focusHabitId}`);
+    if (!el) return;
+    const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    el.scrollIntoView({ behavior: reduced ? "auto" : "smooth", block: "center" });
+    el.focus({ preventScroll: true });
+    setFocusHabitId(null);
+  }, [focusHabitId, showAllAgenda]);
+
   const checkMutation = useMutation({
     // Tanggal aktif selalu "hari ini" dari payload — mutasi hanya bisa dipicu
     // dari baris agenda yang render setelah data tersedia.
@@ -462,7 +483,11 @@ export default function HomeScreen() {
             nextMission={nextMission}
             dayCloseAvailable={!!d.dayClose}
             onAddHabit={() => setQuickAction("habit")}
-            onGoAgenda={() => scrollToSection("agenda-hari-ini-list")}
+            onGoAgenda={() => {
+              // Temuan PR#4-C: chip menuju baris misi (ekspansi + scroll + fokus),
+              // bukan sekadar ke puncak daftar yang bisa menyembunyikan misi.
+              if (nextMission) goToMission(nextMission.habit.id);
+            }}
             onGoDayClose={() => scrollToSection("ritual-tutup-hari")}
             onGoJournal={() => setPage("journal")}
           />
@@ -1066,8 +1091,13 @@ const AgendaRow = React.memo(function AgendaRow({
 
   return (
     <div
+      // Temuan audit PR#4-C: target fokus CTA chip "misi berikutnya" di hero.
+      // tabIndex={-1} → div dapat menerima fokus programatik (focus()) agar
+      // navigasi keyboard benar-benar berpindah ke baris misi yang dijanjikan.
+      id={`agenda-row-${habit.id}`}
+      tabIndex={-1}
       className={cn(
-        "flex items-center gap-3 rounded-xl border p-2.5 transition-colors",
+        "flex items-center gap-3 rounded-xl border p-2.5 transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary",
         done ? "bg-garden-soft border-garden/20" : "bg-card border-border/70"
       )}
     >

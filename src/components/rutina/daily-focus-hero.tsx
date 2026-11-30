@@ -146,7 +146,9 @@ export function DailyFocusHero({
           <p className="text-xs text-muted-foreground mt-0.5 leading-snug break-words">{subMessage}</p>
 
           {/* Misi berikutnya (state idle / in-progress): chip bisa diketuk →
-              menuju baris misi di Agenda Hari Ini. */}
+              ekspansi daftar + langsung ke BARIS misi di Agenda Hari Ini
+              (temuan PR#4-C: misi berikutnya bisa berada di luar preview
+              kuota 6 item, jadi scroll ke puncak daftar tidak cukup). */}
           {(state === "idle" || state === "in-progress") && nextMission && nextIconEl && nextColor && (
             <button
               onClick={onGoAgenda}
