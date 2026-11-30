@@ -83,8 +83,14 @@ async function timeToFirstUsableHome(page: Page, url: string, timeout = 45_000):
   const t0 = Date.now();
   await page.goto(url, { waitUntil: "domcontentloaded" });
   await page.getByText(GREETING).first().waitFor({ timeout });
-  // Konten misi terlihat (bukan hanya header): ring misi "x/y misi hari ini"
-  await expect(page.getByText(/misi hari ini/).first()).toBeVisible({ timeout: 10_000 });
+  // Konten misi terlihat (bukan hanya header): heading Daily Focus Hero
+  // "Fokus Hari Ini" — penanda kesiapan hero yang stabil di SEMUA state
+  // (empty/idle/in-progress/completed). Temuan audit PR#4-E: selector lama
+  // /misi hari ini/ berasal dari caption ring komposisi sebelum-hero dan
+  // tidak ada lagi di UI (caption ring kini "misi") → timeout di DB berisi misi.
+  await expect(page.getByRole("heading", { name: "Fokus Hari Ini" })).toBeVisible({
+    timeout: 10_000,
+  });
   return Date.now() - t0;
 }
 
