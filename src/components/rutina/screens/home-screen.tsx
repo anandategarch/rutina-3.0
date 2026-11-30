@@ -533,34 +533,43 @@ export default function HomeScreen() {
               </p>
             </div>
           </button>
-          {/* Saldo — full-span interaktif (intipan lintas modul ke The Vault);
-              angka uang butuh lebar agar tetap terbaca di viewport sempit. */}
+          {/* Saldo — full-span interaktif (intipan lintas modul ke The Vault).
+              Layout horizontal full-span: angka di kiri (figur hero tabular),
+              sparkline pengeluaran di kanan — dua figur uang + grafik muat
+              berdampingan tanpa membuat tile tinggi; flex-wrap menjaga
+              viewport sempit (sparkline turun baris alih-alih terdorong). */}
           <button
             onClick={() => setPage("finance")}
             aria-label="Buka keuangan"
-            className="press bento-tile col-span-2 bg-card rounded-xl border border-border/70 shadow-soft p-3.5 text-left flex flex-col justify-between gap-2"
+            className="press bento-tile col-span-2 bg-card rounded-xl border border-border/70 shadow-soft p-3.5 text-left"
           >
-            <div className="flex items-center gap-1.5 min-w-0">
-              <div className="h-8 w-8 rounded-full bg-vault-soft flex items-center justify-center shrink-0">
-                <Wallet className="h-4 w-4 text-vault-deep" />
+            <div className="flex flex-wrap items-end justify-between gap-x-5 gap-y-2">
+              <div className="min-w-0 flex-1 basis-44">
+                <div className="flex items-center gap-1.5 min-w-0">
+                  <div className="h-8 w-8 rounded-full bg-vault-soft flex items-center justify-center shrink-0">
+                    <Wallet className="h-4 w-4 text-vault-deep" />
+                  </div>
+                  <p className="text-[11px] font-bold uppercase tracking-wide text-muted-foreground">Saldo</p>
+                </div>
+                <div className="min-w-0 mt-1.5">
+                  {/* Nilai uang selalu utuh (break-words) — ellipsis pada saldo = data hilang.
+                      text-fluid-stat: satu skala dengan figur hero Streak/Level (DESIGN.md
+                      "hero numbers in Nunito, tabular"). */}
+                  <p className="text-fluid-stat font-extrabold tabular leading-none break-words">
+                    {statsQuery.data ? formatRupiah(statsQuery.data.finance.netBalance, { compact: true }) : "—"}
+                  </p>
+                  <p className="text-[11px] text-muted-foreground mt-1 break-words leading-snug tabular">
+                    keluar{" "}
+                    <span className="font-bold text-clay-deep">
+                      {statsQuery.data ? formatRupiah(statsQuery.data.finance.expense30d, { compact: true }) : "—"}
+                    </span>{" "}
+                    · 30 hari
+                  </p>
+                </div>
               </div>
-              <p className="text-[11px] font-bold uppercase tracking-wide text-muted-foreground">Saldo</p>
-            </div>
-            <div className="min-w-0">
-              {/* Nilai uang selalu utuh (break-words) — ellipsis pada saldo = data hilang. */}
-              <p className="text-lg font-extrabold tabular leading-none break-words">
-                {statsQuery.data ? formatRupiah(statsQuery.data.finance.netBalance, { compact: true }) : "—"}
-              </p>
-              <p className="text-[11px] text-muted-foreground mt-1 break-words leading-snug tabular">
-                keluar{" "}
-                <span className="font-bold text-clay-deep">
-                  {statsQuery.data ? formatRupiah(statsQuery.data.finance.expense30d, { compact: true }) : "—"}
-                </span>{" "}
-                · 30 hari
-              </p>
               {statsQuery.data && saldoSpark.length >= 2 && (
-                <div className="mt-1.5">
-                  <Sparkline data={saldoSpark} height={20} strokeWidth={2} color={CLAY} showDot={false} />
+                <div className="min-w-[120px] max-w-[230px] flex-1 basis-32">
+                  <Sparkline data={saldoSpark} height={26} strokeWidth={2} color={CLAY} showDot={false} />
                   <p className="text-[11px] text-muted-foreground mt-0.5 leading-snug">pengeluaran harian · 14 hari</p>
                 </div>
               )}
