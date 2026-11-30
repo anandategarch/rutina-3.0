@@ -24,8 +24,60 @@
  */
 import { chromium } from 'playwright';
 import { pathToFileURL } from 'node:url';
-import { mkdir, writeFile } from 'node:fs/promises';
-import { resolve } from 'node:path';
+import { mkdir, writeFile, readdir, readFile } from 'node:fs/promises';
+import { resolve, join, relative } from 'node:path';
+
+// ===== Static integrity guard: bracket-arbitrary Tailwind classes =====
+// The authoring environment can silently strip the two bytes "[" + "m" from
+// files written by agents (observed: pt-[max(...)] became pt-ax(...)), which
+// kills safe-area padding with zero visual symptom on notch-less viewports.
+// This scan counts healthy vs corrupted bracket classes numerically.
+const OB = String.fromCharCode(91); // "["
+const SAFE_PREFIXES = [
+  'pt-', 'pb-', 'pl-', 'pr-', 'top-', 'bottom-', 'left-', 'right-',
+  'inset-', 'inset-x-', 'inset-y-', 'h-', 'w-', 'min-h-', 'min-w-',
+  'max-h-', 'max-w-', 'mt-', 'mb-', 'ml-', 'mr-', 'mx-', 'my-',
+  'p-', 'm-', 'px-', 'py-', 'gap-', 'translate-x-', 'translate-y-',
+];
+const SCAN_DIRS = ['src'];
+const SCAN_EXTS = new Set(['.tsx', '.ts', '.css', '.mjs', '.js']);
+
+async function walkFiles(dir, files = []) {
+  const entries = await readdir(dir, { withFileTypes: true });
+  for (const e of entries) {
+    const full = join(dir, e.name);
+    if (e.isDirectory()) await walkFiles(full, files);
+    else if (SCAN_EXTS.has(extName(e.name))) files.push(full);
+  }
+  return files;
+}
+function extName(p) {
+  const i = p.lastIndexOf('.');
+  return i === -1 ? '' : p.slice(i);
+}
+
+export async function bracketIntegrityScan(rootDir = process.cwd()) {
+  let healthy = 0;
+  const corrupted = [];
+  for (const dir of SCAN_DIRS) {
+    let files = [];
+    try {
+      files = await walkFiles(resolve(rootDir, dir));
+    } catch {
+      continue;
+    }
+    for (const f of files) {
+      const text = await readFile(f, 'utf8');
+      for (const pref of SAFE_PREFIXES) {
+        healthy += text.split(pref + OB + 'max(').length - 1;
+        healthy += text.split(pref + OB + 'min(').length - 1;
+        const bad = text.split(pref + 'ax(').length - 1;
+        if (bad > 0) corrupted.push({ file: relative(process.cwd(), f), prefix: pref, count: bad });
+      }
+    }
+  }
+  return { healthy, corrupted };
+}
 
 const VIEWPORTS = [
   { name: 'mobile-360', width: 360, height: 800 },
@@ -44,6 +96,8 @@ function parseArgs(argv) {
     else if (a === '--file') args.file = argv[++i];
     else if (a === '--out') args.out = argv[++i];
     else if (a === '--executable') args.executable = argv[++i];
+    else if (a === '--baseline') args.baseline = argv[++i];
+    else if (a === '--write-baseline') args.writeBaseline = argv[++i];
   }
   if (!args.url && !args.file) {
     console.error('Provide --url <http…> or --file <path>');
@@ -183,6 +237,11 @@ async function main() {
   const outDir = resolve(args.out);
   await mkdir(`${outDir}/screenshots`, { recursive: true });
 
+  // Step 0 — static integrity guard (bracket-arbitrary classes). A corrupted
+  // safe-area class is silent on notch-less viewports, so it is checked
+  // numerically here rather than only in the browser pass.
+  const integrity = await bracketIntegrityScan();
+
   const browser = await launchBrowser(args.executable);
   const consoleErrors = [];
   const results = [];
@@ -215,6 +274,16 @@ async function main() {
   const order = { high: 0, medium: 1, low: 2 };
   const all = [...agg.values()].sort((a, b) => order[a.severity] - order[b.severity]);
 
+  if (integrity.corrupted.length > 0) {
+    all.unshift({
+      severity: 'high',
+      check: 'bracket-integrity',
+      message: `Corrupted bracket-arbitrary classes: safe-area/max classes lost their opening bracket bytes.`,
+      detail: integrity.corrupted.map((c) => `${c.file} (${c.prefix}ax( x${c.count})`).join(', '),
+      viewports: ['static-scan'],
+    });
+  }
+
   // Markdown report
   const lines = [];
   lines.push(`# Design Audit — ${target}`, '');
@@ -222,6 +291,7 @@ async function main() {
   const counts = { high: 0, medium: 0, low: 0 };
   all.forEach((f) => counts[f.severity]++);
   lines.push(`**Findings:** ${counts.high} high · ${counts.medium} medium · ${counts.low} low`, '');
+  lines.push(`**Bracket integrity:** ${integrity.healthy} healthy bracket-arbitrary classes, ${integrity.corrupted.length} corrupted`, '');
   if (consoleErrors.length) { lines.push(`**Console errors (${consoleErrors.length}):**`); consoleErrors.slice(0, 10).forEach((e) => lines.push(`- \`${e}\``)); lines.push(''); }
   for (const sev of ['high', 'medium', 'low']) {
     const group = all.filter((f) => f.severity === sev);
@@ -237,10 +307,36 @@ async function main() {
   lines.push('');
 
   await writeFile(`${outDir}/report.md`, lines.join('\n'), 'utf8');
-  await writeFile(`${outDir}/report.json`, JSON.stringify({ target, consoleErrors, findings: all }, null, 2), 'utf8');
+  await writeFile(`${outDir}/report.json`, JSON.stringify({ target, consoleErrors, bracketIntegrity: integrity, findings: all }, null, 2), 'utf8');
 
   console.log(`\nAudit complete → ${outDir}/report.md`);
   console.log(`  ${counts.high} high · ${counts.medium} medium · ${counts.low} low  ·  ${consoleErrors.length} console errors`);
+  console.log(`  bracket integrity: ${integrity.healthy} healthy · ${integrity.corrupted.length} corrupted`);
+
+  // Baseline mode (CI quality gate with a committed baseline for historical
+  // findings). Baseline file shape: { findings: [{ check, message }] }.
+  const current = all.map((f) => ({ check: f.check, message: f.message, severity: f.severity }));
+  if (args.writeBaseline) {
+    await writeFile(args.writeBaseline, JSON.stringify({ generated: new Date().toISOString(), findings: current }, null, 2), 'utf8');
+    console.log(`  baseline written → ${args.writeBaseline} (${current.length} findings)`);
+  }
+  if (args.baseline) {
+    let base = { findings: [] };
+    try {
+      base = JSON.parse(await readFile(args.baseline, 'utf8'));
+    } catch {
+      console.error(`  baseline file unreadable: ${args.baseline} — treating as empty`);
+    }
+    const baseKeys = new Set(base.findings.map((f) => f.check + '|' + f.message));
+    const newFindings = current.filter((f) => !baseKeys.has(f.check + '|' + f.message));
+    const known = current.length - newFindings.length;
+    console.log(`  baseline gate: ${newFindings.length} new · ${known} known (in baseline)`);
+    for (const f of newFindings) console.log(`    NEW [${f.severity}] ${f.check}: ${f.message}`);
+    // Gate: only NEW serious findings block. Known/historical findings never do.
+    const blocking = newFindings.filter((f) => f.severity === 'high' || f.severity === 'medium');
+    process.exit(blocking.length > 0 ? 2 : 0);
+  }
+
   process.exit(counts.high > 0 ? 2 : 0);
 }
 

@@ -1,7 +1,11 @@
 import nextCoreWebVitals from "eslint-config-next/core-web-vitals";
 import nextTypescript from "eslint-config-next/typescript";
+import reactHooks from "eslint-plugin-react-hooks";
 
 const eslintConfig = [...nextCoreWebVitals, ...nextTypescript, {
+  // eslint-config-next 16 no longer registers the react-hooks plugin itself;
+  // the rules below reference it, so register it explicitly.
+  plugins: { "react-hooks": reactHooks },
   rules: {
     // TypeScript rules
     "@typescript-eslint/no-explicit-any": "off",
@@ -37,7 +41,9 @@ const eslintConfig = [...nextCoreWebVitals, ...nextTypescript, {
     "no-useless-escape": "off",
   },
 }, {
-  ignores: ["node_modules/**", ".next/**", "out/**", "build/**", "next-env.d.ts", "examples/**", "skills", "upload/**", "download/**"]
+  ignores: ["node_modules/**", ".next/**", "out/**", "build/**", "next-env.d.ts", "examples/**", "skills", "upload/**", "download/**",
+    // Third-party design-skill vendor scripts (upstream CommonJS) — not app code.
+    ".claude/**"]
 }];
 
 export default eslintConfig;

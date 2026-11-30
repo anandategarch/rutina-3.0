@@ -1,10 +1,30 @@
 # Rutina 3.0 — Design System & Standar UI/UX
 
+## 0. Hubungan dokumen desain (satu sistem, bukan dua design system)
+
+Ada TIGA dokumen yang saling melengkapi — jangan dianggap sumber yang bersaing:
+
+| Dokumen | Isi | Konsumen |
+|---|---|---|
+| `src/app/globals.css` | **Sumber kebenaran token** (nilai CSS aktual, light + dark) | Semua komponen |
+| `DESIGN.md` (root) | Visual system + **token machine-readable** (format Impeccable/DESIGN.md spec: frontmatter YAML + 8 section kanonik) | Skill impeccable (context/critique/audit membaca ini), agent lain |
+| `docs/DESIGN.md` (file ini) | **Aturan implementasi, UX law, keputusan produk, backlog audit, atribusi** | Manusia + agent saat merancang/mereview |
+
+Aturan konsistensi:
+
+1. Token hanya boleh berubah di `globals.css`; `DESIGN.md` root adalah cerminan
+   (mirror) untuk alat machine-readable. Jika nilai keduanya berbeda, `globals.css`
+   menang dan mirror wajib diperbarui di commit yang sama.
+2. Keputusan UX/produk baru dicatat di file ini (§ berurutan), bukan di `DESIGN.md` root.
+3. Dilarang membuat design system paralel ketiga — perubahan identitas visual
+   (warna/font/radius baru) WAJIB lewat `globals.css` + sinkronisasi kedua dokumen.
+
 Dokumen ini mengikat keputusan desain Rutina 3.0 dan mengadopsi standar dari
 **[ui-ux-pro-max-skill](https://github.com/nextlevelbuilder/ui-ux-pro-max-skill)** (MIT,
 NextLevelBuilder): 80 UI styles, 194 palet warna, 74 font pairing, 141 UX guidelines,
 25 chart types, dan 22 tech-stack rule sets. Adaptasi dilakukan tanggal 25 Nov 2026
-(commit audit pertama mengadopsi standar).
+(commit audit pertama mengadopsi standar). **Sejak integrasi Nov 2026, kedua skill
+ter-install resmi dan callable** — lihat §4a dan `CLAUDE.md` "Design skills terpasang".
 
 ## 1. Identitas visual (committed aesthetic)
 
@@ -113,18 +133,38 @@ kontras teruji WCAG AA.
 ## 4. Audit berkelanjutan
 
 ```bash
-bun run audit:design        # heuristik 6 viewport (360→1920) → design-audit/report.md
+bun run audit:design        # heuristik 6 viewport (360→1920) + integrity scan → design-audit/report.md
 bunx playwright install chromium   # sekali, jika browser belum ada
+sh .claude/skills/impeccable/scripts/impeccable detect src/ --json   # detektor deterministik (advisory ≠ gagal)
+node scripts/capture-screens.mjs --out design-evidence-<label>       # bukti screenshot 7 layar × tema × viewport
+node scripts/probe-dom.mjs      # verifikasi numerik DOM (h1, img)
+node scripts/probe-a11y.mjs     # verifikasi numerik a11y (focus, label, ESC sheet)
 ```
 
 Cek heuristik: horizontal overflow, focus indicator, tap target, kontras teks
 (proksimasi), unsized media, accessible name, struktur heading, meta viewport/lang,
-console error. CI menjalankan hal yang sama di setiap PR yang menyentuh UI
-(`.github/workflows/design-review.yml`, non-blocking + artifact).
+console error, plus **bracket-integrity** (kelas arbitrary `[max(`/`[min(` yang
+kehilangan byte pembuka — silent safe-area loss; temuan high, exit 2).
+
+CI (`.github/workflows/design-review.yml`) menjalankan 2 gate BLOCKING pada PR
+yang menyentuh UI:
+
+1. **Heuristic audit baseline-aware** — temuan baru high/medium menggagalkan PR;
+   temuan historis diabsorpsi `design-audit-baseline.json` (committed). Baseline
+   hanya diperbarui dengan alasan terdokumentasi di deskripsi PR:
+   `node scripts/design-audit.mjs --url http://localhost:3000 --out design-audit --write-baseline design-audit-baseline.json`
+2. **Impeccable detector** — temuan HARD (severity ≠ advisory) menggagalkan PR
+   (`scripts/detector-gate.mjs --max-hard 0`); advisory hanya dilaporkan.
+
+Reporting (tidak pernah gate): SARIF gabungan (`scripts/sarif-adapter.mjs`) di-upload
+ke GitHub code scanning + artifact (report, screenshots, detect.json). Verifikasi
+identitas server (`<title>` harus Rutina) mencegah audit salah sasaran.
 
 Untuk review selera/interaksi (di luar jangkauan heuristik), gunakan 7 fase
 design-review: interaksi & alur → responsif (375/768/1024/1440/1920) → polish visual
-→ WCAG 2.1 AA → edge case → console/kesehatan.
+→ WCAG 2.1 AA → edge case → console/kesehatan. Playbook impeccable:
+`critique` (skor UX) → `audit` (teknis P0–P3) → `polish`/`layout`/`typeset`/`harden`
+untuk pass terarah (lihat CLAUDE.md "Design skills terpasang").
 
 ## 4a. Adopsi skill "Impeccable" (pbakaus/impeccable, Apache-2.0)
 
@@ -205,7 +245,8 @@ Sudah selesai dan dikeluarkan dari daftar: buang-perubahan konfirmasi (#2 lama �
 `ConfirmDiscard` dipakai semua sheet), progressive disclosure daftar panjang
 (#9 lama — semua layar memakai `ShowAllToggle`), dan `content-visibility`
 (#7 lama — jurnal, mutasi keuangan, perpustakaan kebiasaan). Tambahan terverifikasi
-2026-11: state gagal muat layar Bugar (gate penuh + banner sebagian + retry per tab),
+2026-11: badge "arsip" quick-search naik 10px -> 11px (floor teks fungsional
+ramp DESIGN.md; audit design-intelligence 30 Nov), state gagal muat layar Bugar (gate penuh + banner sebagian + retry per tab),
 state gagal muat Jurnal (gate penuh saat tanpa cache), tombol dialog seluruh layar
 kini ≥44px (`press min-h-[44px]`), retry riwayat sheet (makanan/gerakan/pencarian)
 benar-benar memuat ulang, `aria-pressed` chips otot, `aria-controls` daftar beban,
