@@ -96,6 +96,8 @@ function parseArgs(argv) {
     else if (a === '--file') args.file = argv[++i];
     else if (a === '--out') args.out = argv[++i];
     else if (a === '--executable') args.executable = argv[++i];
+    else if (a === '--baseline') args.baseline = argv[++i];
+    else if (a === '--write-baseline') args.writeBaseline = argv[++i];
   }
   if (!args.url && !args.file) {
     console.error('Provide --url <http…> or --file <path>');
@@ -289,6 +291,7 @@ async function main() {
   const counts = { high: 0, medium: 0, low: 0 };
   all.forEach((f) => counts[f.severity]++);
   lines.push(`**Findings:** ${counts.high} high · ${counts.medium} medium · ${counts.low} low`, '');
+  lines.push(`**Bracket integrity:** ${integrity.healthy} healthy bracket-arbitrary classes, ${integrity.corrupted.length} corrupted`, '');
   if (consoleErrors.length) { lines.push(`**Console errors (${consoleErrors.length}):**`); consoleErrors.slice(0, 10).forEach((e) => lines.push(`- \`${e}\``)); lines.push(''); }
   for (const sev of ['high', 'medium', 'low']) {
     const group = all.filter((f) => f.severity === sev);
@@ -308,6 +311,32 @@ async function main() {
 
   console.log(`\nAudit complete → ${outDir}/report.md`);
   console.log(`  ${counts.high} high · ${counts.medium} medium · ${counts.low} low  ·  ${consoleErrors.length} console errors`);
+  console.log(`  bracket integrity: ${integrity.healthy} healthy · ${integrity.corrupted.length} corrupted`);
+
+  // Baseline mode (CI quality gate with a committed baseline for historical
+  // findings). Baseline file shape: { findings: [{ check, message }] }.
+  const current = all.map((f) => ({ check: f.check, message: f.message, severity: f.severity }));
+  if (args.writeBaseline) {
+    await writeFile(args.writeBaseline, JSON.stringify({ generated: new Date().toISOString(), findings: current }, null, 2), 'utf8');
+    console.log(`  baseline written → ${args.writeBaseline} (${current.length} findings)`);
+  }
+  if (args.baseline) {
+    let base = { findings: [] };
+    try {
+      base = JSON.parse(await readFile(args.baseline, 'utf8'));
+    } catch {
+      console.error(`  baseline file unreadable: ${args.baseline} — treating as empty`);
+    }
+    const baseKeys = new Set(base.findings.map((f) => f.check + '|' + f.message));
+    const newFindings = current.filter((f) => !baseKeys.has(f.check + '|' + f.message));
+    const known = current.length - newFindings.length;
+    console.log(`  baseline gate: ${newFindings.length} new · ${known} known (in baseline)`);
+    for (const f of newFindings) console.log(`    NEW [${f.severity}] ${f.check}: ${f.message}`);
+    // Gate: only NEW serious findings block. Known/historical findings never do.
+    const blocking = newFindings.filter((f) => f.severity === 'high' || f.severity === 'medium');
+    process.exit(blocking.length > 0 ? 2 : 0);
+  }
+
   process.exit(counts.high > 0 ? 2 : 0);
 }
 

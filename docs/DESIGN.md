@@ -133,18 +133,38 @@ kontras teruji WCAG AA.
 ## 4. Audit berkelanjutan
 
 ```bash
-bun run audit:design        # heuristik 6 viewport (360→1920) → design-audit/report.md
+bun run audit:design        # heuristik 6 viewport (360→1920) + integrity scan → design-audit/report.md
 bunx playwright install chromium   # sekali, jika browser belum ada
+sh .claude/skills/impeccable/scripts/impeccable detect src/ --json   # detektor deterministik (advisory ≠ gagal)
+node scripts/capture-screens.mjs --out design-evidence-<label>       # bukti screenshot 7 layar × tema × viewport
+node scripts/probe-dom.mjs      # verifikasi numerik DOM (h1, img)
+node scripts/probe-a11y.mjs     # verifikasi numerik a11y (focus, label, ESC sheet)
 ```
 
 Cek heuristik: horizontal overflow, focus indicator, tap target, kontras teks
 (proksimasi), unsized media, accessible name, struktur heading, meta viewport/lang,
-console error. CI menjalankan hal yang sama di setiap PR yang menyentuh UI
-(`.github/workflows/design-review.yml`, non-blocking + artifact).
+console error, plus **bracket-integrity** (kelas arbitrary `[max(`/`[min(` yang
+kehilangan byte pembuka — silent safe-area loss; temuan high, exit 2).
+
+CI (`.github/workflows/design-review.yml`) menjalankan 2 gate BLOCKING pada PR
+yang menyentuh UI:
+
+1. **Heuristic audit baseline-aware** — temuan baru high/medium menggagalkan PR;
+   temuan historis diabsorpsi `design-audit-baseline.json` (committed). Baseline
+   hanya diperbarui dengan alasan terdokumentasi di deskripsi PR:
+   `node scripts/design-audit.mjs --url http://localhost:3000 --out design-audit --write-baseline design-audit-baseline.json`
+2. **Impeccable detector** — temuan HARD (severity ≠ advisory) menggagalkan PR
+   (`scripts/detector-gate.mjs --max-hard 0`); advisory hanya dilaporkan.
+
+Reporting (tidak pernah gate): SARIF gabungan (`scripts/sarif-adapter.mjs`) di-upload
+ke GitHub code scanning + artifact (report, screenshots, detect.json). Verifikasi
+identitas server (`<title>` harus Rutina) mencegah audit salah sasaran.
 
 Untuk review selera/interaksi (di luar jangkauan heuristik), gunakan 7 fase
 design-review: interaksi & alur → responsif (375/768/1024/1440/1920) → polish visual
-→ WCAG 2.1 AA → edge case → console/kesehatan.
+→ WCAG 2.1 AA → edge case → console/kesehatan. Playbook impeccable:
+`critique` (skor UX) → `audit` (teknis P0–P3) → `polish`/`layout`/`typeset`/`harden`
+untuk pass terarah (lihat CLAUDE.md "Design skills terpasang").
 
 ## 4a. Adopsi skill "Impeccable" (pbakaus/impeccable, Apache-2.0)
 

@@ -1,0 +1,85 @@
+diff --git a/.github/workflows/design-review.yml b/.github/workflows/design-review.yml
+index 09e640c..7cd427e 100755
+--- a/.github/workflows/design-review.yml
++++ b/.github/workflows/design-review.yml
+@@ -1,10 +1,17 @@
+ name: Design Review
+ 
+-# Heuristic design audit (adapted from ui-ux-pro-max-skill, MIT) on PRs that touch UI.
+-# Catches mechanical defects automatically: horizontal overflow, missing focus styles,
+-# tap-target size, contrast risks, unsized media, missing meta, console errors.
+-# The full taste/interaction review runs locally via `bun run audit:design` + manual review
+-# (see docs/DESIGN.md).
++# Design quality gate on PRs that touch UI.
++#
++# Three integrated checks (deliberately ONE workflow — no duplicate pipelines):
++#   1. Static integrity scan + heuristic audit  (scripts/design-audit.mjs, adapted
++#      from ui-ux-pro-max-skill, MIT) — blocking on NEW high/medium findings;
++#      historical findings are absorbed by the committed baseline file
++#      (design-audit-baseline.json). Update the baseline only with a documented
++#      reason in the PR description.
++#   2. Impeccable deterministic detector (Apache-2.0) — blocking on hard
++#      findings (severity != advisory); advisories are reported, never gate.
++#   3. SARIF merge of both — uploaded to GitHub code scanning (optional,
++#      non-blocking) and as workflow artifacts.
+ 
+ on:
+   pull_request:
+@@ -13,6 +20,12 @@ on:
+       - "public/**"
+       - "package.json"
+       - "scripts/design-audit.mjs"
++      - "scripts/sarif-adapter.mjs"
++      - "design-audit-baseline.json"
++      - ".github/workflows/design-review.yml"
++
++permissions:
++  contents: read
+ 
+ jobs:
+   audit:
+@@ -43,13 +56,39 @@ jobs:
+           done
+           echo "Dev server did not start in time" && exit 1
+ 
+-      - name: Run design audit (non-blocking)
+-        continue-on-error: true
+-        run: bun run audit:design
++      - name: Verify server identity (audit must hit the real app)
++        run: |
++          TITLE=$(curl -s http://localhost:3000 | grep -o "<title>[^<]*</title>" | head -1)
++          echo "Serving: $TITLE"
++          case "$TITLE" in *Rutina*) echo "ok"; exit 0 ;; *) echo "unexpected app on :3000" && exit 1 ;; esac
++
++      # ---- Gate 1: heuristic audit + static integrity, baseline-aware, BLOCKING ----
++      - name: Heuristic design audit (baseline-aware gate)
++        run: node scripts/design-audit.mjs --url http://localhost:3000 --out design-audit --baseline design-audit-baseline.json
++
++      # ---- Gate 2: Impeccable deterministic detector, BLOCKING on hard findings ----
++      - name: Impeccable detector (hard findings gate)
++        run: |
++          sh .claude/skills/impeccable/scripts/impeccable detect src/ --json > detect.json || true
++          node scripts/detector-gate.mjs --detect detect.json --max-hard 0
++
++      # ---- Reporting (never gates): SARIF + artifacts ----
++      - name: Merge SARIF (audit + detector)
++        if: always()
++        run: node scripts/sarif-adapter.mjs --audit design-audit/report.json --detect detect.json --out design-audit/report.sarif.json
+ 
+-      - name: Upload audit report + screenshots
++      - name: Upload audit artifacts
+         if: always()
+         uses: actions/upload-artifact@v4
+         with:
+           name: design-audit
+-          path: design-audit/
++          path: |
++            design-audit/
++            detect.json
++
++      - name: Upload SARIF to code scanning
++        if: always()
++        continue-on-error: true  # optional reporting; forks lack security-events write
++        uses: github/codeql-action/upload-sarif@v3
++        with:
++          sarif_file: design-audit/report.sarif.json
