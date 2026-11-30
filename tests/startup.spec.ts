@@ -164,7 +164,10 @@ test.describe("Skenario 2: first visit — database kosong", () => {
 
   test("beranda tampil dengan empty state, bukan error/loading abadi (#2, #14)", async ({ page }) => {
     await page.goto(server.url, { waitUntil: "domcontentloaded" });
-    await expect(page.getByText("Belum ada misi untuk hari ini").first()).toBeVisible({
+    // Copy empty state akurat sejak audit PR#4-B: agenda kosong TIDAK berarti
+    // belum punya kebiasaan (agenda disaring jadwal hari ini). Regex agar
+    // robust terhadap hero message maupun EmptyState (keduanya memakai frasa ini).
+    await expect(page.getByText(/Belum ada misi terjadwal/).first()).toBeVisible({
       timeout: 45_000,
     });
     await expect(page.getByText(ERROR_ALERT)).toHaveCount(0);

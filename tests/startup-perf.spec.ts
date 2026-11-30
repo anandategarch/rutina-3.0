@@ -186,7 +186,9 @@ test.describe(`Perf D: first visit — database kosong (${MODE})`, () => {
   test("D. DB kosong: Beranda tampil (empty state) dalam budget warm", async ({ page }) => {
     const t0 = Date.now();
     await page.goto(server.url, { waitUntil: "domcontentloaded" });
-    await page.getByText("Belum ada misi untuk hari ini").first().waitFor({ timeout: 45_000 });
+    // Copy empty state akurat sejak audit PR#4-B (agenda kosong ≠ belum punya
+    // kebiasaan). Regex: cocok untuk hero message maupun EmptyState.
+    await page.getByText(/Belum ada misi terjadwal/).first().waitFor({ timeout: 45_000 });
     const elapsed = Date.now() - t0;
     console.log(`[perf] D empty-db: ${elapsed}ms`);
     expect(elapsed).toBeLessThanOrEqual(BUDGET_WARM_MS + 2_000); // + toleransi seeding profil

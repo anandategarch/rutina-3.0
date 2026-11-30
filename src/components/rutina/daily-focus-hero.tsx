@@ -15,10 +15,15 @@ import type { Habit } from "@/types/rutina";
  * hari ini (progres misi, misi berikutnya, langkah lanjutan) dalam 2–3 detik.
  *
  * State (turunan dari data aktual — TANPA angka palsu saat data belum ada):
- *   empty      → belum ada misi terjadwal (agenda kosong)
+ *   empty      → belum ada misi terjadwal (agenda kosong — TIDAK berarti
+ *                pengguna belum punya kebiasaan; agenda disaring jadwal hari
+ *                ini, jadi copy tidak mengklaim "kebiasaan pertama")
  *   idle       → misi ada, belum satu pun selesai ("Hari baru…")
  *   in-progress→ sebagian selesai ("X dari Y misi sudah selesai.")
  *   completed  → semua selesai ("Semua misi hari ini sudah selesai.")
+ *                Sub-state ritual Tutup Hari yang SUDAH ditutup (closed)
+ *                tidak lagi menawarkan aksi "Tutup Hari" — hari selesai itu
+ *                nyata, bukan tugas yang menggantung.
  *
  * Desain (Field Notes — Operate):
  *  - "Fokus Hari Ini" adalah HEADING, bukan eyebrow/kicker di atas heading
@@ -73,7 +78,7 @@ export function DailyFocusHero({
 
   const message =
     state === "empty"
-      ? "Belum ada misi terjadwal."
+      ? "Belum ada misi terjadwal hari ini."
       : state === "idle"
         ? "Hari baru, mulai satu langkah kecil."
         : state === "in-progress"
@@ -82,7 +87,7 @@ export function DailyFocusHero({
 
   const subMessage =
     state === "empty"
-      ? "Tanam kebiasaan pertama di Taman. Satu langkah kecil cukup untuk memulai."
+      ? "Tambah kebiasaan baru, atau atur jadwal di Taman."
       : state === "idle"
         ? `${total} misi menanti hari ini.`
         : state === "in-progress"
