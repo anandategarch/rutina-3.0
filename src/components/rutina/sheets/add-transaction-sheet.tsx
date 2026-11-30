@@ -6,8 +6,10 @@ import { Loader2, Plus, Banknote, Landmark, Smartphone, ArrowLeftRight, WifiOff,
 import { toast } from "@/lib/rutina/notify";
 import { rutinaApi } from "@/lib/rutina/api";
 import { invalidateAfterMutation } from "@/lib/rutina/queries";
-import { todayStr, formatNumber } from "@/lib/rutina/format";
+import { todayStr } from "@/lib/rutina/format";
 import type { FinanceCategory } from "@/types/rutina";
+import { AmountInput } from "@/components/rutina/amount-input";
+import { SaveButton, useSaveFlow } from "@/components/rutina/save-button";
 import { Drawer, DrawerContent, DrawerHeader, DrawerTitle, DrawerDescription } from "@/components/ui/drawer";
 import { Label } from "@/components/ui/label";
 import { Input } from "@/components/ui/input";
@@ -39,18 +41,10 @@ function catLabel(c: string) {
   return c.charAt(0).toUpperCase() + c.slice(1);
 }
 
-/** Ambil digit saja untuk nominal. Tangani desimal id-ID: koma = desimal, titik = ribuan
- *  (tampilan masked input memakai formatNumber id-ID). Tempel "12500,5" atau "12.500,5"
- *  dibulatkan jadi "12501" — JANGAN digabung digitnya jadi "125005" (error 1000x). */
-function digitsOnly(s: string) {
-  // Deteksi bagian desimal: koma/titik diikuti 1-2 digit di akhir string
-  if (/[,\.]\d{1,2}$/.test(s)) {
-    // Buang pemisah ribuan (titik), ubah koma jadi titik, lalu bulatkan ke integer
-    const num = Number(s.replace(/\./g, "").replace(/,/g, "."));
-    if (Number.isFinite(num)) return String(Math.round(num));
-  }
-  return s.replace(/[^\d]/g, "");
-}
+/** 
+ * Ambil digit saja untuk nominal — kini hidup di AmountInput (amountDigits):
+ * memakai formatNumber id-ID, menangani tempel desimal "12500,5" / "12.500,5".
+ */
 
 const SEGMENT: { key: TxType; label: string }[] = [
   { key: "income", label: "Masuk" },
@@ -98,7 +92,6 @@ export default function AddTransactionSheet({
 
   const [type, setType] = React.useState<TxType>("expense");
   const [amountRaw, setAmountRaw] = React.useState("");
-  const [amountFocused, setAmountFocused] = React.useState(false);
   const [category, setCategory] = React.useState("");
   const [walletId, setWalletId] = React.useState("");
   const [toWalletId, setToWalletId] = React.useState("");
@@ -145,7 +138,6 @@ export default function AddTransactionSheet({
     if (!open) return;
     setType("expense");
     setAmountRaw("");
-    setAmountFocused(false);
     setCategory("");
     setWalletId("");
     setToWalletId("");
@@ -207,12 +199,14 @@ export default function AddTransactionSheet({
   // belum sempat ter-update di antara keduanya (dua transaksi kembar pernah
   // tercipta di milidetik yang sama). Ref dibaca/ditulis sinkron.
   const submitLockRef = React.useRef(false);
+  // Animasi simpan: sukses ditahan ±1,1 dtk (centang tergambar) lalu lembar menutup sendiri.
+  const { saved, complete } = useSaveFlow(onClose);
   const createTx = useMutation({
     mutationFn: (body: Record<string, unknown>) => rutinaApi.createTransaction(body),
     onSuccess: () => {
       toast.success("Transaksi tersimpan");
       invalidateFinance();
-      onClose();
+      complete();
     },
     onError: (e: Error) => toast.error(e.message),
     onSettled: () => {
@@ -238,6 +232,11 @@ export default function AddTransactionSheet({
   const [confirmDiscard, setConfirmDiscard] = React.useState(false);
   const handleOpenChange = (o: boolean) => {
     if (!o) {
+      // Sukses sedang tampil: tutup langsung tanpa interogasi buang-perubahan.
+      if (saved) {
+        onClose();
+        return;
+      }
       if (dirty && !createTx.isPending) {
         setConfirmDiscard(true);
         return;
@@ -337,20 +336,18 @@ export default function AddTransactionSheet({
               ))}
             </div>
 
-            {/* Nominal */}
+            {/* Nominal — pemisah ribuan tampil langsung saat mengetik
+                (AmountInput menjaga posisi caret; nilai tetap digit murni) */}
             <div>
               <Label htmlFor="tx-amount" className="sr-only">
                 Nominal
               </Label>
               <div className="flex h-14 items-center gap-2 rounded-xl border border-input bg-card px-4 focus-within:ring-2 focus-within:ring-ring/40">
                 <span className="text-lg font-bold text-muted-foreground">Rp</span>
-                <input
+                <AmountInput
                   id="tx-amount"
-                  inputMode="numeric"
-                  value={amountFocused ? amountRaw : amountRaw ? formatNumber(Number(amountRaw)) : ""}
-                  onChange={(e) => setAmountRaw(digitsOnly(e.target.value))}
-                  onFocus={() => setAmountFocused(true)}
-                  onBlur={() => setAmountFocused(false)}
+                  value={amountRaw}
+                  onValueChange={setAmountRaw}
                   placeholder="0"
                   aria-label="Nominal transaksi"
                   enterKeyHint="next"
@@ -565,15 +562,17 @@ export default function AddTransactionSheet({
                 </button>
               </div>
             )}
-            <button
-              type="submit"
-              onClick={(e) => { e.preventDefault(); handleSubmit(); }}
-              disabled={createTx.isPending || qWallets.isLoading || !wallets.length}
-              className="press flex min-h-[48px] w-full items-center justify-center gap-2 rounded-xl bg-vault text-sm font-bold text-white disabled:cursor-not-allowed disabled:opacity-60"
-            >
-              {createTx.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Plus className="h-4 w-4" />}
-              {createTx.isPending ? "Menyimpan..." : "Simpan Transaksi"}
-            </button>
+            <SaveButton
+              state={saved ? "success" : createTx.isPending ? "saving" : "idle"}
+              label="Simpan Transaksi"
+              icon={<Plus className="h-4 w-4" />}
+              onClick={(e) => {
+                e.preventDefault();
+                handleSubmit();
+              }}
+              disabled={qWallets.isLoading || !wallets.length}
+              className="min-h-[48px] bg-vault text-white"
+            />
           </div>
         </form>
 

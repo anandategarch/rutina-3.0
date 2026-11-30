@@ -3,7 +3,7 @@
 import * as React from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { toast } from "@/lib/rutina/notify";
-import { Check, Loader2 } from "lucide-react";
+import { Check } from "lucide-react";
 import {
   Drawer,
   DrawerContent,
@@ -27,6 +27,7 @@ import { rutinaApi } from "@/lib/rutina/api";
 import { invalidateAfterMutation } from "@/lib/rutina/queries";
 import { cn } from "@/lib/utils";
 import ConfirmDiscard from "@/components/rutina/sheets/confirm-discard";
+import { SaveButton, useSaveFlow } from "@/components/rutina/save-button";
 import type { Habit } from "@/types/rutina";
 
 // ============ Konstanta form ============
@@ -141,13 +142,15 @@ export default function AddHabitSheet({
     document.getElementById(nextId)?.focus();
   };
 
+  // Animasi simpan: sukses ditahan ±1,1 dtk (centang tergambar) lalu lembar menutup sendiri.
+  const { saved, complete } = useSaveFlow(onClose);
   const mutation = useMutation({
     mutationFn: (payload: Record<string, unknown>) =>
       isEdit && habit ? rutinaApi.updateHabit(habit.id, payload) : rutinaApi.createHabit(payload),
     onSuccess: () => {
       toast.success("Kebiasaan tersimpan");
       invalidateAfterMutation(qc, ["habits"]);
-      onClose();
+      complete();
     },
     onError: (e: Error) => toast.error(e.message),
   });
@@ -170,6 +173,10 @@ export default function AddHabitSheet({
   const [confirmDiscard, setConfirmDiscard] = React.useState(false);
   const handleOpenChange = (o: boolean) => {
     if (!o) {
+      if (saved) {
+        onClose();
+        return;
+      }
       if (dirty && !mutation.isPending) {
         setConfirmDiscard(true);
         return;
@@ -511,15 +518,15 @@ export default function AddHabitSheet({
 
           {/* ===== Submit (footer sticky di luar area scroll) ===== */}
           <div className="border-t border-border/60 bg-background p-4 pb-[max(1.5rem,env(safe-area-inset-bottom,0px))]">
-            <button
-              type="submit"
-              onClick={(e) => { e.preventDefault(); handleSubmit(); }}
-              disabled={mutation.isPending}
-              className="press w-full h-11 rounded-xl bg-garden-deep text-white text-sm font-bold flex items-center justify-center gap-2 disabled:opacity-60"
-            >
-              {mutation.isPending && <Loader2 className="h-4 w-4 animate-spin" />}
-              {isEdit ? "Simpan Perubahan" : "Simpan Kebiasaan"}
-            </button>
+            <SaveButton
+              state={saved ? "success" : mutation.isPending ? "saving" : "idle"}
+              label={isEdit ? "Simpan Perubahan" : "Simpan Kebiasaan"}
+              onClick={(e) => {
+                e.preventDefault();
+                handleSubmit();
+              }}
+              className="min-h-[44px] bg-garden-deep text-white"
+            />
           </div>
         </form>
 

@@ -3,17 +3,17 @@
 import * as React from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { toast } from "@/lib/rutina/notify";
-import { Smile, Zap, Activity, Brain, Moon, Loader2, HeartPulse, Angry, Frown, Meh, Laugh } from "lucide-react";
+import { Smile, Zap, Activity, Brain, Moon, HeartPulse, Angry, Frown, Meh, Laugh } from "lucide-react";
 import { Drawer, DrawerContent, DrawerHeader, DrawerTitle, DrawerDescription } from "@/components/ui/drawer";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
-import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
 import { rutinaApi } from "@/lib/rutina/api";
 import { todayStr } from "@/lib/rutina/format";
 import { invalidateAfterMutation } from "@/lib/rutina/queries";
 import ConfirmDiscard from "@/components/rutina/sheets/confirm-discard";
+import { SaveButton, useSaveFlow } from "@/components/rutina/save-button";
 import type { CheckIn } from "@/types/rutina";
 
 const SCALES: {
@@ -145,13 +145,15 @@ export default function LogCheckInSheet({ open, onClose }: { open: boolean; onCl
     // terkini); effect sendiri sekali jalan per buka karena prefilledRef.
   }, [open, checkinsQuery.data, scales]);
 
+  // Animasi simpan: sukses ditahan ±1,1 dtk lalu lembar menutup sendiri.
+  const { saved, complete } = useSaveFlow(onClose);
   const mutation = useMutation({
     mutationFn: rutinaApi.upsertCheckin,
     onSuccess: () => {
       // audit 1-b P2: helper tunggal — ikut mengosongkan day-detail (Stats).
       invalidateAfterMutation(queryClient, ["checkins"]);
       toast.success("Check-in tersimpan");
-      onClose();
+      complete();
     },
     onError: (err: Error) => {
       toast.error(err.message || "Gagal menyimpan check-in");
@@ -169,6 +171,10 @@ export default function LogCheckInSheet({ open, onClose }: { open: boolean; onCl
   const [confirmDiscard, setConfirmDiscard] = React.useState(false);
   const handleOpenChange = (o: boolean) => {
     if (!o) {
+      if (saved) {
+        onClose();
+        return;
+      }
       if (dirty && !mutation.isPending) {
         setConfirmDiscard(true);
         return;
@@ -409,22 +415,17 @@ export default function LogCheckInSheet({ open, onClose }: { open: boolean; onCl
           </div>
 
           <div className="border-t border-border/60 bg-background p-4 pb-[max(1.5rem,env(safe-area-inset-bottom,0px))]">
-            <Button
-              type="submit"
-              onClick={(e) => { e.preventDefault(); handleSubmit(); }}
+            <SaveButton
+              state={saved ? "success" : mutation.isPending ? "saving" : "idle"}
+              label="Simpan Check-in"
+              icon={<HeartPulse className="h-4 w-4" />}
+              onClick={(e) => {
+                e.preventDefault();
+                handleSubmit();
+              }}
               disabled={!canSubmit}
-              className="press w-full h-12 rounded-xl text-sm font-bold bg-studio text-white hover:bg-studio-deep min-h-[44px]"
-            >
-              {mutation.isPending ? (
-                <>
-                  <Loader2 className="h-4 w-4 animate-spin" /> Menyimpan...
-                </>
-              ) : (
-                <>
-                  <HeartPulse className="h-4 w-4" /> Simpan Check-in
-                </>
-              )}
-            </Button>
+              className="h-12 min-h-[44px] bg-studio text-white"
+            />
             {!Object.values(scales).some((v) => v !== null) && (
               <p className="text-xs text-muted-foreground mt-2 text-center">Isi minimal satu skala.</p>
             )}

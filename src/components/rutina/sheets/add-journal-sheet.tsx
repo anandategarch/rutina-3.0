@@ -2,7 +2,7 @@
 
 import * as React from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { Loader2, Pin, Laugh, Smile, Meh, Frown, CloudRain } from "lucide-react";
+import { Pin, Laugh, Smile, Meh, Frown, CloudRain } from "lucide-react";
 import { toast } from "@/lib/rutina/notify";
 import { Drawer, DrawerContent, DrawerHeader, DrawerTitle, DrawerDescription } from "@/components/ui/drawer";
 import { Input } from "@/components/ui/input";
@@ -19,6 +19,7 @@ import { rutinaApi } from "@/lib/rutina/api";
 import { invalidateAfterMutation } from "@/lib/rutina/queries";
 import { cn } from "@/lib/utils";
 import ConfirmDiscard from "@/components/rutina/sheets/confirm-discard";
+import { SaveButton, useSaveFlow } from "@/components/rutina/save-button";
 
 // Urut A-Z (permintaan produk); "Umum" tetap folder default pilihan awal.
 const FOLDERS = ["Ide", "Refleksi", "Sorotan", "Umum"];
@@ -64,6 +65,8 @@ export default function AddJournalSheet({
     }
   }, [open, prefill]);
 
+  // Animasi simpan: sukses ditahan ±1,1 dtk lalu lembar menutup sendiri.
+  const { saved, complete } = useSaveFlow(onClose);
   const createMutation = useMutation({
     mutationFn: () =>
       rutinaApi.createJournal({
@@ -77,7 +80,7 @@ export default function AddJournalSheet({
       // audit 1-b P2: helper tunggal — ikut mengosongkan day-detail (Stats).
       invalidateAfterMutation(qc, ["journal"]);
       toast.success("Catatan tersimpan");
-      onClose();
+      complete();
     },
     onError: (e: Error) => toast.error(e.message),
   });
@@ -93,6 +96,10 @@ export default function AddJournalSheet({
   const [confirmDiscard, setConfirmDiscard] = React.useState(false);
   const handleOpenChange = (o: boolean) => {
     if (!o) {
+      if (saved) {
+        onClose();
+        return;
+      }
       if (dirty && !createMutation.isPending) {
         setConfirmDiscard(true);
         return;
@@ -227,15 +234,16 @@ export default function AddJournalSheet({
 
           {/* ===== Submit (footer sticky di luar area scroll) ===== */}
           <div className="border-t border-border/60 bg-background p-4 pb-[max(1.5rem,env(safe-area-inset-bottom,0px))]">
-            <button
-              type="submit"
-              onClick={(e) => { e.preventDefault(); handleSubmit(); }}
+            <SaveButton
+              state={saved ? "success" : createMutation.isPending ? "saving" : "idle"}
+              label="Simpan Catatan"
+              onClick={(e) => {
+                e.preventDefault();
+                handleSubmit();
+              }}
               disabled={!canSubmit}
-              className="press w-full min-h-[48px] rounded-xl bg-writer-deep text-white font-bold text-sm flex items-center justify-center gap-2 disabled:opacity-50"
-            >
-              {createMutation.isPending && <Loader2 className="h-4 w-4 animate-spin" />}
-              Simpan Catatan
-            </button>
+              className="min-h-[48px] bg-writer-deep text-white"
+            />
           </div>
         </form>
 

@@ -6,7 +6,6 @@ import { toast } from "@/lib/rutina/notify";
 import { Search, Loader2, Flame, ArrowLeft, UtensilsCrossed, WifiOff } from "lucide-react";
 import { Drawer, DrawerContent, DrawerHeader, DrawerTitle, DrawerDescription } from "@/components/ui/drawer";
 import { Input } from "@/components/ui/input";
-import { Button } from "@/components/ui/button";
 import {
   Select,
   SelectContent,
@@ -18,6 +17,7 @@ import { rutinaApi } from "@/lib/rutina/api";
 import { todayStr, formatNumber } from "@/lib/rutina/format";
 import { invalidateAfterMutation } from "@/lib/rutina/queries";
 import ConfirmDiscard from "@/components/rutina/sheets/confirm-discard";
+import { SaveButton, useSaveFlow } from "@/components/rutina/save-button";
 import type { FoodItem } from "@/types/rutina";
 
 const MEAL_OPTIONS: { value: string; label: string }[] = [
@@ -93,13 +93,15 @@ export default function AddFoodSheet({ open, onClose }: { open: boolean; onClose
     setSelected(null);
   };
 
+  // Animasi simpan: sukses ditahan ±1,1 dtk lalu lembar menutup sendiri.
+  const { saved, complete } = useSaveFlow(onClose);
   const mutation = useMutation({
     mutationFn: rutinaApi.createFood,
     onSuccess: () => {
       // audit 1-b P2: helper tunggal — ikut mengosongkan day-detail (Stats).
       invalidateAfterMutation(queryClient, ["foods"]);
       toast.success("Asupan tersimpan");
-      onClose();
+      complete();
     },
     onError: (err: Error) => {
       toast.error(err.message || "Gagal menyimpan asupan");
@@ -120,6 +122,10 @@ export default function AddFoodSheet({ open, onClose }: { open: boolean; onClose
   const [confirmDiscard, setConfirmDiscard] = React.useState(false);
   const handleOpenChange = (o: boolean) => {
     if (!o) {
+      if (saved) {
+        onClose();
+        return;
+      }
       if (dirty && !mutation.isPending) {
         setConfirmDiscard(true);
         return;
@@ -370,22 +376,17 @@ export default function AddFoodSheet({ open, onClose }: { open: boolean; onClose
             </div>
 
             <div className="border-t border-border/60 bg-background p-4 pb-[max(1.5rem,env(safe-area-inset-bottom,0px))]">
-              <Button
-                type="submit"
-                onClick={(e) => { e.preventDefault(); handleSubmit(); }}
+              <SaveButton
+                state={saved ? "success" : mutation.isPending ? "saving" : "idle"}
+                label={`Simpan ${MEAL_LABEL[meal] ?? "Asupan"}`}
+                icon={<UtensilsCrossed className="h-4 w-4" />}
+                onClick={(e) => {
+                  e.preventDefault();
+                  handleSubmit();
+                }}
                 disabled={!canSubmit}
-                className="press w-full h-12 rounded-xl text-sm font-bold bg-studio text-white hover:bg-studio-deep min-h-[44px]"
-              >
-                {mutation.isPending ? (
-                  <>
-                    <Loader2 className="h-4 w-4 animate-spin" /> Menyimpan...
-                  </>
-                ) : (
-                  <>
-                    <UtensilsCrossed className="h-4 w-4" /> Simpan {MEAL_LABEL[meal] ?? "Asupan"}
-                  </>
-                )}
-              </Button>
+                className="h-12 min-h-[44px] bg-studio text-white"
+              />
             </div>
           </form>
         )}

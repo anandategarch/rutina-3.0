@@ -20,12 +20,12 @@ import {
 import { Drawer, DrawerContent, DrawerHeader, DrawerTitle, DrawerDescription } from "@/components/ui/drawer";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
-import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { rutinaApi } from "@/lib/rutina/api";
 import { todayStr, formatPace } from "@/lib/rutina/format";
 import { invalidateAfterMutation } from "@/lib/rutina/queries";
 import ConfirmDiscard from "@/components/rutina/sheets/confirm-discard";
+import { SaveButton, useSaveFlow } from "@/components/rutina/save-button";
 import type { Workout, StrengthItem, ExerciseItem } from "@/types/rutina";
 
 type WorkoutType = Workout["type"];
@@ -136,13 +136,15 @@ export default function AddWorkoutSheet({ open, onClose }: { open: boolean; onCl
     setItems((prev) => prev.filter((_, i) => i !== idx));
   };
 
+  // Animasi simpan: sukses ditahan ±1,1 dtk lalu lembar menutup sendiri.
+  const { saved, complete } = useSaveFlow(onClose);
   const mutation = useMutation({
     mutationFn: rutinaApi.createWorkout,
     onSuccess: () => {
       // audit 1-b P2: helper tunggal — ikut mengosongkan day-detail (Stats).
       invalidateAfterMutation(queryClient, ["workouts"]);
       toast.success("Latihan tersimpan");
-      onClose();
+      complete();
     },
     onError: (err: Error) => {
       toast.error(err.message || "Gagal menyimpan latihan");
@@ -164,6 +166,10 @@ export default function AddWorkoutSheet({ open, onClose }: { open: boolean; onCl
   const [confirmDiscard, setConfirmDiscard] = React.useState(false);
   const handleOpenChange = (o: boolean) => {
     if (!o) {
+      if (saved) {
+        onClose();
+        return;
+      }
       if (dirty && !mutation.isPending) {
         setConfirmDiscard(true);
         return;
@@ -537,20 +543,16 @@ export default function AddWorkoutSheet({ open, onClose }: { open: boolean; onCl
 
           {/* Aksi */}
           <div className="border-t border-border/60 bg-background p-4 pb-[max(1.5rem,env(safe-area-inset-bottom,0px))]">
-            <Button
-              type="submit"
-              onClick={(e) => { e.preventDefault(); handleSubmit(); }}
+            <SaveButton
+              state={saved ? "success" : mutation.isPending ? "saving" : "idle"}
+              label="Simpan Latihan"
+              onClick={(e) => {
+                e.preventDefault();
+                handleSubmit();
+              }}
               disabled={!canSubmit}
-              className="press w-full h-12 rounded-xl text-sm font-bold bg-studio text-white hover:bg-studio-deep min-h-[44px]"
-            >
-              {mutation.isPending ? (
-                <>
-                  <Loader2 className="h-4 w-4 animate-spin" /> Menyimpan...
-                </>
-              ) : (
-                "Simpan Latihan"
-              )}
-            </Button>
+              className="h-12 min-h-[44px] bg-studio text-white"
+            />
             {type === "strength" && items.length > 0 && !itemsValid && (
               <p className="text-xs text-clay mt-2 text-center">
                 Lengkapi bobot, reps, dan sets setiap gerakan.
