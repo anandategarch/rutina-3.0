@@ -243,6 +243,12 @@ test.describe("Regresi text-clipping — label semantik wajib utuh", () => {
     // Beranda: Streak utuh.
     await expect(page.locator('[data-audit-full-label="streak-label"]')).toHaveText("Streak");
 
+    // Daily Focus Hero: judul + pesan kontekstual utuh (marker temuan audit
+    // PR#4-F — label hero kini ikut sweep viewport di atas).
+    await expect(page.locator('[data-audit-full-label="hero-title"]')).toHaveText("Fokus Hari Ini");
+    await expect(page.locator('[data-audit-full-label="hero-message"]')).toBeVisible();
+    await expect(page.locator('[data-audit-full-label="hero-submessage"]')).toBeVisible();
+
     // Bugar: Tonase beban — bukan "Tonase beb…".
     await gotoScreen(page, "#bugar", "fitness-metric-title");
     await expect(

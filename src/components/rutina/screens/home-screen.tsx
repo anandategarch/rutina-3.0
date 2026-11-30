@@ -132,6 +132,27 @@ export default function HomeScreen() {
     el.focus({ preventScroll: true });
   }, []);
 
+  // Temuan audit PR#4-C: chip "misi berikutnya" di hero dicari dari agenda
+  // PENUH, tapi preview daftar dibatasi kuota (6 item, 3 per kelompok) — chip
+  // bisa menunjuk misi yang TIDAK terlihat. Sekarang chip mengekspansi daftar
+  // lalu mengarahkan pengguna LANGSUNG ke baris misi: scroll + fokus programatik
+  // (elemen baris diberi tabIndex={-1} agar benar-benar dapat menerima fokus).
+  // Ekspansi via state → baris baru render dulu → effect berikutnya yang scroll.
+  const [focusHabitId, setFocusHabitId] = React.useState<string | null>(null);
+  const goToMission = React.useCallback((habitId: string) => {
+    setShowAllAgenda(true);
+    setFocusHabitId(habitId);
+  }, []);
+  React.useEffect(() => {
+    if (!focusHabitId) return;
+    const el = document.getElementById(`agenda-row-${focusHabitId}`);
+    if (!el) return;
+    const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    el.scrollIntoView({ behavior: reduced ? "auto" : "smooth", block: "center" });
+    el.focus({ preventScroll: true });
+    setFocusHabitId(null);
+  }, [focusHabitId, showAllAgenda]);
+
   const checkMutation = useMutation({
     // Tanggal aktif selalu "hari ini" dari payload — mutasi hanya bisa dipicu
     // dari baris agenda yang render setelah data tersedia.
@@ -461,8 +482,13 @@ export default function HomeScreen() {
             total={agenda.length}
             nextMission={nextMission}
             dayCloseAvailable={!!d.dayClose}
+            dayCloseClosed={!!d.dayClose?.closed}
             onAddHabit={() => setQuickAction("habit")}
-            onGoAgenda={() => scrollToSection("agenda-hari-ini-list")}
+            onGoAgenda={() => {
+              // Temuan PR#4-C: chip menuju baris misi (ekspansi + scroll + fokus),
+              // bukan sekadar ke puncak daftar yang bisa menyembunyikan misi.
+              if (nextMission) goToMission(nextMission.habit.id);
+            }}
             onGoDayClose={() => scrollToSection("ritual-tutup-hari")}
             onGoJournal={() => setPage("journal")}
           />
@@ -591,29 +617,32 @@ export default function HomeScreen() {
           title="Agenda Hari Ini"
           tone="garden"
           icon={<Target className="h-4 w-4 text-garden-deep" />}
+          /* Temuan audit PR#4-A: saat agenda kosong CTA tambah kebiasaan
+             HIDUP di Daily Focus Hero (satu CTA utama per keadaan). Tombol
+             header dan tombol EmptyState dulunya menggandakan aksi yang sama
+             sehingga area kosong justru ramai 3 tombol. Saat ada misi, tombol
+             header kembali (konteks menambah di tengah daftar). */
           action={
-            <button
-              onClick={() => setQuickAction("habit")}
-              className="press inline-flex min-h-[44px] items-center gap-1 text-xs font-bold text-garden-deep bg-garden-soft rounded-full px-3 py-1.5"
-            >
-              <Plus className="h-3.5 w-3.5" /> Tambah
-            </button>
+            agenda.length > 0 ? (
+              <button
+                onClick={() => setQuickAction("habit")}
+                className="press inline-flex min-h-[44px] items-center gap-1 text-xs font-bold text-garden-deep bg-garden-soft rounded-full px-3 py-1.5"
+              >
+                <Plus className="h-3.5 w-3.5" /> Tambah
+              </button>
+            ) : undefined
           }
         >
           {agenda.length === 0 ? (
             <EmptyState
               icon={<Target className="h-6 w-6" />}
               illustration={<IlloSproutMission className="mx-auto" />}
-              title="Belum ada misi untuk hari ini"
-              description="Tambahkan kebiasaan pertama dan mulai tanam kebiasaan baik."
-              action={
-                <button
-                  onClick={() => setQuickAction("habit")}
-                  className="press inline-flex min-h-[44px] items-center justify-center bg-garden-deep text-white text-sm font-bold rounded-xl px-4 py-2.5"
-                >
-                  Tambah Kebiasaan
-                </button>
-              }
+              /* Temuan audit PR#4-B: agenda kosong TIDAK berarti pengguna
+                 belum punya kebiasaan — payload home menyaring agenda
+                 berdasarkan jadwal hari ini. Copy tidak boleh mengklaim
+                 "kebiasaan pertama" tanpa data yang membuktikannya. */
+              title="Belum ada misi terjadwal hari ini"
+              description="Misi mengikuti jadwal kebiasaan. Tambah kebiasaan baru, atau atur jadwal di Taman."
             />
           ) : (
             <div id="agenda-hari-ini-list" className="space-y-4">
@@ -1063,8 +1092,13 @@ const AgendaRow = React.memo(function AgendaRow({
 
   return (
     <div
+      // Temuan audit PR#4-C: target fokus CTA chip "misi berikutnya" di hero.
+      // tabIndex={-1} → div dapat menerima fokus programatik (focus()) agar
+      // navigasi keyboard benar-benar berpindah ke baris misi yang dijanjikan.
+      id={`agenda-row-${habit.id}`}
+      tabIndex={-1}
       className={cn(
-        "flex items-center gap-3 rounded-xl border p-2.5 transition-colors",
+        "flex items-center gap-3 rounded-xl border p-2.5 transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary",
         done ? "bg-garden-soft border-garden/20" : "bg-card border-border/70"
       )}
     >

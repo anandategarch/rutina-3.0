@@ -83,8 +83,14 @@ async function timeToFirstUsableHome(page: Page, url: string, timeout = 45_000):
   const t0 = Date.now();
   await page.goto(url, { waitUntil: "domcontentloaded" });
   await page.getByText(GREETING).first().waitFor({ timeout });
-  // Konten misi terlihat (bukan hanya header): ring misi "x/y misi hari ini"
-  await expect(page.getByText(/misi hari ini/).first()).toBeVisible({ timeout: 10_000 });
+  // Konten misi terlihat (bukan hanya header): heading Daily Focus Hero
+  // "Fokus Hari Ini" — penanda kesiapan hero yang stabil di SEMUA state
+  // (empty/idle/in-progress/completed). Temuan audit PR#4-E: selector lama
+  // /misi hari ini/ berasal dari caption ring komposisi sebelum-hero dan
+  // tidak ada lagi di UI (caption ring kini "misi") → timeout di DB berisi misi.
+  await expect(page.getByRole("heading", { name: "Fokus Hari Ini" })).toBeVisible({
+    timeout: 10_000,
+  });
   return Date.now() - t0;
 }
 
@@ -158,9 +164,11 @@ test.describe(`Perf A/B: first visit — server ${MODE} (DB normal)`, () => {
     const home = order.find((r) => r.path === "/api/home");
     expect(home, "/api/home harus terkirim").toBeTruthy();
     expect(homeRespondedAt, "/api/home harus merespons").toBeGreaterThan(0);
-    // Data sekunder (stats/budgets/goals) TIDAK boleh ditembak bersamaan dengan
+    // Data sekunder (stats/budgets) TIDAK boleh ditembak bersamaan dengan
     // home — harus menunggu home settle (request dimulai SETELAH respons home).
-    for (const path of ["/api/stats", "/api/budgets", "/api/goals"]) {
+    // /api/goals dihapus dari daftar: ring "Progres tabungan" dihapus dari
+    // Beranda (keputusan produk) sehingga Beranda tidak lagi mem-fetch goals.
+    for (const path of ["/api/stats", "/api/budgets"]) {
       const r = order.find((x) => x.path === path);
       expect(r, `${path} harus terkirim setelah home settle`).toBeTruthy();
       expect(
@@ -168,6 +176,11 @@ test.describe(`Perf A/B: first visit — server ${MODE} (DB normal)`, () => {
         `${path} dimulai sebelum /api/home merespons (harus setelahnya, bukan burst serentak)`
       ).toBeGreaterThanOrEqual(homeRespondedAt);
     }
+    // Negative assertion eksplisit: goals tidak boleh kembali dimuat Beranda.
+    expect(
+      order.find((x) => x.path === "/api/goals"),
+      "/api/goals tidak diharapkan dari Beranda (query goals dihapus sejak ring tabungan dihapus)"
+    ).toBeUndefined();
   });
 });
 
@@ -186,7 +199,9 @@ test.describe(`Perf D: first visit — database kosong (${MODE})`, () => {
   test("D. DB kosong: Beranda tampil (empty state) dalam budget warm", async ({ page }) => {
     const t0 = Date.now();
     await page.goto(server.url, { waitUntil: "domcontentloaded" });
-    await page.getByText("Belum ada misi untuk hari ini").first().waitFor({ timeout: 45_000 });
+    // Copy empty state akurat sejak audit PR#4-B (agenda kosong ≠ belum punya
+    // kebiasaan). Regex: cocok untuk hero message maupun EmptyState.
+    await page.getByText(/Belum ada misi terjadwal/).first().waitFor({ timeout: 45_000 });
     const elapsed = Date.now() - t0;
     console.log(`[perf] D empty-db: ${elapsed}ms`);
     expect(elapsed).toBeLessThanOrEqual(BUDGET_WARM_MS + 2_000); // + toleransi seeding profil

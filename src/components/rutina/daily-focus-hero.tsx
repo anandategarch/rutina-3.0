@@ -1,7 +1,7 @@
 "use client";
 
 import * as React from "react";
-import { ChevronRight, MoonStar, Plus } from "lucide-react";
+import { ChevronRight, MoonStar, NotebookText, Plus } from "lucide-react";
 import { RingStat } from "@/components/rutina/charts";
 import { IlloSproutMission } from "@/components/rutina/illustrations";
 import { habitColor, habitIcon } from "@/components/rutina/habit-icons";
@@ -15,10 +15,15 @@ import type { Habit } from "@/types/rutina";
  * hari ini (progres misi, misi berikutnya, langkah lanjutan) dalam 2–3 detik.
  *
  * State (turunan dari data aktual — TANPA angka palsu saat data belum ada):
- *   empty      → belum ada misi terjadwal (agenda kosong)
+ *   empty      → belum ada misi terjadwal (agenda kosong — TIDAK berarti
+ *                pengguna belum punya kebiasaan; agenda disaring jadwal hari
+ *                ini, jadi copy tidak mengklaim "kebiasaan pertama")
  *   idle       → misi ada, belum satu pun selesai ("Hari baru…")
  *   in-progress→ sebagian selesai ("X dari Y misi sudah selesai.")
  *   completed  → semua selesai ("Semua misi hari ini sudah selesai.")
+ *                Sub-state ritual Tutup Hari yang SUDAH ditutup (closed)
+ *                tidak lagi menawarkan aksi "Tutup Hari" — hari selesai itu
+ *                nyata, bukan tugas yang menggantung.
  *
  * Desain (Field Notes — Operate):
  *  - "Fokus Hari Ini" adalah HEADING, bukan eyebrow/kicker di atas heading
@@ -49,6 +54,10 @@ interface DailyFocusHeroProps {
   nextMission: NextMissionInfo | null;
   /** Kartu ritual Tutup Hari tersedia di Beranda (payload dayClose). */
   dayCloseAvailable: boolean;
+  /** Ritual Tutup Hari HARI INI sudah ditutup (dayClose.closed) — hari
+   *  selesai adalah fakta, bukan tugas; hero tidak menawarkan aksi yang
+   *  seolah-olah belum dilakukan (temuan audit PR#4-D). */
+  dayCloseClosed: boolean;
   onAddHabit: () => void;
   onGoAgenda: () => void;
   onGoDayClose: () => void;
@@ -61,6 +70,7 @@ export function DailyFocusHero({
   total,
   nextMission,
   dayCloseAvailable,
+  dayCloseClosed,
   onAddHabit,
   onGoAgenda,
   onGoDayClose,
@@ -69,11 +79,14 @@ export function DailyFocusHero({
   const state: "empty" | "idle" | "in-progress" | "completed" =
     total === 0 ? "empty" : done === 0 ? "idle" : done < total ? "in-progress" : "completed";
 
+  // Kartu Tutup Hari ada DAN belum ditutup → baru wajar menawarkan ritual.
+  const dayClosePending = dayCloseAvailable && !dayCloseClosed;
+
   const remaining = Math.max(0, total - done);
 
   const message =
     state === "empty"
-      ? "Belum ada misi terjadwal."
+      ? "Belum ada misi terjadwal hari ini."
       : state === "idle"
         ? "Hari baru, mulai satu langkah kecil."
         : state === "in-progress"
@@ -82,14 +95,16 @@ export function DailyFocusHero({
 
   const subMessage =
     state === "empty"
-      ? "Tanam kebiasaan pertama di Taman. Satu langkah kecil cukup untuk memulai."
+      ? "Tambah kebiasaan baru, atau atur jadwal di Taman."
       : state === "idle"
         ? `${total} misi menanti hari ini.`
         : state === "in-progress"
           ? `Tinggal ${remaining} misi lagi.`
-          : dayCloseAvailable
-            ? "Lanjutkan ritual Tutup Hari sebelum beristirahat."
-            : "Hari ini tuntas. Catat refleksimu di Jurnal.";
+          : dayCloseClosed
+            ? "Hari ini sudah ditutup. Selamat beristirahat."
+            : dayCloseAvailable
+              ? "Lanjutkan ritual Tutup Hari sebelum beristirahat."
+              : "Hari ini tuntas. Catat refleksimu di Jurnal.";
 
   // Ikon misi berikutnya via React.createElement (pola yang sama dengan
   // AgendaRow di home-screen) — komponen ikon dipetakan dari katalog, bukan
@@ -111,10 +126,18 @@ export function DailyFocusHero({
       {/* Kepala tile: heading nyata + stempel tanggal editorial (format pendek;
           tanggal lengkap tetap di header sapaan tepat di atasnya). */}
       <div className="flex items-baseline justify-between gap-2">
-        <h2 className="min-w-0 break-words font-display text-base font-bold leading-tight">
+        {/* Marker data-audit-full-label: label hero ikut regresi text-clipping
+            (8 viewport × light/dark) — temuan audit PR#4-F. */}
+        <h2
+          data-audit-full-label="hero-title"
+          className="min-w-0 break-words font-display text-base font-bold leading-tight"
+        >
           Fokus Hari Ini
         </h2>
-        <span className="shrink-0 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground tabular">
+        <span
+          data-audit-full-label="hero-date"
+          className="shrink-0 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground tabular"
+        >
           {formatDayMonth(today)}
         </span>
       </div>
@@ -137,11 +160,13 @@ export function DailyFocusHero({
 
         <div className="min-w-0 flex-1">
           {/* Pesan kontekstual — selalu berasal dari kondisi aktual payload. */}
-          <p className="text-sm font-bold leading-snug break-words">{message}</p>
-          <p className="text-xs text-muted-foreground mt-0.5 leading-snug break-words">{subMessage}</p>
+          <p data-audit-full-label="hero-message" className="text-sm font-bold leading-snug break-words">{message}</p>
+          <p data-audit-full-label="hero-submessage" className="text-xs text-muted-foreground mt-0.5 leading-snug break-words">{subMessage}</p>
 
           {/* Misi berikutnya (state idle / in-progress): chip bisa diketuk →
-              menuju baris misi di Agenda Hari Ini. */}
+              ekspansi daftar + langsung ke BARIS misi di Agenda Hari Ini
+              (temuan PR#4-C: misi berikutnya bisa berada di luar preview
+              kuota 6 item, jadi scroll ke puncak daftar tidak cukup). */}
           {(state === "idle" || state === "in-progress") && nextMission && nextIconEl && nextColor && (
             <button
               onClick={onGoAgenda}
@@ -155,7 +180,7 @@ export function DailyFocusHero({
                 {nextIconEl}
               </span>
               <span className="min-w-0 flex-1">
-                <span className="block text-xs font-bold leading-tight break-words">{nextMission.habit.name}</span>
+                <span data-audit-full-label="hero-next-mission" className="block text-xs font-bold leading-tight break-words">{nextMission.habit.name}</span>
                 <span className="block text-[11px] text-muted-foreground leading-snug">
                   {nextMission.timeLabel} · misi berikutnya
                 </span>
@@ -176,11 +201,15 @@ export function DailyFocusHero({
           )}
           {state === "completed" && (
             <button
-              onClick={dayCloseAvailable ? onGoDayClose : onGoJournal}
+              onClick={dayClosePending ? onGoDayClose : onGoJournal}
               className="press mt-2 inline-flex min-h-[44px] items-center gap-1.5 rounded-full bg-garden px-4 text-sm font-bold text-white"
             >
-              <MoonStar className="h-4 w-4" aria-hidden="true" />
-              {dayCloseAvailable ? "Tutup Hari" : "Buka Jurnal"}
+              {dayClosePending ? (
+                <MoonStar className="h-4 w-4" aria-hidden="true" />
+              ) : (
+                <NotebookText className="h-4 w-4" aria-hidden="true" />
+              )}
+              {dayClosePending ? "Tutup Hari" : "Buka Jurnal"}
             </button>
           )}
         </div>

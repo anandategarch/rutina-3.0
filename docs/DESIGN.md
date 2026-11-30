@@ -224,13 +224,40 @@ stempel tanggal editorial pendek di kanan, RingStat garden 88px, pesan
 kontekstual dari payload aktual, chip misi berikutnya (item agenda pertama
 belum selesai, urutan Pagi→Siang→Malam→Kapan saja), dan CTA per state:
 empty → Tambah Kebiasaan (sheet habit); idle/in-progress → chip menuju
-Agenda; completed → Tutup Hari (scroll ke `#ritual-tutup-hari`). Empat
-state (loading/empty/in-progress/completed) memakai data aktual — tanpa
-progres palsu saat skeleton. Susunan tile pendamping: Streak 1×1, Level
-1×1, Saldo full-span horizontal (figur hero kiri, sparkline pengeluaran
-kanan, turun baris di viewport sempit). Momen dekoratif Beranda tetap
-tunggal: selotip washi di kartu agenda — hero tidak menambah animasi
-selain `.rise-in` yang ter-guard reduced-motion.
+baris misi di Agenda; completed → Tutup Hari (scroll ke `#ritual-tutup-hari`)
+atau Buka Jurnal. Empat state (loading/empty/in-progress/completed) memakai
+data aktual — tanpa progres palsu saat skeleton. Susunan tile pendamping:
+Streak 1×1, Level 1×1, Saldo full-span horizontal (figur hero kiri,
+sparkline pengeluaran kanan, turun baris di viewport sempit). Momen
+dekoratif Beranda tetap tunggal: selotip washi di kartu agenda — hero
+tidak menambah animasi selain `.rise-in` yang ter-guard reduced-motion.
+
+**Putaran koreksi edge-case (audit pasca-PR #4, Des 2026)** — keputusan
+mengikat yang lahir dari temuan audit perilaku hero:
+
+- **Satu CTA utama per keadaan.** Saat agenda kosong, CTA tambah kebiasaan
+  hidup di hero saja; tombol header "Tambah" kartu agenda dan tombol aksi
+  EmptyState tidak dirender (dulunya 3 tombol untuk aksi yang sama). Tombol
+  header kembali saat daftar berisi. Regresi: `tests/daily-focus-hero.spec.ts`.
+- **Copy empty state selalu faktual.** Agenda kosong TIDAK berarti pengguna
+  belum punya kebiasaan (payload home menyaring agenda jadwal hari ini).
+  Copy tidak boleh mengklaim "kebiasaan pertama" tanpa data yang
+  membuktikannya — gunakan "Belum ada misi terjadwal hari ini" + arah ke
+  Taman untuk atur jadwal.
+- **Chip misi berikutnya menjangkau misi di luar preview.** `nextMission`
+  dicari dari agenda penuh, preview dibatasi kuota 6 item / 3 per kelompok —
+  chip bisa menunjuk misi tersembunyi. Kini chip mengekspansi daftar lalu
+  scroll + fokus programatik ke baris misi (`#agenda-row-{id}`,
+  `tabIndex={-1}` + ring focus-visible). Pola: state → render → effect
+  scroll (bukan scroll sebelum baris ada).
+- **Hari yang sudah ditutup bukan tugas.** Hero membedakan
+  `dayCloseAvailable` (kartu ada) dari `dayCloseClosed` (`closed === true`).
+  Saat sudah ditutup: subpesan "Hari ini sudah ditutup. Selamat
+  beristirahat." dan CTA berubah menjadi Buka Jurnal — ritual yang selesai
+  tidak ditawarkan lagi.
+- **Penanda regresi layout.** Label hero (judul, tanggal, pesan, subpesan,
+  misi berikutnya) diberi `data-audit-full-label` (`hero-*`) sehingga ikut
+  sweep text-clipping 8 viewport × light/dark pada tiap CI.
 
 ## 5. Fitur "Jaga Catatan" (treatment lupa, ditambahkan 27 Nov 2026)
 
