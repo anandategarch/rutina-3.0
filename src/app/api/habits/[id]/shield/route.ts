@@ -40,13 +40,13 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
     }
     if (date >= today) {
       return NextResponse.json(
-        { error: "Rumah Kaca hanya untuk hari lampau — hari ini masih bisa diisi." },
+        { error: "Rumah Kaca hanya untuk hari lampau. Hari ini masih bisa diisi." },
         { status: 400 }
       );
     }
     if (date < addDays(today, -60)) {
       // Perlindungan lebih dari 60 hari lampau tidak bermakna (streak sudah putus)
-      return NextResponse.json({ error: "Terlalu lama — maksimal 60 hari ke belakang" }, { status: 400 });
+      return NextResponse.json({ error: "Terlalu lama, maksimal 60 hari ke belakang" }, { status: 400 });
     }
 
     const habit = await db.habit.findUnique({ where: { id } });
@@ -67,7 +67,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
     const done =
       !!log && (log.status === "done" || (habit.unitTarget !== null && (log.value ?? 0) >= habit.unitTarget));
     if (done) {
-      return NextResponse.json({ error: "Hari itu sudah tercatat selesai — tidak perlu pelindung" }, { status: 409 });
+      return NextResponse.json({ error: "Hari itu sudah tercatat selesai, tidak perlu pelindung" }, { status: 409 });
     }
 
     const existing = await db.habitShield.findUnique({ where: { habitId_date: { habitId: id, date } } });

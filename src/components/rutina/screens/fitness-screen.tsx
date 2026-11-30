@@ -427,7 +427,7 @@ function WorkoutTab({
     const energy = refCheckin.energy ?? 3;
     readiness = clampScore(sleepHours * 12 + (5 - soreness) * 10 + (5 - stress) * 8 + energy * 10);
     readinessLabel =
-      readiness >= 75 ? "Mantap — boleh latihan intens hari ini" : readiness >= 50 ? "Wajar — intensitas moderat" : "Kurang — recovery dulu";
+      readiness >= 75 ? "Mantap, boleh latihan intens hari ini" : readiness >= 50 ? "Wajar, intensitas moderat" : "Kurang, recovery dulu";
   }
 
   // ===== Coach: deteksi deload sederhana =====
@@ -574,7 +574,7 @@ function WorkoutTab({
             <li className="flex items-start gap-2 rounded-xl bg-clay-soft p-2.5">
               <AlertTriangle className="h-4 w-4 text-clay-deep shrink-0 mt-0.5" />
               <span className="min-w-0 break-words text-sm text-clay-deep leading-snug">
-                <span className="font-bold">{deloadExercise}</span> tidak naik beban dalam 3 sesi terakhir — pertimbangkan
+                <span className="font-bold">{deloadExercise}</span> tidak naik beban dalam 3 sesi terakhir. Pertimbangkan
                 sesi deload (turunkan volume sekitar 30%).
               </span>
             </li>
@@ -583,7 +583,7 @@ function WorkoutTab({
             <li className="flex items-start gap-2 rounded-xl bg-gold-soft p-2.5">
               <Shuffle className="h-4 w-4 text-gold shrink-0 mt-0.5" />
               <span className="text-sm text-foreground leading-snug">
-                Sudah <span className="font-bold tabular">{cardioWeekCount} sesi kardio</span> pekan ini — beri variasi
+                Sudah <span className="font-bold tabular">{cardioWeekCount} sesi kardio</span> pekan ini. Beri variasi
                 gerakan atau recovery aktif agar Adaptasi tetap optimal.
               </span>
             </li>

@@ -782,14 +782,14 @@ export default function HabitsScreen() {
 
       if (missed >= 2) {
         list.push({
-          text: `Turunkan target ${h.name} agar tetap realistis — ${missed} kali meleset dalam 7 hari terakhir.`,
+          text: `Turunkan target ${h.name} agar tetap realistis: ${missed} kali meleset dalam 7 hari terakhir.`,
           icon: TrendingDown,
         });
       } else if (wp.scheduled > 0 && wp.done === wp.scheduled) {
-        list.push({ text: `Pertahankan ritme ${h.name} — pekan ini sempurna.`, icon: Flame });
+        list.push({ text: `Pertahankan ritme ${h.name}. Pekan ini sempurna.`, icon: Flame });
       } else if (h.unitTarget !== null && doneLogs.length >= 3 && avgValue > h.unitTarget) {
         list.push({
-          text: `Naikkan target ${h.name} sedikit — rata-rata progresmu melebihi target.`,
+          text: `Naikkan target ${h.name} sedikit: rata-rata progresmu melebihi target.`,
           icon: TrendingUp,
         });
       }
@@ -891,7 +891,7 @@ export default function HabitsScreen() {
               <p className="text-xs text-muted-foreground mt-1.5">
                 {stage.next !== null
                   ? `${formatNumber(stage.next - lifetimeCheckIns)} check-in lagi ke tahap berikutnya`
-                  : "Tamanmu sedang berbunga penuh — pertahankan."}
+                  : "Tamanmu sedang berbunga penuh. Pertahankan."}
               </p>
             </div>
             <Pill tone="gold" className="shrink-0">
@@ -1544,7 +1544,7 @@ function HabitDetailDrawer({
   const shieldMutation = useMutation({
     mutationFn: (date: string) => rutinaApi.shieldHabit(habit!.id, date),
     onSuccess: () => {
-      toast.success("Rumah Kaca dipasang — runtun tetap aman");
+      toast.success("Rumah Kaca dipasang. Runtun tetap aman");
       invalidateAfterMutation(qc, ["habits"]);
     },
     onError: (e: Error) => toast.error(e.message),
@@ -1799,7 +1799,7 @@ function HabitDetailDrawer({
                         <p className="mt-1 text-xs leading-relaxed">
                           Paling sering bolong pada{" "}
                           <span className="font-bold">{dayNameFromDow(habit.missPattern.weekday)}</span>
-                          {" "}— {habit.missPattern.count}× dari {habit.missPattern.scheduled} kali terjadwal.
+                          , {habit.missPattern.count}× dari {habit.missPattern.scheduled} kali terjadwal.
                         </p>
                         <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
                           {habit.reminderTime

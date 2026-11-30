@@ -416,7 +416,7 @@ export default function ProfileScreen() {
             </span>
             <div className="min-w-0 flex-1">
               <p className="text-sm font-bold">Isi Check-in Harian</p>
-              <p className="text-xs text-muted-foreground">Mood, energi, tidur — 30 detik selesai.</p>
+              <p className="text-xs text-muted-foreground">Mood, energi, tidur. Selesai dalam 30 detik.</p>
             </div>
             <button
               onClick={() => openQuickAction("checkin")}
@@ -706,7 +706,7 @@ export default function ProfileScreen() {
           <AlertDialogHeader>
             <AlertDialogTitle>Pulihkan Data?</AlertDialogTitle>
             <AlertDialogDescription className="break-words">
-              Berkas &ldquo;<span className="break-all">{pendingImport?.name ?? "cadangan"}</span>&rdquo; akan menimpa SELURUH data saat ini — kebiasaan, log,
+              Berkas &ldquo;<span className="break-all">{pendingImport?.name ?? "cadangan"}</span>&rdquo; akan menimpa SELURUH data saat ini: kebiasaan, log,
               latihan, transaksi, jurnal, check-in, dan tabungan diganti dengan isi cadangan. Tindakan ini tidak dapat
               dibatalkan.
             </AlertDialogDescription>

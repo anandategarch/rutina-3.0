@@ -165,7 +165,7 @@ export default function AddFoodSheet({ open, onClose }: { open: boolean; onClose
         <DrawerHeader className="pb-2">
           <DrawerTitle className="text-studio-deep">Catat Asupan</DrawerTitle>
           <DrawerDescription className="break-words">
-            {selected ? `${selected.name} — atur porsi dan waktu makan.` : "Cari makanan dari daftar pilihan."}
+            {selected ? `${selected.name}. Atur porsi dan waktu makan.` : "Cari makanan dari daftar pilihan."}
           </DrawerDescription>
         </DrawerHeader>
 

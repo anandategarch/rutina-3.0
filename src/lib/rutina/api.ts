@@ -15,7 +15,7 @@ const MUTATION_TIMEOUT_MS = 20_000;
 
 function describeFetchError(err: unknown): Error {
   if (err instanceof DOMException && (err.name === "TimeoutError" || err.name === "AbortError")) {
-    return new Error("Waktu tunggu habis — server sedang sibuk atau koneksi lambat. Coba lagi.");
+    return new Error("Waktu tunggu habis. Server sedang sibuk atau koneksi lambat. Coba lagi.");
   }
   if (err instanceof TypeError) {
     // fetch() gagal total: server mati / restart / jaringan putus

@@ -376,7 +376,7 @@ export default function AddTransactionSheet({
                         qCats.isLoading
                           ? "Memuat kategori…"
                           : categoryOptions.length === 0
-                            ? "Belum ada kategori — buat di bawah"
+                            ? "Belum ada kategori. Buat di bawah"
                             : "Pilih kategori"
                       }
                     />
@@ -385,10 +385,10 @@ export default function AddTransactionSheet({
                     {categoryOptions.length === 0 ? (
                     <div className="px-3 py-2 text-xs text-muted-foreground">
                         {qCats.isError
-                          ? "Kategori gagal dimuat — coba buka ulang lembar ini."
+                          ? "Kategori gagal dimuat. Coba buka ulang lembar ini."
                           : qCats.isLoading
                             ? "Memuat kategori…"
-                            : "Belum ada kategori untuk arus kas ini — tambahkan lewat tombol di bawah."}
+                            : "Belum ada kategori untuk arus kas ini. Tambahkan lewat tombol di bawah."}
                     </div>
                     ) : (
                     categoryOptions.map((c) => (

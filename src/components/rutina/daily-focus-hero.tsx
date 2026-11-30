@@ -82,14 +82,14 @@ export function DailyFocusHero({
 
   const subMessage =
     state === "empty"
-      ? "Tanam kebiasaan pertama di Taman — satu langkah kecil cukup untuk memulai."
+      ? "Tanam kebiasaan pertama di Taman. Satu langkah kecil cukup untuk memulai."
       : state === "idle"
         ? `${total} misi menanti hari ini.`
         : state === "in-progress"
           ? `Tinggal ${remaining} misi lagi.`
           : dayCloseAvailable
             ? "Lanjutkan ritual Tutup Hari sebelum beristirahat."
-            : "Nikmati hari yang ditutup rapi.";
+            : "Hari ini tuntas. Catat refleksimu di Jurnal.";
 
   // Ikon misi berikutnya via React.createElement (pola yang sama dengan
   // AgendaRow di home-screen) — komponen ikon dipetakan dari katalog, bukan

@@ -81,7 +81,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
             category: "penyesuaian",
             walletId: id,
             date: jakartaToday(),
-            note: `Rekonsiliasi kas "${wallet.name}" — catatan ${computed}, kas asli ${actualBalance}`,
+            note: `Rekonsiliasi kas "${wallet.name}": catatan ${computed}, kas asli ${actualBalance}`,
           },
         });
         return { reconciled: true as const, delta, transaction, computed };

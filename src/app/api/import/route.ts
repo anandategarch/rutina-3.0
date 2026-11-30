@@ -479,7 +479,7 @@ export async function POST(req: Request) {
       (financeCategoriesPayload?.length ?? 0) === 0
     ) {
       return NextResponse.json(
-        { error: "Cadangan kosong — tidak ada yang dipulihkan" },
+        { error: "Cadangan kosong, tidak ada yang dipulihkan" },
         { status: 400 }
       );
     }

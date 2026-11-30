@@ -112,7 +112,7 @@ function MonthlyTrendCard({ monthly }: { monthly: MonthlyPoint[] }) {
     >
       <div className="space-y-4">
         <div>
-          <p className="text-xs font-bold mb-1.5">Misi kebiasaan — selesai vs terjadwal</p>
+          <p className="text-xs font-bold mb-1.5">Misi kebiasaan: selesai vs terjadwal</p>
           <MiniBars
             data={monthly.map((m) => ({ label: m.label, value: m.missionsDone, alt: m.missionsScheduled }))}
             height={92}

@@ -361,7 +361,7 @@ function HariBolongCard({
               Perkiraan pengeluaran yang lolos tanpa catatan pada{" "}
               <span className="font-bold">{gapCount} hari bolong</span>
               {misses.untrackedPct !== null && misses.untrackedPct > 0
-                ? ` — setara ${Math.round(misses.untrackedPct * 100)}% pengeluaran bulan ini. `
+                ? `, setara ${Math.round(misses.untrackedPct * 100)}% pengeluaran bulan ini. `
                 : ". "}
               Anggaran bisa terlihat lebih sehat dari kenyataan, dan saldo dompet
               bisa melenceng dari kas asli.
@@ -773,7 +773,7 @@ export default function FinanceScreen() {
           `Selisih ${formatRupiah(Math.abs(res.delta))} dicatat sebagai penyesuaian`
         );
       } else {
-        toast.success("Saldo sudah cocok dengan kas asli — tidak ada selisih");
+        toast.success("Saldo sudah cocok dengan kas asli. Tidak ada selisih");
       }
       invalidateAfterMutation(qc, ["wallets", "transactions", "vault-misses", "budgets"]);
       setReconOpen(false);
@@ -1053,13 +1053,13 @@ export default function FinanceScreen() {
         out.push({
           icon: delta >= 0 ? TrendingUp : TrendingDown,
           tone: delta >= 0 ? "clay" : "sage",
-          text: `${catLabel(cat)} jadi pengeluaran terbesar bulan ini (${formatRupiah(amount, { compact: true })}) — ${delta >= 0 ? "naik" : "turun"} ${Math.abs(delta)}% dibanding ${prevLabel}.`,
+          text: `${catLabel(cat)} jadi pengeluaran terbesar bulan ini (${formatRupiah(amount, { compact: true })}), ${delta >= 0 ? "naik" : "turun"} ${Math.abs(delta)}% dibanding ${prevLabel}.`,
         });
       } else {
         out.push({
           icon: TrendingUp,
           tone: "clay",
-          text: `${catLabel(cat)} jadi pengeluaran terbesar bulan ini (${formatRupiah(amount, { compact: true })}) — ${prevLabel} tidak ada catatan untuk kategori ini.`,
+          text: `${catLabel(cat)} jadi pengeluaran terbesar bulan ini (${formatRupiah(amount, { compact: true })}). ${prevLabel} tidak ada catatan untuk kategori ini.`,
         });
       }
     }
@@ -1076,7 +1076,7 @@ export default function FinanceScreen() {
       out.push({
         icon: Wallet,
         tone: "clay",
-        text: `Anggaran ${catLabel(near.category)} hampir habis — ${Math.round(near.pct * 100)}% terpakai bulan ini.`,
+        text: `Anggaran ${catLabel(near.category)} hampir habis: ${Math.round(near.pct * 100)}% terpakai bulan ini.`,
       });
     }
 
@@ -1426,7 +1426,7 @@ export default function FinanceScreen() {
                   return (
                     <div
                       key={wi}
-                      title={`${dayName(date, true)}, ${formatDayMonth(date)} — ${amount > 0 ? formatRupiah(amount) : "tidak ada pengeluaran"}`}
+                      title={`${dayName(date, true)}, ${formatDayMonth(date)}: ${amount > 0 ? formatRupiah(amount) : "tidak ada pengeluaran"}`}
                       className={cn("h-3.5 w-full rounded-[4px]", level === 0 && "bg-secondary")}
                       style={level > 0 ? { backgroundColor: "var(--primary)", opacity } : undefined}
                       role="img"
@@ -2099,7 +2099,7 @@ export default function FinanceScreen() {
             <DrawerTitle>Tambah Dana</DrawerTitle>
             <DrawerDescription className="break-words">
               {contribGoal
-                ? `${contribGoal.name} — saat ini ${formatRupiah(contribGoal.currentAmount)} dari ${formatRupiah(contribGoal.targetAmount)}.`
+                ? `${contribGoal.name}: saat ini ${formatRupiah(contribGoal.currentAmount)} dari ${formatRupiah(contribGoal.targetAmount)}.`
                 : ""}
             </DrawerDescription>
           </DrawerHeader>

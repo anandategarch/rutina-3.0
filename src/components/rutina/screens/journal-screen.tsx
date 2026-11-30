@@ -93,7 +93,7 @@ const REFLECTION_PROMPTS = [
   "Apa satu momen hari ini yang ingin kamu ingat setahun dari sekarang?",
   "Satu kemenangan kecil hari ini adalah…",
   "Apa yang ingin kamu katakan pada dirimu seminggu yang lalu?",
-  "Hal apa yang paling menguras energi hari ini — dan apa yang bisa kamu lakukan besok?",
+  "Hal apa yang paling menguras energi hari ini, dan apa yang bisa kamu lakukan besok?",
   "Jika hari ini adalah satu bab buku, apa judulnya?",
   "Apa satu kebiasaan yang terasa paling berat akhir-akhir ini, dan kenapa?",
 ];

@@ -384,7 +384,7 @@ export default function HomeScreen() {
       await navigator.clipboard.writeText(weekRecapText);
       toast.success("Rekap pekan disalin ke clipboard");
     } catch {
-      toast.error("Tidak bisa membagikan di lingkungan ini — salin manual bila perlu.");
+      toast.error("Tidak bisa membagikan di lingkungan ini. Salin manual bila perlu.");
     }
   };
 
