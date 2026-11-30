@@ -52,6 +52,7 @@ import {
 import { ScreenHeader, SectionCard, StatTile, EmptyState, ProgressRing, ShowAllToggle } from "../primitives";
 import { LoadErrorState } from "@/components/rutina/load-error-state";
 import { IlloBarbell, IlloRunRoute, IlloFoodBowl } from "../illustrations";
+import { TrailAccent } from "../editorial";
 import {
   MiniBars,
   Sparkline,
@@ -503,6 +504,12 @@ function WorkoutTab({
           <StatTile className="p-3" label="Kalori" value={formatNumber(summary.calories)} sub="kkal" icon={<Flame className="h-3.5 w-3.5" />} tone="studio" valueClassName="text-base min-[350px]:text-xl" />
         </div>
         <WeeklyDailyCharts workouts={workouts} />
+        {/* Expressive Field Notes: jalur latihan sebagai penutup ringkasan
+            pekan — kontekstual (perjalanan sesi), dekoratif, tidak menyajikan
+            angka apa pun sehingga tidak menyaingi ring & tile data. */}
+        <div className="mt-3 flex justify-end" aria-hidden="true">
+          <TrailAccent />
+        </div>
       </SectionCard>
 
       {/* Kartu Coach */}

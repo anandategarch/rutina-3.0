@@ -37,6 +37,7 @@ import {
 import { MiniBars, DeltaBadge, HBarList, Sparkline, rampColor } from "@/components/rutina/charts";
 import { LoadErrorState } from "@/components/rutina/load-error-state";
 import { ScreenHeader, SectionCard, StatTile, EmptyState, Pill, ShowAllToggle } from "@/components/rutina/primitives";
+import { LeafBookmark } from "@/components/rutina/editorial";
 import { JOURNAL_MOODS } from "@/components/rutina/sheets/add-journal-sheet";
 import { Drawer, DrawerContent, DrawerHeader, DrawerTitle } from "@/components/ui/drawer";
 import { Input } from "@/components/ui/input";
@@ -669,7 +670,18 @@ export default function JournalScreen() {
         </SectionCard>
 
         {/* ===== Distribusi folder & mood ===== */}
-        <SectionCard title="Pola Penulisan" tone="writer" icon={<FolderOpen className="h-4 w-4 text-writer-deep" />}>
+        <SectionCard
+          title="Pola Penulisan"
+          tone="writer"
+          icon={<FolderOpen className="h-4 w-4 text-writer-deep" />}
+          /* Expressive Field Notes: bookmark daun menandai halaman pola
+              tulisan — satu aksen jurnal, dekoratif (aria-hidden). */
+          action={
+            <div aria-hidden="true">
+              <LeafBookmark />
+            </div>
+          }
+        >
           <p className="text-xs font-bold uppercase tracking-wide text-muted-foreground mb-2">Folder</p>
           <div className="space-y-2">
             {folderCounts.map((f) => (

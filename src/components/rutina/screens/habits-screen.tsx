@@ -65,6 +65,7 @@ import {
   TIME_OF_DAY_META,
 } from "@/components/rutina/primitives";
 import { IlloArchiveBox, IlloSearchList } from "@/components/rutina/illustrations";
+import { LeafSprig } from "@/components/rutina/editorial";
 import {
   DeltaBadge,
   MiniBars,
@@ -887,7 +888,12 @@ export default function HabitsScreen() {
           </div>
           <div className="mt-3 flex items-end justify-between gap-3">
             <div className="min-w-0">
-              <p className="font-script text-2xl leading-none text-garden-deep">{stage.label}</p>
+              {/* Expressive Field Notes: aksen botanical kecil melengkapi label
+                  tahap tulisan tangan (dekoratif, aria-hidden di komponen). */}
+              <div className="flex items-center gap-2">
+                <LeafSprig className="shrink-0" />
+                <p className="font-script text-2xl leading-none text-garden-deep">{stage.label}</p>
+              </div>
               <p className="text-xs text-muted-foreground mt-1.5">
                 {stage.next !== null
                   ? `${formatNumber(stage.next - lifetimeCheckIns)} check-in lagi ke tahap berikutnya`
