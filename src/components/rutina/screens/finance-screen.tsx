@@ -62,6 +62,8 @@ import {
 } from "@/lib/rutina/format";
 import { ScreenHeader, SectionCard, StatTile, EmptyState, Pill, ShowAllToggle } from "@/components/rutina/primitives";
 import { LoadErrorState } from "@/components/rutina/load-error-state";
+import { AmountInput } from "@/components/rutina/amount-input";
+import { SaveButton, useSaveFlow } from "@/components/rutina/save-button";
 import { IlloDonutChart, IlloEnvelopeBudget, IlloSavingsJar, IlloSubscriptionLoop, IlloSearchList } from "@/components/rutina/illustrations";
 import { ReceiptDoodle } from "@/components/rutina/editorial";
 import {
@@ -166,10 +168,6 @@ function catLabel(c: string) {
   return c.charAt(0).toUpperCase() + c.slice(1);
 }
 
-function digitsOnly(s: string) {
-  return s.replace(/[^\d]/g, "");
-}
-
 const pad2 = (n: number) => String(n).padStart(2, "0");
 
 function patchBudget(id: string, monthlyLimit: number) {
@@ -212,9 +210,8 @@ function NumberField({
   placeholder?: string;
   prefix?: boolean;
 }) {
-  // Saat fokus: tampilkan digit mentah agar karet teks tidak melompat ke akhir;
-  // saat blur: tampilkan nilai berformat.
-  const [focused, setFocused] = React.useState(false);
+  // Pemisah ribuan tampil LANGSUNG saat mengetik (AmountInput menjaga caret);
+  // nilai tersimpan tetap digit murni — format hanya lapisan tampilan.
   return (
     <div className="space-y-1.5">
       <Label htmlFor={id}>{label}</Label>
@@ -222,47 +219,50 @@ function NumberField({
         {prefix && (
           <span className="absolute left-3.5 top-1/2 -translate-y-1/2 text-sm font-bold text-muted-foreground">Rp</span>
         )}
-        <Input
+        <AmountInput
           id={id}
-          inputMode="numeric"
-          value={focused ? value : value ? formatNumber(Number(value)) : ""}
-          onFocus={() => setFocused(true)}
-          onBlur={() => setFocused(false)}
-          onChange={(e) => onChange(digitsOnly(e.target.value))}
+          value={value}
+          onValueChange={onChange}
           placeholder={placeholder}
-          className={cn("min-h-[44px] tabular", prefix && "pl-10")}
+          aria-label={label}
+          className={cn(
+            "flex h-9 w-full min-w-0 rounded-md border border-input bg-transparent px-3 py-1 text-base shadow-xs outline-none transition-[color,box-shadow] placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/80 md:text-sm",
+            prefix && "pl-10",
+            "min-h-[44px] tabular"
+          )}
         />
       </div>
     </div>
   );
 }
 
-// Baris tombol footer drawer: sticky di luar area scroll + safe-area bawah iOS
+// Baris tombol footer drawer: sticky di luar area scroll + safe-area bawah iOS.
+// Konfirmasi memakai SaveButton — animasi menyimpan/tersimpan premium.
 function DrawerActions({
   onCancel,
   onConfirm,
   confirmLabel,
   pending,
+  saved,
 }: {
   onCancel: () => void;
   onConfirm: () => void;
   confirmLabel: string;
   pending?: boolean;
+  saved?: boolean;
 }) {
+  const state: "idle" | "saving" | "success" = saved ? "success" : pending ? "saving" : "idle";
   return (
     <div className="flex gap-2 border-t border-border/60 bg-background p-4 pb-[max(1.5rem,env(safe-area-inset-bottom,0px))]">
       <Button type="button" variant="outline" onClick={onCancel} className="min-h-[44px] flex-1 rounded-xl">
         Batal
       </Button>
-      <Button
-        type="button"
+      <SaveButton
+        state={state}
+        label={confirmLabel}
         onClick={onConfirm}
-        disabled={pending}
-        className="min-h-[44px] flex-1 rounded-xl bg-vault text-white hover:bg-vault-deep"
-      >
-        {pending && <Loader2 className="h-4 w-4 animate-spin" />}
-        {confirmLabel}
-      </Button>
+        className="min-h-[44px] flex-1 w-auto bg-vault text-white"
+      />
     </div>
   );
 }
@@ -560,6 +560,13 @@ export default function FinanceScreen() {
   const qWallets = useQuery({ queryKey: ["wallets"], queryFn: rutinaApi.wallets });
   const qBudgets = useQuery({ queryKey: ["budgets"], queryFn: rutinaApi.budgets });
   const qGoals = useQuery({ queryKey: ["goals"], queryFn: rutinaApi.goals });
+  // Kategori anggaran: pengeluaran murni-DB (prinsip sama dengan lembar
+  // transaksi). staleTime 5 menit — daftar jarang berubah.
+  const qCats = useQuery({
+    queryKey: ["fin-categories"],
+    queryFn: rutinaApi.finCategories,
+    staleTime: 5 * 60_000,
+  });
   // Jaga Catatan — deteksi hari bolong (self-contained: kartu menangani loading/error sendiri)
   const qMisses = useQuery({ queryKey: ["vault-misses"], queryFn: rutinaApi.vaultMisses, staleTime: 30_000 });
 
@@ -638,6 +645,53 @@ export default function FinanceScreen() {
   const [editBudget, setEditBudget] = React.useState<Budget | null>(null);
   const [bLimit, setBLimit] = React.useState("");
 
+  // ===== Anggaran baru (bug fix: sebelumnya TIDAK ADA UI tambah anggaran —
+  // POST /api/budgets hanya bisa dipanggil manual, layar hanya punya edit/hapus) =====
+  const [newBudgetOpen, setNewBudgetOpen] = React.useState(false);
+  const [bCategory, setBCategory] = React.useState("");
+  const [bNewLimit, setBNewLimit] = React.useState("");
+
+  // Opsi kategori anggaran: kategori pengeluaran DB + kategori anggaran yang
+  // sudah ada (mis. "lainnya" dari data lama) agar upsert tetap bisa dipakai.
+  const budgetCategoryOptions = React.useMemo(() => {
+    const set = new Set<string>();
+    for (const b of budgets) set.add(b.category);
+    for (const c of qCats.data?.categories ?? []) {
+      if (!c.archived && c.type === "expense") set.add(c.name);
+    }
+    return Array.from(set).sort((a, b) => a.localeCompare(b));
+  }, [budgets, qCats.data]);
+
+  // Default kategori saat drawer dibuka / daftar termuat; bersihkan pilihan
+  // yang tak lagi valid.
+  React.useEffect(() => {
+    if (!newBudgetOpen) return;
+    setBCategory((cur) =>
+      budgetCategoryOptions.length === 0
+        ? ""
+        : budgetCategoryOptions.includes(cur)
+          ? cur
+          : budgetCategoryOptions[0]
+    );
+  }, [newBudgetOpen, budgetCategoryOptions]);
+
+  const newBudgetSave = useSaveFlow(() => {
+    setNewBudgetOpen(false);
+    setBCategory("");
+    setBNewLimit("");
+  });
+  const createBudget = useMutation({
+    mutationFn: (body: { category: string; monthlyLimit: number }) => rutinaApi.createBudget(body),
+    onSuccess: () => {
+      toast.success("Anggaran tersimpan");
+      // POST /api/budgets bersifat upsert — sukses juga berarti limit kategori
+      // yang sudah ada ikut diperbarui.
+      invalidateAfterMutation(qc, ["budgets"]);
+      newBudgetSave.complete();
+    },
+    onError: (e: Error) => toast.error(e.message),
+  });
+
   const [contribGoal, setContribGoal] = React.useState<SavingsGoal | null>(null);
   const [gAmount, setGAmount] = React.useState("");
 
@@ -675,15 +729,19 @@ export default function FinanceScreen() {
   };
 
   // ---- Mutations ----
+  // Animasi simpan per drawer: sukses ditahan ±1,1 dtk lalu drawer menutup + form reset.
+  const walletSave = useSaveFlow(() => {
+    setWalletOpen(false);
+    setWName("");
+    setWType("cash");
+    setWInit("");
+  });
   const createWallet = useMutation({
     mutationFn: (body: Record<string, unknown>) => rutinaApi.createWallet(body),
     onSuccess: () => {
       toast.success("Dompet ditambahkan");
       invalidateAfterMutation(qc, ["wallets"]);
-      setWalletOpen(false);
-      setWName("");
-      setWType("cash");
-      setWInit("");
+      walletSave.complete();
     },
     onError: (e: Error) => toast.error(e.message),
   });
@@ -705,16 +763,21 @@ export default function FinanceScreen() {
   const mutateDeleteTx = deleteTx.mutate;
   const onDeleteTx = React.useCallback((id: string) => mutateDeleteTx(id), [mutateDeleteTx]);
 
+  const editBudgetSave = useSaveFlow(() => setEditBudget(null));
   const updateBudget = useMutation({
     mutationFn: ({ id, monthlyLimit }: { id: string; monthlyLimit: number }) => patchBudget(id, monthlyLimit),
     onSuccess: () => {
       toast.success("Limit anggaran diperbarui");
       invalidateAfterMutation(qc, ["budgets"]);
-      setEditBudget(null);
+      editBudgetSave.complete();
     },
     onError: (e: Error) => toast.error(e.message),
   });
 
+  const contribSave = useSaveFlow(() => {
+    setContribGoal(null);
+    setGAmount("");
+  });
   // Kontribusi dana memakai DELTA (server increment atomik) — dua ketukan cepat
   // tidak lagi saling menimpa seperti read-modify-write dari cache.
   const contributeGoal = useMutation({
@@ -723,21 +786,23 @@ export default function FinanceScreen() {
     onSuccess: () => {
       toast.success("Dana ditambahkan ke tujuan");
       invalidateAfterMutation(qc, ["goals"]);
-      setContribGoal(null);
-      setGAmount("");
+      contribSave.complete();
     },
     onError: (e: Error) => toast.error(e.message),
   });
 
+  const goalSave = useSaveFlow(() => {
+    setNewGoalOpen(false);
+    setGName("");
+    setGTarget("");
+    setGDeadline("");
+  });
   const createGoal = useMutation({
     mutationFn: (body: Record<string, unknown>) => rutinaApi.createGoal(body),
     onSuccess: () => {
       toast.success("Tujuan tabungan dibuat");
       invalidateAfterMutation(qc, ["goals"]);
-      setNewGoalOpen(false);
-      setGName("");
-      setGTarget("");
-      setGDeadline("");
+      goalSave.complete();
     },
     onError: (e: Error) => toast.error(e.message),
   });
@@ -765,6 +830,10 @@ export default function FinanceScreen() {
     );
   }, [reconOpen, reconWallets]);
 
+  const reconSave = useSaveFlow(() => {
+    setReconOpen(false);
+    setReconActual("");
+  });
   const reconcileWallet = useMutation({
     mutationFn: ({ id, actualBalance }: { id: string; actualBalance: number }) =>
       rutinaApi.reconcileWallet(id, actualBalance),
@@ -777,8 +846,7 @@ export default function FinanceScreen() {
         toast.success("Saldo sudah cocok dengan kas asli. Tidak ada selisih");
       }
       invalidateAfterMutation(qc, ["wallets", "transactions", "vault-misses", "budgets"]);
-      setReconOpen(false);
-      setReconActual("");
+      reconSave.complete();
     },
     onError: (e: Error) => toast.error(e.message),
   });
@@ -1127,6 +1195,13 @@ export default function FinanceScreen() {
     const val = Number(bLimit);
     if (!Number.isFinite(val) || val <= 0) return toast.error("Limit harus lebih dari 0");
     updateBudget.mutate({ id: editBudget.id, monthlyLimit: val });
+  };
+
+  const submitNewBudget = () => {
+    if (!bCategory) return toast.error("Pilih kategori anggaran");
+    const val = Number(bNewLimit);
+    if (!Number.isFinite(val) || val <= 0) return toast.error("Limit harus lebih dari 0");
+    createBudget.mutate({ category: bCategory, monthlyLimit: val });
   };
 
   const submitContribution = () => {
@@ -1541,6 +1616,15 @@ export default function FinanceScreen() {
           title="Anggaran Bulanan"
           icon={<Wallet className="h-4 w-4 text-vault-deep" />}
           tone="vault"
+          action={
+            <button
+              onClick={() => setNewBudgetOpen(true)}
+              className="press flex min-h-[44px] items-center gap-1 rounded-xl bg-vault-soft px-3 text-xs font-bold text-vault-deep"
+            >
+              <Plus className="h-3.5 w-3.5" />
+              Anggaran
+            </button>
+          }
           className="rise-in"
         >
           {budgetRows.length === 0 ? (
@@ -1549,6 +1633,14 @@ export default function FinanceScreen() {
               illustration={<IlloEnvelopeBudget className="mx-auto" />}
               title="Belum ada anggaran"
               description="Buat anggaran per kategori untuk menjaga pengeluaran."
+              action={
+                <Button
+                  onClick={() => setNewBudgetOpen(true)}
+                  className="min-h-[44px] rounded-xl bg-vault text-white hover:bg-vault-deep"
+                >
+                  Buat Anggaran
+                </Button>
+              }
             />
           ) : (
             <div className="max-h-[420px] space-y-4 overflow-y-auto scroll-thin">
@@ -2010,6 +2102,7 @@ export default function FinanceScreen() {
               onConfirm={submitWallet}
               confirmLabel="Tambah"
               pending={createWallet.isPending}
+              saved={walletSave.saved}
             />
           </div>
         </DrawerContent>
@@ -2073,6 +2166,7 @@ export default function FinanceScreen() {
               onConfirm={submitRecon}
               confirmLabel="Rekonsiliasi"
               pending={reconcileWallet.isPending}
+              saved={reconSave.saved}
             />
           </div>
         </DrawerContent>
@@ -2094,6 +2188,73 @@ export default function FinanceScreen() {
               onConfirm={submitBudget}
               confirmLabel="Simpan"
               pending={updateBudget.isPending}
+              saved={editBudgetSave.saved}
+            />
+          </div>
+        </DrawerContent>
+      </Drawer>
+
+      {/* ============ Drawer: Anggaran Baru ============ */}
+      <Drawer open={newBudgetOpen} onOpenChange={(o) => !o && setNewBudgetOpen(false)}>
+        <DrawerContent className="flex flex-col h-auto max-h-[85svh] rounded-t-2xl">
+          <DrawerHeader className="px-4 text-left">
+            <DrawerTitle>Anggaran Baru</DrawerTitle>
+            <DrawerDescription>Pilih kategori pengeluaran lalu tentukan batas belanjanya tiap bulan.</DrawerDescription>
+          </DrawerHeader>
+          <div className="flex flex-1 min-h-0 flex-col">
+            <div className="flex-1 min-h-0 space-y-3 overflow-y-auto scroll-thin px-4 pb-4">
+              <div className="space-y-1.5">
+                <Label htmlFor="budget-category">Kategori</Label>
+                <Select value={bCategory} onValueChange={setBCategory}>
+                  <SelectTrigger id="budget-category" className="w-full min-h-[44px]">
+                    <SelectValue
+                      placeholder={
+                        qCats.isLoading
+                          ? "Memuat kategori…"
+                          : budgetCategoryOptions.length === 0
+                            ? "Belum ada kategori pengeluaran"
+                            : "Pilih kategori"
+                      }
+                    />
+                  </SelectTrigger>
+                  <SelectContent className="max-h-72">
+                    {budgetCategoryOptions.length === 0 ? (
+                      <div className="px-3 py-2 text-xs text-muted-foreground">
+                        {qCats.isError
+                          ? "Kategori gagal dimuat. Coba buka ulang drawer ini."
+                          : "Belum ada kategori pengeluaran. Buat dulu lewat Catat Transaksi."}
+                      </div>
+                    ) : (
+                      budgetCategoryOptions.map((c) => (
+                        <SelectItem key={c} value={c} className="break-words">
+                          {catLabel(c)}
+                        </SelectItem>
+                      ))
+                    )}
+                  </SelectContent>
+                </Select>
+                {bCategory &&
+                  budgets.some((b) => b.category.trim().toLowerCase() === bCategory.trim().toLowerCase()) && (
+                    <p className="text-xs text-muted-foreground">
+                      Kategori ini sudah punya anggaran — menyimpan akan memperbarui limitnya.
+                    </p>
+                  )}
+              </div>
+              <NumberField
+                id="budget-new-limit"
+                label="Limit bulanan"
+                value={bNewLimit}
+                onChange={setBNewLimit}
+                prefix
+                placeholder="0"
+              />
+            </div>
+            <DrawerActions
+              onCancel={() => setNewBudgetOpen(false)}
+              onConfirm={submitNewBudget}
+              confirmLabel="Simpan"
+              pending={createBudget.isPending}
+              saved={newBudgetSave.saved}
             />
           </div>
         </DrawerContent>
@@ -2119,6 +2280,7 @@ export default function FinanceScreen() {
               onConfirm={submitContribution}
               confirmLabel="Tambah"
               pending={contributeGoal.isPending}
+              saved={contribSave.saved}
             />
           </div>
         </DrawerContent>
@@ -2160,6 +2322,7 @@ export default function FinanceScreen() {
               onConfirm={submitNewGoal}
               confirmLabel="Buat"
               pending={createGoal.isPending}
+              saved={goalSave.saved}
             />
           </div>
         </DrawerContent>
