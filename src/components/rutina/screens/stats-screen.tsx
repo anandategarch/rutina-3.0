@@ -43,6 +43,7 @@ import {
   startOfMonth,
   formatDayMonth,
   formatDateID,
+  formatDateIDLong,
   formatRupiah,
   formatNumber,
   formatDuration,
@@ -139,8 +140,11 @@ function MonthlyTrendCard({ monthly }: { monthly: MonthlyPoint[] }) {
                 key={m.month}
                 className="flex items-center gap-2 rounded-lg bg-secondary/50 px-3 py-2 text-xs"
               >
-                <span className="w-9 shrink-0 font-bold">{m.label}</span>
-                <span className="min-w-0 flex-1 truncate text-muted-foreground">
+                {/* Audit teks 2026-12: daftar rincian memakai nama bulan PENUH
+                    (label sumbu MiniBars tetap pendek — dua peran berbeda);
+                    detail misi/sesi/jurnal membungkus, tidak ellipsis. */}
+                <span className="shrink-0 font-bold">{monthName(Number(m.month.slice(5, 7)) - 1)}</span>
+                <span className="min-w-0 flex-1 break-words leading-snug text-muted-foreground">
                   misi {m.missionsDone}/{m.missionsScheduled}
                   {rate !== null && ` (${rate}%)`} · {m.sessions} sesi ({m.minutes} mnt) · {m.journalEntries} jurnal
                 </span>
@@ -295,7 +299,9 @@ export default function StatsScreen() {
                   {axes.map((a) => (
                     <div key={a.label} className="text-center">
                       <p className="text-xs font-bold tabular">{Math.round(a.value * 100)}%</p>
-                      <p className="text-[11px] text-muted-foreground font-semibold truncate">{a.label}</p>
+                      {/* Nama sumbu radar — membungkus 2 baris, bukan ellipsis
+                          (nama sumbu adalah satu-satunya penjelas nilai). */}
+                      <p className="text-[11px] text-muted-foreground font-semibold break-words leading-tight">{a.label}</p>
                     </div>
                   ))}
                 </div>
@@ -359,7 +365,7 @@ export default function StatsScreen() {
                       className="h-2.5 w-2.5 rounded-full shrink-0"
                       style={{ backgroundColor: rampColor(i, stats.habitCategoryComposition.length) }}
                     />
-                    <span className="text-xs font-semibold truncate">{catLabel(entry.category)}</span>
+                    <span className="min-w-0 text-xs font-semibold break-words leading-snug">{catLabel(entry.category)}</span>
                     <span className="text-xs tabular text-muted-foreground ml-auto">{entry.count}</span>
                   </div>
                 ))}
@@ -604,7 +610,11 @@ function MonthlyMissionCalendar({ stats }: { stats: StatsPayload }) {
       title="Kalender Misi Bulan Ini"
       tone="garden"
       icon={<CalendarDays className="h-4 w-4 text-garden-deep" />}
-      action={<span className="text-xs text-muted-foreground font-semibold">{monthName(first.getMonth())}</span>}
+      action={
+        <span data-audit-full-label="month-heading" className="text-xs text-muted-foreground font-semibold">
+          {monthName(first.getMonth())}
+        </span>
+      }
     >
       <div className="grid grid-cols-7 gap-1 text-center mb-1">
         {["Sen", "Sel", "Rab", "Kam", "Jum", "Sab", "Min"].map((d) => (
@@ -692,7 +702,12 @@ function CrossModuleCalendar({ stats }: { stats: StatsPayload }) {
           const leadingBlanks = days.length > 0 ? (parseDateStr(days[0].date).getDay() + 6) % 7 : 0;
           return (
             <div key={key}>
-              <p className="text-xs font-bold uppercase tracking-wide text-muted-foreground mb-1">{monthName(m, true)}</p>
+              <p
+                data-audit-full-label="month-heading"
+                className="text-xs font-bold uppercase tracking-wide text-muted-foreground mb-1"
+              >
+                {monthName(m)}
+              </p>
               <div className="grid grid-cols-7 gap-2">
                 {Array.from({ length: leadingBlanks }, (_, i) => (
                   <span key={`blank-${i}`} className="aspect-square" aria-hidden="true" />
@@ -774,7 +789,8 @@ function DayDetailDrawer({ day, stats, onClose }: { day: string | null; stats: S
     <Drawer open={!!day} onOpenChange={(o) => !o && onClose()}>
       <DrawerContent className="max-h-[80svh]">
         <DrawerHeader className="pb-2">
-          <DrawerTitle className="text-gold">{day ? formatDateID(day, true) : ""}</DrawerTitle>
+          {/* Judul periode drawer — nama bulan PENUH (aturan format §bulan). */}
+          <DrawerTitle className="text-gold">{day ? formatDateIDLong(day, true) : ""}</DrawerTitle>
           <p className="text-xs text-muted-foreground">Ringkasan aktivitas lintas modul</p>
         </DrawerHeader>
         <div className="px-4 pb-6 space-y-3 overflow-y-auto scroll-thin">
@@ -824,8 +840,8 @@ function DayDetailDrawer({ day, stats, onClose }: { day: string | null; stats: S
             ) : dayTransactions.length > 0 ? (
               <div className="mt-2 space-y-1">
                 {dayTransactions.slice(0, 4).map((t) => (
-                  <div key={t.id} className="flex items-center justify-between text-xs">
-                    <span className="truncate text-foreground/80">
+                  <div key={t.id} className="flex items-center justify-between gap-2 text-xs">
+                    <span className="min-w-0 break-words leading-snug text-foreground/80">
                       {t.category}
                       {t.note ? ` · ${t.note}` : ""}
                     </span>

@@ -79,6 +79,19 @@ export function formatDayMonth(s: string): string {
   return `${d.getDate()} ${MONTH_SHORT[d.getMonth()]}`;
 }
 
+/**
+ * Tanggal panjang berbahasa Indonesia: "14 November 2026" — dengan hari:
+ * "Sabtu, 14 November 2026". Wajib untuk judul kalender, navigasi/heading
+ * periode, dan daftar rincian bulanan (aturan §format docs/DESIGN.md:
+ * nama bulan lengkap pada judul; format pendek hanya untuk label chart
+ * compact & sel sempit).
+ */
+export function formatDateIDLong(s: string, withDay = false): string {
+  const d = parseDateStr(s);
+  const base = `${d.getDate()} ${MONTH_NAMES[d.getMonth()]} ${d.getFullYear()}`;
+  return withDay ? `${dayName(s)}, ${base}` : base;
+}
+
 export function monthName(m: number, short = false): string {
   return short ? MONTH_SHORT[m] : MONTH_NAMES[m];
 }

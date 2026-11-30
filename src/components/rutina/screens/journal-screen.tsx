@@ -487,7 +487,7 @@ export default function JournalScreen() {
               <span className="block text-sm font-bold leading-tight truncate mt-0.5">
                 {lastEntry.title || "Tanpa judul"}
               </span>
-              <span className="block text-xs text-muted-foreground truncate mt-0.5">
+              <span className="block text-xs text-muted-foreground break-words leading-snug mt-0.5">
                 {relativeDate(dayOf(lastEntry.updatedAt))} · {lastEntry.wordCount} kata · {lastEntry.folder}
               </span>
             </span>
@@ -592,8 +592,8 @@ export default function JournalScreen() {
           tone="writer"
           icon={<CalendarDays className="h-4 w-4 text-writer-deep" />}
           action={
-            <span className="text-xs text-muted-foreground font-semibold">
-              {monthName(first.getMonth(), true)} {first.getFullYear()}
+            <span data-audit-full-label="month-heading" className="text-xs text-muted-foreground font-semibold">
+              {monthName(first.getMonth())} {first.getFullYear()}
             </span>
           }
         >
@@ -989,7 +989,10 @@ function EntrySheet({ entry, onClose }: { entry: JournalEntry | null; onClose: (
                       )}
                     >
                       <Icon className="h-5 w-5" />
-                      <span className="truncate text-[11px] font-semibold leading-none">{m.label}</span>
+                      {/* Label mood utuh — membungkus 2 baris bila perlu; chip sudah
+                          punya min-h-[64px] dan aria-label, tetapi label terlihat
+                          tetap wajib terbaca (bukan title-only). */}
+                      <span className="text-[11px] font-semibold leading-tight text-center break-words">{m.label}</span>
                     </button>
                   );
                 })}

@@ -226,7 +226,8 @@ function QuickActionHub() {
                   </span>
                   <span className="min-w-0">
                     <span className="block text-sm font-bold leading-tight">{a.label}</span>
-                    <span className="block text-xs text-muted-foreground truncate">{a.desc}</span>
+                    {/* Deskripsi quick-action membungkus — bukan ellipsis (label semantik). */}
+                    <span className="block text-xs text-muted-foreground break-words leading-snug">{a.desc}</span>
                   </span>
                 </button>
               );

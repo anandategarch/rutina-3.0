@@ -1025,7 +1025,8 @@ export default function HabitsScreen() {
           </div>
           <div className="mt-3">
             <div className="flex items-baseline justify-between gap-2 mb-1">
-              <p className="min-w-0 truncate text-xs font-bold uppercase tracking-wide text-muted-foreground">
+              {/* Judul section mini — membungkus, bukan ellipsis (label semantik). */}
+              <p className="min-w-0 break-words leading-snug text-xs font-bold uppercase tracking-wide text-muted-foreground">
                 Penyelesaian harian
               </p>
               <span className="shrink-0 text-xs text-muted-foreground tabular">
@@ -1640,9 +1641,9 @@ function HabitDetailDrawer({
               {React.createElement(habitIcon(habit.icon), { className: cn("h-7 w-7", color.deep) })}
             </span>
             <div className="min-w-0 flex-1">
-              <DrawerTitle className="text-lg font-bold leading-tight truncate">{habit.name}</DrawerTitle>
+              <DrawerTitle className="text-lg font-bold leading-tight break-words">{habit.name}</DrawerTitle>
               <div className="mt-1.5 flex items-center gap-1.5 flex-wrap">
-                <span className="min-w-0 truncate text-xs text-muted-foreground">
+                <span className="min-w-0 break-words leading-snug text-xs text-muted-foreground">
                   {catMeta.label} · {timeMeta.label}
                 </span>
                 {habit.archived && <Pill tone="stone">Diarsipkan</Pill>}
@@ -1733,7 +1734,7 @@ function HabitDetailDrawer({
                         className="flex items-center gap-2 rounded-xl bg-garden-soft px-2.5 py-2"
                       >
                         <ShieldCheck className="h-3.5 w-3.5 shrink-0 text-garden-deep" />
-                        <p className="min-w-0 flex-1 text-xs font-semibold text-garden-deep truncate">
+                        <p className="min-w-0 flex-1 text-xs font-semibold text-garden-deep break-words leading-snug">
                           {formatDayMonth(ds)} · dilindungi
                         </p>
                         <button
@@ -1754,7 +1755,7 @@ function HabitDetailDrawer({
                       >
                         <CalendarDays className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
                         <div className="min-w-0 flex-1">
-                          <p className="text-xs font-semibold truncate">
+                          <p className="text-xs font-semibold break-words leading-snug">
                             {formatDayMonth(ds)} · {dayNameFromDow(dayOfWeek(ds))}
                           </p>
                           <p className="text-[11px] text-muted-foreground">Hari bolong karena lupa</p>
@@ -1820,7 +1821,7 @@ function HabitDetailDrawer({
                 <p className="text-xs font-bold uppercase tracking-wide text-muted-foreground">
                   Progres hari ini
                 </p>
-                <span className="min-w-0 truncate text-right text-xs font-semibold text-muted-foreground tabular">
+                <span className="min-w-0 break-words leading-snug text-right text-xs font-semibold text-muted-foreground tabular">
                   target {formatNumber(habit.unitTarget ?? 0, 1)} {habit.unitLabel}
                 </span>
               </div>
@@ -1892,7 +1893,7 @@ function HabitDetailDrawer({
                 Riwayat 30 hari
               </p>
               {isMeasured && (
-                <span className="min-w-0 truncate text-right text-xs text-muted-foreground tabular">
+                <span className="min-w-0 break-words leading-snug text-right text-xs text-muted-foreground tabular">
                   target {formatNumber(habit.unitTarget ?? 0, 1)} {habit.unitLabel}/hari
                 </span>
               )}
@@ -2095,7 +2096,7 @@ function InfoRow({
       <span className="text-muted-foreground shrink-0">{icon}</span>
       <div className="min-w-0 flex-1">
         <p className="text-xs font-bold uppercase tracking-wide text-muted-foreground">{label}</p>
-        <p className="text-sm font-semibold truncate">{value}</p>
+        <p className="text-sm font-semibold break-words leading-snug">{value}</p>
       </div>
     </div>
   );
@@ -2120,7 +2121,7 @@ function MiniStat({
   };
   return (
     <div className={cn("rounded-xl p-3", tones[tone])}>
-      <p className="text-xs font-bold uppercase tracking-wide opacity-80 truncate">{label}</p>
+      <p className="text-xs font-bold uppercase tracking-wide opacity-80 break-words leading-snug">{label}</p>
       <p className="text-lg font-bold tabular mt-0.5">{value}</p>
     </div>
   );

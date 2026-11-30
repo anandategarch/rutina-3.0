@@ -14,8 +14,9 @@ function parseArgs(argv) {
     const a = argv[i];
     if (a === '--url') args.url = argv[++i];
     else if (a === '--out') args.out = argv[++i];
-    else if (a === '--full') { args.full = true; args.viewports = '360,390,768,1024,1440,1920'; }
+    else if (a === '--full') { args.full = true; args.viewports = '320,360,390,430,768,1024,1440,1920'; }
     else if (a === '--themes') args.themes = argv[++i];
+    else if (a === '--viewports') { args.viewports = argv[++i]; args.full = false; }
   }
   return args;
 }
@@ -31,8 +32,10 @@ const SCREENS = [
 ];
 
 const VIEWPORTS = [
+  { name: 'vp-320', width: 320, height: 640 },
   { name: 'vp-360', width: 360, height: 800 },
   { name: 'vp-390', width: 390, height: 844 },
+  { name: 'vp-430', width: 430, height: 932 },
   { name: 'vp-768', width: 768, height: 1024 },
   { name: 'vp-1024', width: 1024, height: 768 },
   { name: 'vp-1440', width: 1440, height: 900 },

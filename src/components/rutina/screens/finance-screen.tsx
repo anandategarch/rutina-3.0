@@ -382,7 +382,8 @@ function HariBolongCard({
                   <CalendarX2 className="h-4 w-4 text-clay" />
                 </span>
                 <div className="min-w-0 flex-1">
-                  <p className="text-sm font-bold leading-tight truncate">{formatDateIDRow(ds)}</p>
+                  {/* Tanggal hari bolong — selalu terbaca penuh (judul baris). */}
+                  <p className="text-sm font-bold leading-tight break-words">{formatDateIDRow(ds)}</p>
                   <p className="text-xs text-muted-foreground">Tanpa satu pun catatan</p>
                 </div>
                 <button
@@ -575,6 +576,9 @@ export default function FinanceScreen() {
       return {
         month: ym,
         label: monthName(m - 1, true),
+        // Nama bulan lengkap untuk heading/daftar rincian (aturan format:
+        // judul periode wajib nama penuh — "November", bukan "Nov").
+        labelLong: monthName(m - 1),
         income: round2(income),
         expense: round2(expense),
         net: round2(income - expense),
@@ -1184,10 +1188,14 @@ export default function FinanceScreen() {
       <div className="flex flex-col gap-4 px-4 pt-3 pb-6">
         {/* ============ Hero Total Saldo ============ */}
         <section className="rise-in relative overflow-hidden rounded-xl bg-vault p-5 text-white shadow-soft">
-          <div className="relative flex items-start justify-between gap-3">
+          {/* flex-wrap: di 320px baris teks+tombol tak muat — tombol turun baris
+              agar nominal saldo TIDAK patah angka ("20.553.00/0") dan tetap
+              terbaca utuh dalam satu baris (audit teks 2026-12). */}
+          <div className="relative flex flex-wrap items-start justify-between gap-x-3 gap-y-2">
             <div className="min-w-0">
               <p className="text-xs font-semibold uppercase tracking-wide text-white/95">Total Saldo</p>
-              <p className="mt-1 min-w-0 truncate text-2xl font-bold tabular leading-tight sm:text-3xl">
+              {/* Nilai uang utama — break-words, tidak pernah ellipsis (data hilang). */}
+              <p className="mt-1 min-w-0 break-words text-2xl font-bold tabular leading-tight sm:text-3xl">
                 {formatRupiah(totalBalance)}
               </p>
               <p className="mt-1 text-xs text-white/95">{wallets.length} dompet aktif</p>
@@ -1377,7 +1385,7 @@ export default function FinanceScreen() {
                         style={{ backgroundColor: rampColor(i, compositionSlices.length) }}
                         aria-hidden
                       />
-                      <span className="min-w-0 flex-1 truncate font-semibold">{s.label}</span>
+                      <span className="min-w-0 flex-1 break-words leading-snug font-semibold">{s.label}</span>
                       <span className="tabular text-muted-foreground">{formatRupiah(s.value, { compact: true })}</span>
                       <span className="w-10 text-right tabular font-bold text-vault-deep">{Math.round(pct)}%</span>
                     </div>
@@ -1483,8 +1491,12 @@ export default function FinanceScreen() {
               <div id="finance-monthly-detail" className={showAllMonthly ? "space-y-1.5" : "hidden"}>
                 {monthlyTrend.map((m) => (
                   <div key={m.month} className="flex items-center gap-2 rounded-lg bg-secondary/50 px-3 py-2 text-xs">
-                    <span className="w-9 shrink-0 font-bold">{m.label}</span>
-                    <span className="min-w-0 flex-1 truncate text-muted-foreground tabular">
+                    {/* Audit teks 2026-12: daftar rincian memakai nama bulan PENUH
+                        (label sumbu chart tetap pendek — dua peran berbeda) dan
+                        nominal masuk/keluar membungkus, tidak pernah ellipsis;
+                        tanda positif/negatif selalu di kanan. */}
+                    <span className="shrink-0 font-bold">{m.labelLong}</span>
+                    <span className="min-w-0 flex-1 break-words leading-snug text-muted-foreground tabular">
                       masuk {formatRupiah(m.income, { compact: true })} · keluar {formatRupiah(m.expense, { compact: true })}
                     </span>
                     <span className={cn("shrink-0 font-bold tabular", m.net >= 0 ? "text-garden-deep" : "text-clay-deep")}>
@@ -1532,7 +1544,7 @@ export default function FinanceScreen() {
                       <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-vault-soft text-vault-deep">
                         <Icon className="h-3.5 w-3.5" />
                       </span>
-                      <span className="min-w-0 flex-1 truncate text-sm font-bold">{catLabel(b.category)}</span>
+                      <span className="min-w-0 flex-1 break-words leading-snug text-sm font-bold">{catLabel(b.category)}</span>
                       {b.pct > 1 && <Pill tone="clay">Melebihi batas</Pill>}
                       {b.pct >= 0.75 && b.pct <= 1 && <Pill tone="gold">Hampir habis</Pill>}
                       <button
@@ -1578,7 +1590,7 @@ export default function FinanceScreen() {
                     </div>
                     <div className="pl-9">
                       <div className="mb-1 flex items-baseline justify-between gap-2 text-xs tabular text-muted-foreground">
-                        <span className="min-w-0 truncate">
+                        <span className="min-w-0 break-words leading-snug">
                           {formatRupiah(b.spent ?? 0)} <span>/ {formatRupiah(b.monthlyLimit)}</span>
                         </span>
                         <span className={cn("shrink-0 font-bold", sisa < 0 ? "text-clay" : "text-primary")}>
@@ -1654,9 +1666,9 @@ export default function FinanceScreen() {
                     <div className="min-w-0 flex-1">
                       <div className="flex items-center gap-1.5">
                         <Icon className="h-3.5 w-3.5 shrink-0 text-vault-deep" />
-                        <span className="truncate text-sm font-bold">{g.name}</span>
+                        <span className="break-words leading-snug text-sm font-bold">{g.name}</span>
                       </div>
-                      <div className="mt-0.5 truncate text-xs tabular text-muted-foreground">
+                      <div className="mt-0.5 break-words leading-snug text-xs tabular text-muted-foreground">
                         {formatRupiah(g.currentAmount)} <span>/ {formatRupiah(g.targetAmount)}</span>
                       </div>
                       {g.deadline && (
@@ -1723,7 +1735,7 @@ export default function FinanceScreen() {
                       <Repeat className="h-4 w-4" />
                     </span>
                     <div className="min-w-0 flex-1">
-                      <div className="truncate text-sm font-bold">{s.note ?? catLabel(s.category)}</div>
+                      <div className="break-words leading-snug text-sm font-bold">{s.note ?? catLabel(s.category)}</div>
                       <div className="text-xs tabular text-muted-foreground">{formatDayMonth(s.date)}</div>
                     </div>
                     <Pill tone={s.recurring === "monthly" ? "vault" : "gold"}>

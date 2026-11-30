@@ -39,8 +39,16 @@ export function ScreenHeader({
           </button>
         )}
         <div className="min-w-0 flex-1">
-          <h1 className={cn("text-xl font-bold leading-tight truncate", toneText[tone])}>{title}</h1>
-          {subtitle && <p className="text-xs text-muted-foreground truncate mt-0.5">{subtitle}</p>}
+          {/* Audit teks 2026-12: judul layar & subtitle selalu utuh — judul boleh
+              membungkus 2 baris alih-alih ellipsis (UUPM "Essential Text
+              Truncation" — Critical: nama penting butuh akses lengkap). */}
+          <h1
+            data-audit-full-label="screen-title"
+            className={cn("text-xl font-bold leading-tight break-words", toneText[tone])}
+          >
+            {title}
+          </h1>
+          {subtitle && <p className="text-xs text-muted-foreground break-words leading-snug mt-0.5">{subtitle}</p>}
         </div>
         {actions && <div className="flex items-center gap-2 shrink-0">{actions}</div>}
       </div>
@@ -79,10 +87,21 @@ export function SectionCard({
   return (
     <section className={cn("bg-card rounded-xl border border-border/70 shadow-clay p-4 isolate", className)}>
       {(title || action) && (
-        <div className="flex items-center gap-2 mb-3">
-          {icon}
+        /* Audit teks 2026-12: judul section TIDAK boleh ellipsis hanya karena
+           ada action di kanan ("Kalender Misi Bul…" pada 320px). Judul boleh
+           membungkus 2 baris; ikon shrink-0 agar tidak dipipihkan; action
+           tetap kanan (turun baris otomatis bila benar-benar tak muat —
+           flex-wrap). */
+        <div className="flex flex-wrap items-center gap-x-2 gap-y-1 mb-3">
+          {icon && <span className="shrink-0 self-center" aria-hidden="true">{icon}</span>}
           {title && (
-            <h2 className={cn("min-w-0 flex-1 truncate text-sm font-bold tracking-wide uppercase", tone ? toneText[tone] : "text-foreground")}>
+            <h2
+              data-audit-full-label="section-title"
+              className={cn(
+                "min-w-0 flex-1 text-sm font-bold tracking-wide uppercase leading-snug break-words",
+                tone ? toneText[tone] : "text-foreground"
+              )}
+            >
               {title}
             </h2>
           )}
@@ -131,14 +150,24 @@ export function StatTile({
   const t = toneMap[tone];
   return (
     <div className={cn("rounded-xl p-4 min-w-0 shadow-soft", t.bg, className)}>
-      <div className="flex items-center gap-1.5 mb-1">
-        {icon && <span className={cn(t.fg, "shrink-0")}>{icon}</span>}
-        <span className={cn("min-w-0 truncate text-xs font-semibold uppercase tracking-wide leading-tight", t.fg)}>{label}</span>
+      {/* Audit teks 2026-12: label metrik wajib utuh — 3-kolom sempit dulu
+          memotong "RATA-R…". Solusi 2 lapis: (1) label pakai langkah mikro
+          11px (uppercase+tracked+semibold — langkah mikro resmi ramp DESIGN.md);
+          (2) flex-wrap basis 56px: bila baris ikon+label tak muat, label turun
+          ke baris sendiri — kata tidak pernah patah di tengah. */}
+      <div className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5 mb-1">
+        {icon && <span className={cn(t.fg, "shrink-0 self-center")}>{icon}</span>}
+        <span
+          data-audit-full-label="stat-label"
+          className={cn("min-w-0 flex-1 basis-14 text-[11px] font-semibold uppercase tracking-wide leading-snug break-words", t.fg)}
+        >
+          {label}
+        </span>
       </div>
       {/* break-words bukan truncate (bento #39 "content fits cards"): nilai
           uang 3-kolom boleh lipat ke baris kedua alih-alih terpotong "…" */}
       <div className={cn("text-xl font-bold tabular leading-tight break-words", valueClassName, t.fg)}>{value}</div>
-      {sub && <div className="text-xs text-muted-foreground mt-0.5 truncate">{sub}</div>}
+      {sub && <div className="text-xs text-muted-foreground mt-0.5 break-words leading-snug">{sub}</div>}
       {chart && <div className="mt-2 -mx-0.5">{chart}</div>}
     </div>
   );

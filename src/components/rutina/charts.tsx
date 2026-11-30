@@ -207,14 +207,19 @@ export function MiniBars({
   return (
     <div className={cn("w-full", className)}>
       {showAlt && altLabel && (
-        <div className="flex items-center gap-4 mb-1.5 text-[11px] text-muted-foreground">
-          <span className="inline-flex items-center gap-1.5">
+        /* Audit teks 2026-12: legend ("Pemasukan"/"Pengeluaran") wajib terbaca
+           penuh di layar sempit — flex-wrap agar turun baris, bukan terpotong. */
+        <div
+          data-audit-full-label="chart-legend"
+          className="flex flex-wrap items-center gap-x-4 gap-y-1 mb-1.5 text-[11px] text-muted-foreground"
+        >
+          <span className="inline-flex min-w-0 items-center gap-1.5">
             <span aria-hidden="true" className="h-2 w-2 rounded-sm" style={{ background: color }} />
-            {label ?? "Utama"}
+            <span className="break-words leading-tight">{label ?? "Utama"}</span>
           </span>
-          <span className="inline-flex items-center gap-1.5">
+          <span className="inline-flex min-w-0 items-center gap-1.5">
             <span aria-hidden="true" className="h-2 w-2 rounded-sm" style={{ background: altColor }} />
-            {altLabel}
+            <span className="break-words leading-tight">{altLabel}</span>
           </span>
         </div>
       )}
@@ -265,20 +270,31 @@ export function MiniBars({
         })}
       </div>
       {showLabels && (
-        <div className="flex mt-1.5">
-          {data.map((d, i) => (
-            /* Audit teks mobile: sel label WAJIB bisa menyusut (min-w-0) dan
-               terpotong ellipsis — label "12 Des" di grid 3 kolom (±103px per
-               grafik) dulu menolak menyusut & menabrak grafik sebelahnya.
-               Slot kosong dirender tanpa konten (bukan visibility:hidden) agar
-               lebar tetap terbagi rata flex-1 tanpa min-content. */
-            <div
-              key={i}
-              className="flex-1 min-w-0 truncate text-center text-xs text-muted-foreground tabular"
-            >
-              {i % labelEvery === 0 ? d.label : ""}
-            </div>
-          ))}
+        /* Audit teks 2026-12: label sumbu mini chart tidak boleh "S…". Label
+           tampil sebagai GRID dengan span = labelEvery slot — label yang
+           ditampilkan memperoleh lebar beberapa slot (34px+ di kartu sempit),
+           sehingga utuh tanpa ellipsis dan tetap sejajar di bawah barnya. */
+        <div
+          className="grid mt-1.5"
+          style={{ gridTemplateColumns: `repeat(${data.length}, minmax(0, 1fr))` }}
+        >
+          {data.map((d, i) =>
+            i % labelEvery === 0 ? (
+              <div
+                key={i}
+                style={{ gridColumn: `${i + 1} / span ${Math.min(labelEvery, data.length - i)}` }}
+                className={cn(
+                  "min-w-0 text-center text-xs text-muted-foreground tabular",
+                  // Truncate hanya saat label bertetangga (labelEvery=1); saat
+                  // labelEvery>1 slot tetangga kosong, jadi label terakhir yang
+                  // sedikit lebih lebar dari slotnya tetap utuh — bukan "S…".
+                  labelEvery === 1 && "truncate"
+                )}
+              >
+                {d.label}
+              </div>
+            ) : null
+          )}
         </div>
       )}
     </div>
@@ -459,7 +475,9 @@ export function HBarList({
         return (
           <div key={i}>
             <div className="flex items-baseline justify-between gap-2 mb-1">
-              <span className="text-xs font-medium text-foreground truncate">{it.label}</span>
+              {/* Audit teks 2026-12: nama baris (kategori/label) boleh membungkus —
+                  ellipsis menghilangkan makna baris (UUPM Essential Text). */}
+              <span className="min-w-0 text-xs font-medium text-foreground break-words leading-snug">{it.label}</span>
               <span className="text-xs text-muted-foreground tabular shrink-0">{it.caption ?? it.value}</span>
             </div>
             <div className="rounded-full bg-secondary overflow-hidden" style={{ height }}>

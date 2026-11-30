@@ -28,6 +28,7 @@ import { rutinaApi } from "@/lib/rutina/api";
 import {
   greeting,
   formatDateID,
+  formatDateIDLong,
   dayName,
   addDays,
   todayStr,
@@ -385,7 +386,7 @@ export default function HomeScreen() {
       <div className="bg-garden-soft/30 px-4 pt-[max(1.5rem,env(safe-area-inset-top))] pb-4">
         <div className="flex items-start justify-between">
           <div className="min-w-0">
-            <p className="text-xs font-semibold text-muted-foreground">{formatDateID(d.today, true)}</p>
+            <p className="text-xs font-semibold text-muted-foreground">{formatDateIDLong(d.today, true)}</p>
             {/* #2 tipografi fluid clamp(): sapaan tumbuh mulus 22→26px
                 mengikuti lebar viewport, min/rem menjaga aksesibilitas. */}
             <h1 className="text-fluid-display font-bold mt-0.5 line-clamp-2 break-words">
@@ -437,17 +438,28 @@ export default function HomeScreen() {
           </button>
           {/* Streak — tile 1×1 */}
           <div className="bento-tile bg-card rounded-xl border border-border/70 shadow-soft p-3.5 flex flex-col justify-between gap-2 min-w-0">
-            <div className="flex items-center gap-1.5 min-w-0">
+            {/* Audit teks 2026-12: kata "Streak" wajib utuh di SEMUA viewport.
+                Dulu label di-truncate + badge rekor max-w-[104px] dalam satu
+                baris → "Stre…" di 320px. Sekarang: badge rekor turun ke baris
+                kedua (flex-wrap) saat tak muat; label tetap natural width. */}
+            <div className="flex flex-wrap items-center gap-x-1.5 gap-y-1 min-w-0">
               <div className="h-8 w-8 rounded-full bg-gold-soft flex items-center justify-center shrink-0">
                 <Flame className="h-4 w-4 text-gold" />
               </div>
-              <p className="min-w-0 truncate text-[11px] font-bold uppercase tracking-wide text-muted-foreground">Streak</p>
-              {/* Rekor historis tetap terlihat saat streak berjalan sedang 0 — motivasi tanpa menggurui.
-                  Audit teks mobile: badge boleh menyusut + ellipsis (rekor 3-4 digit tidak
-                  lagi mendorong keluar tile bento ±146px). */}
+              <p
+                data-audit-full-label="streak-label"
+                className="shrink-0 text-[11px] font-bold uppercase tracking-wide text-muted-foreground"
+              >
+                Streak
+              </p>
+              {/* Rekor historis tetap terlihat saat streak berjalan sedang 0 — motivasi
+                  tanpa menggurui. Badge turun baris di viewport sempit alih-alih
+                  memaksa label terpotong; angka rekor tetap terbaca penuh. */}
               {d.streak.best > 0 && (
-                <span className="ml-auto inline-flex min-w-0 max-w-[104px] items-center gap-1 rounded-full bg-gold-soft px-2 py-0.5 text-[11px] font-bold text-gold-deep tabular">
-                  <span className="truncate">rekor {d.streak.best} hari</span>
+                <span className="ml-auto inline-flex max-w-full items-center gap-1 rounded-full bg-gold-soft px-2 py-0.5 text-[11px] font-bold text-gold-deep tabular">
+                  <span className="truncate" title={`rekor ${d.streak.best} hari`}>
+                    rekor {d.streak.best} hari
+                  </span>
                 </span>
               )}
             </div>
@@ -458,7 +470,7 @@ export default function HomeScreen() {
               {statsQuery.data && (
                 <div className="mt-1.5">
                   <Sparkline data={streakSpark} height={22} strokeWidth={2} />
-                  <p className="truncate text-[11px] text-muted-foreground mt-0.5">misi per hari · 7 hari</p>
+                  <p className="text-[11px] text-muted-foreground mt-0.5 leading-snug">misi per hari · 7 hari</p>
                 </div>
               )}
               {statsQuery.isError && (
@@ -504,10 +516,11 @@ export default function HomeScreen() {
               <p className="text-[11px] font-bold uppercase tracking-wide text-muted-foreground">Saldo</p>
             </div>
             <div className="min-w-0">
-              <p className="text-lg font-extrabold tabular leading-none truncate">
+              {/* Nilai uang selalu utuh (break-words) — ellipsis pada saldo = data hilang. */}
+              <p className="text-lg font-extrabold tabular leading-none break-words">
                 {statsQuery.data ? formatRupiah(statsQuery.data.finance.netBalance, { compact: true }) : "—"}
               </p>
-              <p className="text-[11px] text-muted-foreground mt-1 truncate tabular">
+              <p className="text-[11px] text-muted-foreground mt-1 break-words leading-snug tabular">
                 keluar{" "}
                 <span className="font-bold text-clay-deep">
                   {statsQuery.data ? formatRupiah(statsQuery.data.finance.expense30d, { compact: true }) : "—"}
@@ -517,7 +530,7 @@ export default function HomeScreen() {
               {statsQuery.data && saldoSpark.length >= 2 && (
                 <div className="mt-1.5">
                   <Sparkline data={saldoSpark} height={20} strokeWidth={2} color={CLAY} showDot={false} />
-                  <p className="truncate text-[11px] text-muted-foreground mt-0.5">pengeluaran harian · 14 hari</p>
+                  <p className="text-[11px] text-muted-foreground mt-0.5 leading-snug">pengeluaran harian · 14 hari</p>
                 </div>
               )}
             </div>
@@ -663,7 +676,9 @@ export default function HomeScreen() {
               // sudut atas bebas (di tengah kartu, bukan di bawah arc host).
               <div className="relative mt-3 rounded-xl r-inner-b [--r-outer:var(--radius-xl)] [--r-gap:calc(var(--spacing)*4)] bg-card p-3 shadow-soft">
                 <div className="flex items-center justify-between gap-2">
-                  <span className="min-w-0 truncate text-xs font-bold text-muted-foreground uppercase tracking-wide">
+                  {/* Nama kategori anggaran dinamis — membungkus alih-alih ellipsis;
+                      persentase tetap kanan dan selalu terlihat. */}
+                  <span data-audit-full-label="budget-name" className="min-w-0 break-words leading-snug text-xs font-bold text-muted-foreground uppercase tracking-wide">
                     Anggaran {topBudget.category}
                   </span>
                   <span className="shrink-0 text-xs font-bold tabular">
@@ -840,7 +855,7 @@ export default function HomeScreen() {
               “{d.quote.text}”
             </p>
             <div className="flex items-center justify-between gap-2 mt-2">
-              <span className="min-w-0 truncate text-xs font-semibold text-writer-deep/85">— {d.quote.author}</span>
+              <span className="min-w-0 break-words leading-snug text-xs font-semibold text-writer-deep/85">— {d.quote.author}</span>
               <button
                 onClick={() => saveQuoteMutation.mutate({ text: d.quote!.text, author: d.quote!.author })}
                 disabled={saveQuoteMutation.isPending}
@@ -864,7 +879,7 @@ export default function HomeScreen() {
               </span>
               <div className="min-w-0">
                 <p className="text-xs font-bold text-vault-deep uppercase">Arus kas hari ini</p>
-                <p className="text-sm font-bold text-foreground truncate tabular">
+                <p className="text-sm font-bold text-foreground break-words tabular leading-snug">
                   <span className="text-garden-deep">+{formatRupiah(d.cashflowToday.income, { compact: true })}</span>
                   {" · "}
                   <span className="text-clay-deep">−{formatRupiah(d.cashflowToday.expense, { compact: true })}</span>
@@ -943,7 +958,7 @@ const DayCloseRow = React.memo(function DayCloseRow({
         <span className={cn("block text-sm font-bold leading-tight", done && "text-garden-deep")}>
           {label}
         </span>
-        <span className="block text-xs text-muted-foreground truncate">{detail}</span>
+        <span className="block text-xs text-muted-foreground break-words leading-snug">{detail}</span>
       </span>
       <span
         className={cn(

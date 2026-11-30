@@ -274,7 +274,9 @@ export default function ProfileScreen() {
               </div>
               <div className="min-w-0 flex-1">
                 <div className="flex items-center gap-2">
-                  <p className="text-base font-bold truncate">{profile.name}</p>
+                  {/* Nama pengguna = distinguishing name — membungkus, bukan ellipsis
+                      (UUPM Essential Text Truncation: nama penting butuh akses penuh). */}
+                  <p className="min-w-0 break-words leading-snug text-base font-bold">{profile.name}</p>
                   {level != null && <Pill tone="garden">Lv{level}</Pill>}
                 </div>
                 <p className="text-xs text-muted-foreground mt-0.5">Penghuni Rutina 3.0</p>

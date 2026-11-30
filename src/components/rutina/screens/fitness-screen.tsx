@@ -294,14 +294,24 @@ function WeeklyDailyCharts({ workouts }: { workouts: Workout[] }) {
       <div className="grid grid-cols-2 gap-2">
         {charts.map((c) => (
           <div key={c.title} className="rounded-xl bg-secondary/50 p-2.5">
-            <div className="mb-1 flex items-baseline justify-between gap-1">
-              <span className="truncate text-xs font-semibold text-muted-foreground">{c.title}</span>
-              <span className="shrink-0 text-xs font-bold tabular">
-                {formatNumber(c.values[6] ?? 0, c.digits)}
-                <span className="ml-0.5 text-[11px] font-semibold text-muted-foreground"> {c.unit}</span>
-              </span>
-            </div>
-            <MiniBars data={days.map((d, i) => ({ label: d.label, value: c.values[i] }))} height={48} color={c.color} highlightIndex={6} />
+            {/* Audit teks 2026-12: nama metrik wajib utuh ("Tonase beban" dulu
+                jadi "Tonase beb…" karena dipaksa satu baris dengan nilai).
+                Dua tingkat: (1) nama metrik — boleh membungkus; (2) nilai +
+                satuan. Keseragaman kartu tetap: p-2.5 + MiniBars di bawah. */}
+            <p
+              data-audit-full-label="fitness-metric-title"
+              className="text-xs font-semibold text-muted-foreground leading-snug"
+            >
+              {c.title}
+            </p>
+            <p className="mt-0.5 mb-1 text-sm font-bold tabular">
+              {formatNumber(c.values[6] ?? 0, c.digits)}
+              <span className="ml-1 text-[11px] font-semibold text-muted-foreground">{c.unit}</span>
+            </p>
+            {/* labelEvery=2: kartu 2-kolom hanya ±130px — label 3 huruf per sel
+                7-kolom (±18px) menjadi "S…" yang membingungkan; tampilkan tiap
+                2 hari agar "Sen/Rab/Jum/Min" utuh (audit teks 2026-12). */}
+            <MiniBars data={days.map((d, i) => ({ label: d.label, value: c.values[i] }))} height={48} color={c.color} highlightIndex={6} labelEvery={2} />
           </div>
         ))}
       </div>
@@ -484,9 +494,12 @@ function WorkoutTab({
           </div>
         </div>
         <div className="mt-3 grid grid-cols-3 gap-2">
-          <StatTile label="Kardio" value={formatNumber(summary.cardioKm, 1)} sub="km" icon={<Footprints className="h-3.5 w-3.5" />} tone="studio" />
-          <StatTile label="Tonase" value={formatNumber(summary.tonnage, 0)} sub="kg beban" icon={<Scale className="h-3.5 w-3.5" />} tone="studio" />
-          <StatTile label="Kalori" value={formatNumber(summary.calories)} sub="kkal" icon={<Flame className="h-3.5 w-3.5" />} tone="studio" />
+          {/* Tile rapat dalam kartu (±48px konten di 320px): p-3 + nilai text-base
+              menjaga label "Tonase" & nilai "3.926" utuh tanpa patah kata/angka
+              (audit teks 2026-12); naik ke ukuran normal di ≥360px. */}
+          <StatTile className="p-3" label="Kardio" value={formatNumber(summary.cardioKm, 1)} sub="km" icon={<Footprints className="h-3.5 w-3.5" />} tone="studio" valueClassName="text-base min-[350px]:text-xl" />
+          <StatTile className="p-3" label="Tonase" value={formatNumber(summary.tonnage, 0)} sub="kg beban" icon={<Scale className="h-3.5 w-3.5" />} tone="studio" valueClassName="text-base min-[350px]:text-xl" />
+          <StatTile className="p-3" label="Kalori" value={formatNumber(summary.calories)} sub="kkal" icon={<Flame className="h-3.5 w-3.5" />} tone="studio" valueClassName="text-base min-[350px]:text-xl" />
         </div>
         <WeeklyDailyCharts workouts={workouts} />
       </SectionCard>
@@ -674,7 +687,7 @@ function E1rmCard({ workouts }: { workouts: Workout[] }) {
                 {idx + 1}
               </span>
               <div className="min-w-0 flex-1">
-                <p className="text-sm font-bold truncate">{row.name}</p>
+                <p className="text-sm font-bold break-words leading-snug">{row.name}</p>
                 <p className="text-xs text-muted-foreground capitalize">{row.muscleGroup}</p>
                 {row.history.length >= 2 && (
                   <div className="mt-1.5 flex items-center gap-2">
@@ -923,7 +936,7 @@ const WorkoutHistoryCard = React.memo(function WorkoutHistoryCard({ workout: w }
           <Icon className="h-5 w-5" />
         </span>
         <div className="min-w-0 flex-1">
-          <p className="truncate text-sm font-bold">{w.title ?? meta.label}</p>
+          <p className="break-words leading-snug text-sm font-bold">{w.title ?? meta.label}</p>
           <p className="text-xs text-muted-foreground">{formatDateID(w.date, true)}</p>
           <div className="mt-1.5 flex flex-wrap gap-x-3 gap-y-1 text-xs tabular text-muted-foreground">
             <span className="flex items-center gap-1">
@@ -997,7 +1010,7 @@ const WorkoutHistoryCard = React.memo(function WorkoutHistoryCard({ workout: w }
                 return (
                   <li key={`${it.exercise}-${i}`}>
                     <div className="flex items-baseline justify-between gap-2 text-xs">
-                      <span className="min-w-0 truncate font-semibold">{it.exercise}</span>
+                      <span className="min-w-0 break-words leading-snug font-semibold">{it.exercise}</span>
                       <span className="shrink-0 tabular text-muted-foreground">
                         {formatNumber(it.weight, 1)}kg × {it.reps} × {it.sets}
                         <span className="ml-1.5 font-bold text-studio-deep">{formatNumber(tonnage, 0)}kg</span>
@@ -1092,7 +1105,7 @@ function PersonalRecords({ workouts }: { workouts: Workout[] }) {
               <span className="text-xs font-bold uppercase tracking-wide text-gold-deep">{t.label}</span>
             </div>
             <p className="text-lg font-extrabold tabular text-foreground leading-none">{t.value}</p>
-            <p className="text-xs text-muted-foreground mt-1 truncate">{t.sub}</p>
+            <p className="text-xs text-muted-foreground mt-1 break-words leading-snug">{t.sub}</p>
           </div>
         ))}
       </div>
@@ -1482,8 +1495,8 @@ function NutritionTab({ workouts = [] }: { workouts?: Workout[] }) {
                           className="flex items-center gap-2 rounded-xl border border-border/60 bg-background/60 px-3 py-2"
                         >
                           <div className="min-w-0 flex-1">
-                            <p className="truncate text-sm font-semibold">{e.name}</p>
-                            {e.portion && <p className="text-xs text-muted-foreground truncate">{e.portion}</p>}
+                            <p className="break-words leading-snug text-sm font-semibold">{e.name}</p>
+                            {e.portion && <p className="text-xs text-muted-foreground break-words leading-snug">{e.portion}</p>}
                           </div>
                           <span className="shrink-0 text-xs font-bold tabular text-studio-deep">
                             {formatNumber(e.calories)} kkal
