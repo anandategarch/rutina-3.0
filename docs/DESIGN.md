@@ -245,7 +245,8 @@ Sudah selesai dan dikeluarkan dari daftar: buang-perubahan konfirmasi (#2 lama �
 `ConfirmDiscard` dipakai semua sheet), progressive disclosure daftar panjang
 (#9 lama — semua layar memakai `ShowAllToggle`), dan `content-visibility`
 (#7 lama — jurnal, mutasi keuangan, perpustakaan kebiasaan). Tambahan terverifikasi
-2026-11: state gagal muat layar Bugar (gate penuh + banner sebagian + retry per tab),
+2026-11: badge "arsip" quick-search naik 10px -> 11px (floor teks fungsional
+ramp DESIGN.md; audit design-intelligence 30 Nov), state gagal muat layar Bugar (gate penuh + banner sebagian + retry per tab),
 state gagal muat Jurnal (gate penuh saat tanpa cache), tombol dialog seluruh layar
 kini ≥44px (`press min-h-[44px]`), retry riwayat sheet (makanan/gerakan/pencarian)
 benar-benar memuat ulang, `aria-pressed` chips otot, `aria-controls` daftar beban,
