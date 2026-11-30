@@ -240,7 +240,9 @@ export default function StatsScreen() {
               </p>
             </div>
           </div>
-          <div className="flex flex-wrap gap-2 mt-3">
+          {/* Chip streak: zona pendukung pertama — dipisah 16px dari blok
+              utama ring+XP (ritme phi-informed, docs/DESIGN.md §4d). */}
+          <div className="flex flex-wrap gap-2 mt-4">
             <div className="flex items-center gap-1.5 rounded-full bg-card border border-border/70 px-3 py-1.5">
               <Flame className="h-3.5 w-3.5 text-gold" />
               <span className="text-xs font-bold tabular">{stats.streak.current} hari</span>
@@ -252,7 +254,11 @@ export default function StatsScreen() {
               <span className="text-xs text-muted-foreground">terbaik</span>
             </div>
           </div>
-          <div className="mt-3 rounded-xl bg-card/70 border border-border/50 p-3">
+          {/* Riwayat misi harian: zona data pendukung dengan pembatas
+              editorial — BUKAN kartu bersarang (craft floor: nested cards
+              selalu salah; temuan detector 2026-12). Ritme 16px setelah
+              zona di atasnya. */}
+          <div className="mt-4 border-t border-border/50 pt-3">
             <div className="flex items-baseline justify-between mb-1">
               <p className="text-xs font-bold uppercase tracking-wide text-muted-foreground">Riwayat misi harian</p>
               <span className="text-xs text-muted-foreground tabular">14 hari terakhir</span>
