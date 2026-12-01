@@ -216,21 +216,65 @@ Checklist skill #39 yang dipatuhi: grid responsif (2 kolom mobile →
 konten muat di kartu, hover scale 1.02. Papan bento pertama: ringkasan Beranda
 (`src/components/rutina/screens/home-screen.tsx`).
 
-**Komposisi Beranda (revisi Des 2026 — Daily Focus Hero):** tile ring misi
+**Komposisi Beranda (revisi Des 2026 — Botanical Editorial, Expressive):**
+redesign visual Beranda pada arah "Botanical Editorial" (branch
+`feat/beranda-botanical-editorial`) mengubah lapisan presentasi TANPA
+mengubah data, query, mutasi, atau perilaku. Komponen tetap sama; yang
+berubah komposisi dan bahasa visualnya:
+
+- **Daily Focus Hero = halaman pembuka jurnal.** RingStat garden 88px
+  digantikan **LivingGarden** (`src/components/rutina/living-garden.tsx`):
+  tanaman 5 tahap (benih → tunas → tumbuh → menjelang mekar → berbunga)
+  yang diturunkan dari rasio misi selesai hari ini. Garis tanah putus-putus
+  berfungsi sekaligus sebagai trek progres (terisi sejauh rasio + titik
+  gold penanda) — indikator progres terintegrasi dengan ilustrasi.
+  Semantik progres tetap dibawa teks + `role="progressbar"` di pemanggil;
+  svg aria-hidden. Transisi tahap: `motion.g` scaleY/opacity dari titik
+  tumbuh (guard `MotionConfig reducedMotion="user"`).
+- **Anotasi Caveat menemani tanaman** ("N misi sudah tertanam" dst.) —
+  aksen personal yang duplikatif dengan message → aria-hidden, `text-base`
+  (langkah ramp resmi).
+- **Lockup tanggal header**: nama hari (Nunito extrabold uppercase,
+  garden-deep) + tanggal pendek — hierarki kop jurnal. Ranting botanical
+  samar menetes di tepi kanan band (aria-hidden, band `overflow-hidden`
+  supaya tidak memperlebar scroll — temuan test text-clipping).
+- **Streak**: figur editorial + **stempel milestone 3/7/14/30 hari** dari
+  `d.streak.current` nyata (tercapai gold + centang; menunggu netral
+  dashed) + baris "menuju stempel N hari · X lagi" + sparkline lama.
+- **Saldo**: aksen `ReceiptDoodle` kecil di pojok + garis total putus-putus
+  ala kuitansi di bawah figur (ledger). Saldo/sparkline/kalkulasi tidak
+  berubah.
+- **Agenda = planner timeline**: kepala kelompok berikon waktu (Sunrise/
+  Sun/MoonStar/Clock) + garis putus-putus, baris misi terhubung rel
+  timeline dashed di kiri (stagger-rows pindah ke rel — cap 8 anak tetap).
+- **Intensitas Misi** naik kelas jadi SectionCard + legenda skala
+  (kosong → penuh). Sublabel jendela "7 hari terakhir" memakai teks polos,
+  BUKAN DateStamp — disiplin satu stempel tanggal per layar untuk Rekap
+  Pekan dijaga `tests/visual-system.spec.ts`.
+- **Kutipan**: `LeafBookmark` kecil di pojok kiri (keluarga Jurnal).
+- **Segel Tutup Hari**: animasi `.stamp-in` (rotate+scale turun, sekali
+  saat muncul, guard reduced-motion di globals.css).
+
+Disiplin aksen Beranda setelah redesign: focal point = tanaman hero
+(fungsional, data-driven); aksen pendukung = ReceiptDoodle (Saldo),
+LeafBookmark (Kutipan), selotip washi (Agenda — tetap momen signature);
+stempel tanggal = Rekap Pekan saja. Tidak ada aksen pada Level, Sorotan,
+Tutup Hari (baris), Rekap, atau Lintas Modul. Susunan tile pendamping,
+chip misi berikutnya, CTA per state, dan seluruh kontrak test hero
+(`hero-*`, `streak-label`, `#agenda-row-{id}`) tidak berubah.
+
+**Komposisi Beranda (revisi sebelumnya — Daily Focus Hero):** tile ring misi
 1 kolom × 3 baris digantikan **Daily Focus Hero full-width (col-span-2)**
 di puncak papan (`src/components/rutina/daily-focus-hero.tsx`) — heading
 "Fokus Hari Ini" (bukan eyebrow/kicker — ban craft floor tetap berlaku),
-stempel tanggal editorial pendek di kanan, RingStat garden 88px, pesan
-kontekstual dari payload aktual, chip misi berikutnya (item agenda pertama
-belum selesai, urutan Pagi→Siang→Malam→Kapan saja), dan CTA per state:
-empty → Tambah Kebiasaan (sheet habit); idle/in-progress → chip menuju
-baris misi di Agenda; completed → Tutup Hari (scroll ke `#ritual-tutup-hari`)
-atau Buka Jurnal. Empat state (loading/empty/in-progress/completed) memakai
-data aktual — tanpa progres palsu saat skeleton. Susunan tile pendamping:
-Streak 1×1, Level 1×1, Saldo full-span horizontal (figur hero kiri,
-sparkline pengeluaran kanan, turun baris di viewport sempit). Momen
-dekoratif Beranda tetap tunggal: selotip washi di kartu agenda — hero
-tidak menambah animasi selain `.rise-in` yang ter-guard reduced-motion.
+stempel tanggal editorial pendek di kanan, pesan kontekstual dari payload
+aktual, chip misi berikutnya (item agenda pertama belum selesai, urutan
+Pagi→Siang→Malam→Kapan saja), dan CTA per state: empty → Tambah Kebiasaan
+(sheet habit); idle/in-progress → chip menuju baris misi di Agenda;
+completed → Tutup Hari (scroll ke `#ritual-tutup-hari`) atau Buka Jurnal.
+Empat state (loading/empty/in-progress/completed) memakai data aktual —
+tanpa progres palsu saat skeleton. Susunan tile pendamping: Streak 1×1,
+Level 1×1, Saldo full-span horizontal.
 
 **Putaran koreksi edge-case (audit pasca-PR #4, Des 2026)** — keputusan
 mengikat yang lahir dari temuan audit perilaku hero:
@@ -268,9 +312,9 @@ elemen dekoratif selalu `aria-hidden` tanpa layout shift.
 
 | Skala | Isi | Lokasi |
 |---|---|---|
-| A. Signature (120–180px) | Ilustrasi empty-state line-art (`Illo*` di `illustrations.tsx`), `GardenIllustration` 5 tahap, `JournalDoodle` | Empty state semua layar, Taman Pertumbuhan, Jurnal |
-| B. Editorial accents (20–64px) | `LeafSprig`, `TrailAccent`, `ReceiptDoodle`, `LeafBookmark`, `PressedFlower` (`editorial.tsx`) | Satu aksen per layar: Kebiasaan (label tahap), Bugar (penutup ringkasan pekan), Keuangan (penutup arus kas), Jurnal (header Pola Penulisan), Profil (sudut avatar) |
-| C. Achievement stamps | `AchievementStamp` (`editorial.tsx`) — dua ring (luar dashed, dalam solid) + ikon katalog | Koleksi Piala (Statistik), menggantikan kartu lingkaran lama |
+| A. Signature (120–180px) | Ilustrasi empty-state line-art (`Illo*` di `illustrations.tsx`), `GardenIllustration` 5 tahap, `LivingGarden` (tanaman progres harian Beranda — tahap dari rasio misi, garis tanah = trek progres), `JournalDoodle` | Empty state semua layar, Taman Pertumbuhan, hero Beranda, Jurnal |
+| B. Editorial accents (20–64px) | `LeafSprig`, `TrailAccent`, `ReceiptDoodle`, `LeafBookmark`, `PressedFlower` (`editorial.tsx`) | Satu aksen per layar: Kebiasaan (label tahap), Bugar (penutup ringkasan pekan), Keuangan (penutup arus kas), Jurnal (header Pola Penulisan), Profil (sudut avatar). Beranda (Botanical Editorial): ReceiptDoodle di Saldo + LeafBookmark di Kutipan + ranting samar di band header — focal point Beranda adalah LivingGarden (fungsional), bukan aksen |
+| C. Achievement stamps | `AchievementStamp` (`editorial.tsx`) — dua ring (luar dashed, dalam solid) + ikon katalog; stempel mini milestone Streak Beranda (3/7/14/30 hari) | Koleksi Piala (Statistik), menggantikan kartu lingkaran lama; Streak Beranda (data `d.streak.current`) |
 
 Keputusan mengikat:
 
