@@ -322,7 +322,12 @@ export default function StatsScreen() {
           title="Tren Misi Selesai"
           tone="garden"
           icon={<Target className="h-4 w-4 text-garden-deep" />}
-          action={<DeltaBadge delta={stats.weekly.missionsDone - stats.weekly.prevWeekDone} suffix=" misi" />}
+          action={
+            <>
+              <span className="text-xs text-muted-foreground font-semibold">4 pekan terakhir</span>
+              <DeltaBadge delta={stats.weekly.missionsDone - stats.weekly.prevWeekDone} suffix=" misi" />
+            </>
+          }
         >
           <MiniBars
             data={missionTrend.map((m) => ({ label: m.label, value: m.done }))}
