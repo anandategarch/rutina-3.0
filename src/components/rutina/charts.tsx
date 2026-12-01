@@ -936,7 +936,15 @@ export function RadarChart({
   const id = React.useId();
   return (
     <div className={cn("w-full flex flex-col items-center", className)}>
-      <svg width={size} height={size} role="img" aria-label={radarLabel} className="overflow-visible">
+      {/* SVG fluid (viewBox) — geometry menyusut proporsional di 320px sehingga
+          label sisi tidak meluber keluar kartu (audit visual 3.0 P1: radar
+          ukuran tetap 252px menyisip ±254px ruang dalam kartu). */}
+      <svg
+        viewBox={`0 0 ${size} ${size}`}
+        role="img"
+        aria-label={radarLabel}
+        className="w-full max-w-[252px] h-auto overflow-visible"
+      >
         {/* web grid */}
         {Array.from({ length: levels }, (_, l) => {
           const frac = (l + 1) / levels;

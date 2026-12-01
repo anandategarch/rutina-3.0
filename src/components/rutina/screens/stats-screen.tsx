@@ -128,7 +128,6 @@ function MonthlyTrendCard({ monthly }: { monthly: MonthlyPoint[] }) {
           <MiniBars
             data={monthly.map((m) => ({ label: m.label, value: m.sessions }))}
             height={92}
-            color="var(--chart-out)"
             highlightIndex={monthly.length - 1}
           />
         </div>
@@ -234,7 +233,7 @@ export default function StatsScreen() {
             <div className="min-w-0 flex-1">
               <p className="text-xs font-bold uppercase tracking-wide text-muted-foreground">Total Pengalaman</p>
               <p className="text-2xl font-bold tabular">{formatNumber(stats.xp)}</p>
-              <MetricBar value={stats.levelProgress * 100} max={100} height={10} className="mt-2" />
+              <MetricBar value={stats.levelProgress * 100} max={100} height={10} className="mt-2" label="Progres Level" />
               <p className="text-xs text-muted-foreground mt-1.5">
                 <span className="font-bold text-gold tabular">{formatNumber(stats.xpToNextLevel)} XP</span> lagi ke Level{" "}
                 {stats.level + 1}
@@ -273,7 +272,7 @@ export default function StatsScreen() {
           title="Keseimbangan Hidup"
           tone="garden"
           icon={<Scale className="h-4 w-4 text-garden-deep" />}
-          action={<span className="text-xs text-muted-foreground font-semibold">30 hari terakhir</span>}
+          action={<span className="text-xs text-muted-foreground font-semibold">30 hari · check-in pekan ini</span>}
         >
           {(() => {
             const habitScore = Math.min(1, Math.max(0, stats.weekly.completionRate));
@@ -324,16 +323,28 @@ export default function StatsScreen() {
           icon={<Target className="h-4 w-4 text-garden-deep" />}
           action={
             <span className="inline-flex items-center gap-2">
-              <span className="text-xs text-muted-foreground font-semibold">4 pekan terakhir</span>
+              <span className="text-xs text-muted-foreground font-semibold">bulan berjalan, per pekan</span>
               <DeltaBadge delta={stats.weekly.missionsDone - stats.weekly.prevWeekDone} suffix=" misi" />
             </span>
           }
         >
-          <MiniBars
-            data={missionTrend.map((m) => ({ label: m.label, value: m.done }))}
-            height={110}
-            highlightIndex={missionTrend.length - 1}
-          />
+          {/* Label periode jujur: bucket berasal dari monthlyCalendar (awal
+              bulan) — awal bulan baru 1-2 batang, dulu label "4 pekan terakhir"
+              menjanjikan empat (audit visual 3.0 P1). */}
+          {missionTrend.every((m) => m.done === 0) ? (
+            <EmptyState
+              icon={<Target className="h-6 w-6" />}
+              illustration={<IlloSproutMission className="mx-auto h-20 w-auto" />}
+              title="Belum ada misi yang selesai bulan ini"
+              description="Centang misi di Beranda atau Kebiasaan — tren pekanan muncul di sini."
+            />
+          ) : (
+            <MiniBars
+              data={missionTrend.map((m) => ({ label: m.label, value: m.done }))}
+              height={110}
+              highlightIndex={missionTrend.length - 1}
+            />
+          )}
           <p className="text-xs text-muted-foreground mt-2 tabular">
             Pekan ini <span className="font-bold text-foreground">{stats.weekly.missionsDone}</span> dari{" "}
             {stats.weekly.missionsScheduled} misi ({Math.round(stats.weekly.completionRate * 100)}%) · pekan lalu{" "}
@@ -415,7 +426,7 @@ export default function StatsScreen() {
             <StatTile
               label="Total durasi"
               value={formatDuration(stats.fitness.minutes30d)}
-              sub="menit bergerak"
+              sub="menit · batang = 6 pekan"
               tone="studio"
               icon={<Timer className="h-3.5 w-3.5" />}
               chart={
@@ -452,7 +463,9 @@ export default function StatsScreen() {
             />
           )}
 
-          <p className="text-xs font-bold uppercase tracking-wide text-muted-foreground mt-4 mb-1">Tren berat badan</p>
+          <p className="text-xs font-bold uppercase tracking-wide text-muted-foreground mt-4 mb-1">
+            Tren berat badan <span className="font-semibold normal-case tracking-normal">· maks. 365 hari</span>
+          </p>
           {stats.fitness.weightTrend.length > 1 ? (
             <TrendLine
               data={stats.fitness.weightTrend.map((w) => ({ label: formatDayMonth(w.date), value: w.weightKg }))}
@@ -474,17 +487,13 @@ export default function StatsScreen() {
             data={stats.mood14d.map((d) => ({ label: d.date.slice(8), value: d.mood ?? 0, alt: d.energy ?? 0 }))}
             height={92}
             showAlt
+            label="Mood"
+            altLabel="Energi"
             labelEvery={4}
             color={SAGE}
             altColor={NEUTRAL}
           />
           <div className="flex flex-wrap items-center gap-4 mt-1.5">
-            <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-muted-foreground">
-              <span className="h-2 w-2 rounded-full" style={{ backgroundColor: SAGE }} /> Mood
-            </span>
-            <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-muted-foreground">
-              <span className="h-2 w-2 rounded-full" style={{ backgroundColor: NEUTRAL }} /> Energi
-            </span>
             <span className="ml-auto text-xs text-muted-foreground">skala 0–5 · kosong = tidak tercatat</span>
           </div>
         </SectionCard>
@@ -554,6 +563,9 @@ export default function StatsScreen() {
           <p className="text-xs text-muted-foreground mt-3 tabular">
             {stats.journal.entries30d} entri · {formatNumber(stats.journal.words30d)} kata dalam 30 hari terakhir
           </p>
+          {/* Periode bar distribusi mood = semua catatan (tanpa filter tanggal
+              di server) — nyatakan agar tak dibaca sebagai 30 hari. */}
+          <p className="text-[11px] text-muted-foreground mt-1">Distribusi mood dihitung dari semua catatan.</p>
         </SectionCard>
 
         <SectionCard
@@ -652,7 +664,10 @@ function MonthlyMissionCalendar({ stats }: { stats: StatsPayload }) {
                 className={cn(
                   "aspect-square rounded-[4px] flex items-center justify-center text-xs font-semibold tabular",
                   t >= 0.75 ? "text-primary-foreground" : t > 0 ? "text-foreground" : "text-muted-foreground/50",
-                  i === todayCellIdx && "ring-2 ring-gold"
+                  i === todayCellIdx && "ring-2 ring-gold",
+                  // Hari mendatang samar — beda dari "tanpa misi" (value 0)
+                  // agar kalender tidak membaca masa depan sebagai kosong.
+                  i > todayCellIdx && "opacity-40"
                 )}
               >
                 {dayNum}
@@ -663,7 +678,10 @@ function MonthlyMissionCalendar({ stats }: { stats: StatsPayload }) {
       </div>
       <div className="flex items-center justify-between gap-2 mt-2">
         <div className="flex items-center gap-1" aria-hidden="true">
-          {[0.3, 0.55, 0.8, 1].map((o) => (
+          {/* Legenda sinkron sel asli: kosong = secondary, terisi 0.25→1.0
+              (dulu 0.3/0.55/0.8/1 — tak cocok dengan HeatGrid). */}
+          <span className="h-2.5 w-2.5 rounded-[3px] bg-secondary" />
+          {[0.25, 0.5, 0.75, 1].map((o) => (
             <span key={o} className="h-2.5 w-2.5 rounded-[3px]" style={{ background: "var(--primary)", opacity: o }} />
           ))}
           <span className="text-xs text-muted-foreground ml-1">kosong → penuh</span>
@@ -694,7 +712,7 @@ function CrossModuleCalendar({ stats }: { stats: StatsPayload }) {
 
   return (
     <SectionCard
-      title="Radar 90 Hari"
+      title="Aktivitas 90 Hari"
       tone="garden"
       icon={<CalendarDays className="h-4 w-4 text-garden-deep" />}
       action={<span className="text-xs text-muted-foreground font-semibold">ketuk sel untuk detail</span>}
@@ -725,6 +743,9 @@ function CrossModuleCalendar({ stats }: { stats: StatsPayload }) {
                   <span key={`blank-${i}`} className="aspect-square" aria-hidden="true" />
                 ))}
                 {days.map((d) => (
+                  /* after:-inset-x: hit-slop horizontal — sel grid-cols-7 hanya
+                     ±29px lebar; perluasan ±7px mencapai 44px tanpa mengubah
+                     grid visual (audit sentuhan 44px). */
                   <button
                     key={d.date}
                     onClick={() => setSelectedDay(d.date)}
@@ -732,7 +753,7 @@ function CrossModuleCalendar({ stats }: { stats: StatsPayload }) {
                       d.hasTransaction ? "transaksi ada" : "tanpa transaksi"
                     }, ${d.hasWorkout ? "latihan ada" : "tanpa latihan"}, ${d.journaled ? "jurnal ada" : "tanpa jurnal"}`}
                     className={cn(
-                      "press aspect-square min-h-[44px] rounded-[4px] p-1 grid grid-cols-2 gap-1.5 place-items-center transition-transform",
+                      "press relative aspect-square min-h-[44px] rounded-[4px] p-1 grid grid-cols-2 gap-1.5 place-items-center transition-transform after:absolute after:inset-y-0 after:-inset-x-[7px] after:content-['']",
                       cellIntensityBg(d.habitsDone),
                       d.date === todayStr() && "ring-2 ring-gold"
                     )}
@@ -754,6 +775,10 @@ function CrossModuleCalendar({ stats }: { stats: StatsPayload }) {
         <LegendDot className="bg-studio" label="Latihan" />
         <LegendDot className="bg-writer" label="Jurnal" />
       </div>
+      {/* Mikro-legenda latar: intensitas sel dijelaskan, bukan dikira. */}
+      <p className="text-[11px] text-muted-foreground mt-1.5">
+        Latar makin gelap = makin banyak misi selesai hari itu.
+      </p>
 
       <DayDetailDrawer day={selectedDay} stats={stats} onClose={() => setSelectedDay(null)} />
     </SectionCard>
