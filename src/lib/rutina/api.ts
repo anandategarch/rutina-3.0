@@ -8,27 +8,71 @@
  *   setelah restart server bisa menunggu kompilasi berat (log: 8.5s untuk "/").
  *   Timeout 15 dtk memicu AbortSignal → query gagal → layar "Ada kendala memuat
  *   data" padahal server hidup. 30 dtk menutup kasus cold-compile + jaringan lambat.
- * - Mutasi 20 dtk: umumnya tulis cepat, tapi tetap longgar untuk jaringan mobile.
+ * - Mutasi 15 dtk per percobaan: tulis server nyaris selalu < 1 dtk (audit: POST
+ *   transaksi 44 ms, 30 POST konkuren 30/201). Angka kecil sengaja dipilih agar
+ *   auto-retry (lihat bawah) punya ruang: total anggaran tunggu ~49 dtk untuk
+ *   server yang sibuk/kompilasi/restart, alih-alih gagal sekali di 20 dtk.
+ *
+ * FIX "Waktu tunggu habis" saat simpan transaksi:
+ * Akar masalahnya BUKAN handler server (cepat & sehat), melainkan jendela saat
+ * server dev sibuk/hang (kompilasi Turbopack, restart) dan gateway menahan
+ * koneksi tanpa jawaban. Sebelumnya mutasi tidak pernah di-retry — sekali
+ * timeout, user langsung melihat error. Kini mutasi di-retry otomatis untuk
+ * kegagalan TRANSPORT saja (timeout / koneksi putus / 502-504 gateway), dengan
+ * header idempotency `x-rutina-key` yang sama di semua attempt supaya server
+ * bisa membalas hasil cache tanpa eksekusi ganda (lihat lib/rutina/idempotency.ts).
+ * Error validasi (4xx) dan 5xx handler TIDAK di-retry.
  */
 const GET_TIMEOUT_MS = 30_000;
-const MUTATION_TIMEOUT_MS = 20_000;
+const MUTATION_TIMEOUT_MS = 15_000;
+// Jeda sebelum percobaan ke-2 dan ke-3 (backoff pendek — server dev pulih dalam
+// hitungan detik setelah kompilasi/restart selesai).
+const MUTATION_RETRY_DELAYS_MS = [1_200, 3_000] as const;
+// Status gateway/transien yang layak di-retry: server baru selesai restart.
+const RETRYABLE_STATUS = new Set([502, 503, 504]);
 
-function describeFetchError(err: unknown): Error {
+function newTimeoutError(isMutation: boolean): Error {
+  const e = isMutation
+    ? new Error(
+        "Server sedang sibuk dan belum merespons. Data formulirmu masih aman — tunggu sebentar, kami sudah mencoba ulang otomatis."
+      )
+    : new Error("Waktu tunggu habis. Server sedang sibuk atau koneksi lambat. Coba lagi.");
+  // Nama dipertahankan agar lapisan retry bisa membedakan timeout dari error lain
+  e.name = "TimeoutError";
+  return e;
+}
+
+function newConnectionError(): Error {
+  // fetch() gagal total: server mati / restart / jaringan putus
+  const e = new Error("Tidak bisa terhubung ke server. Periksa koneksi lalu coba lagi.");
+  e.name = "ConnectionError";
+  return e;
+}
+
+function describeFetchError(err: unknown, isMutation: boolean): Error {
   if (err instanceof DOMException && (err.name === "TimeoutError" || err.name === "AbortError")) {
-    return new Error("Waktu tunggu habis. Server sedang sibuk atau koneksi lambat. Coba lagi.");
+    return newTimeoutError(isMutation);
   }
   if (err instanceof TypeError) {
-    // fetch() gagal total: server mati / restart / jaringan putus
-    return new Error("Tidak bisa terhubung ke server. Periksa koneksi lalu coba lagi.");
+    return newConnectionError();
   }
   return err instanceof Error ? err : new Error("Terjadi kesalahan tak terduga.");
 }
 
-async function request<T>(url: string, init?: RequestInit): Promise<T> {
+function freshMutationKey(): string {
+  const c = globalThis.crypto;
+  // randomUUID hanya ada di secure context — fallback aman untuk konteks lain
+  if (c && typeof c.randomUUID === "function") return c.randomUUID();
+  return `k${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}-${Math
+    .random()
+    .toString(36)
+    .slice(2, 10)}`;
+}
+
+async function attempt<T>(url: string, init: RequestInit | undefined, isMutation: boolean, mutationKey?: string): Promise<T> {
   // Signal eksplisit dari caller (mis. React Query) DIKOMBINASI dengan batas
   // waktu sendiri — audit 1-b: `init.signal ?? timeout` dulu membuat caller
   // signal MENONAKTIFKAN timeout total (tak ada guard 30 dtk).
-  const isMutation = init?.method !== undefined && init.method !== "GET";
   const limitSignal = AbortSignal.timeout(isMutation ? MUTATION_TIMEOUT_MS : GET_TIMEOUT_MS);
   const signal =
     init?.signal && typeof AbortSignal.any === "function"
@@ -50,6 +94,11 @@ async function request<T>(url: string, init?: RequestInit): Promise<T> {
       headers: {
         // audit 1-b P2: GET/DELETE tanpa body tidak perlu Content-Type.
         ...(isMutation ? { "Content-Type": "application/json" } : {}),
+        // FIX timeout simpan: satu key per operasi mutasi logis — semua attempt
+        // retry memakai key YANG SAMA sehingga server bisa membalas hasil cache
+        // (x-rutina-key ditanggapi lib/rutina/idempotency.ts) tanpa risiko
+        // data ganda / toggle kebalik.
+        ...(isMutation && mutationKey ? { "x-rutina-key": mutationKey } : {}),
         // audit E-B7: tanda tangan klien aplikasi — gerbang destruktif
         // (/api/danger/*, /api/import) di proxy.ts menolak mutasi tanpa header
         // ini; form/iframe lintas origin tidak bisa memasang header kustom.
@@ -58,7 +107,7 @@ async function request<T>(url: string, init?: RequestInit): Promise<T> {
       },
     });
   } catch (err) {
-    throw describeFetchError(err);
+    throw describeFetchError(err, isMutation);
   }
   if (!res.ok) {
     // Body error bisa berupa HTML gateway (502/504) — jangan biarkan
@@ -66,7 +115,7 @@ async function request<T>(url: string, init?: RequestInit): Promise<T> {
     const body = await res.json().catch(() => ({}));
     const e = new Error(
       (body as { error?: string }).error || `Request gagal (${res.status})`
-    ) as Error & { status?: number };
+    ) as Error & { status?: number; name?: string };
     e.status = res.status; // status dipertahankan agar UI bisa membedakan 4xx vs 5xx
     throw e;
   }
@@ -80,6 +129,37 @@ async function request<T>(url: string, init?: RequestInit): Promise<T> {
       "Respons server tidak dapat dibaca. Coba lagi sebentar."
     );
   }
+}
+
+async function request<T>(url: string, init?: RequestInit): Promise<T> {
+  const isMutation = init?.method !== undefined && init.method !== "GET";
+  // Key dibuat SEKALI per operasi logis dan dipakai ulang di semua attempt retry.
+  const mutationKey = isMutation ? freshMutationKey() : undefined;
+  const totalAttempts = isMutation ? 1 + MUTATION_RETRY_DELAYS_MS.length : 1;
+
+  let lastError: unknown;
+  for (let attemptNo = 0; attemptNo < totalAttempts; attemptNo++) {
+    if (attemptNo > 0) {
+      const wait = MUTATION_RETRY_DELAYS_MS[attemptNo - 1];
+      await new Promise((r) => setTimeout(r, wait));
+      // Caller membatalkan (mis. sheet ditutup) — hentikan tanpa retry
+      if (init?.signal?.aborted) break;
+    }
+    try {
+      return await attempt<T>(url, init, isMutation, mutationKey);
+    } catch (err) {
+      lastError = err;
+      if (!isMutation) throw err;
+      const e = err as Error & { status?: number };
+      const transportFailure =
+        e.name === "TimeoutError" ||
+        e.name === "ConnectionError" ||
+        (e.status !== undefined && RETRYABLE_STATUS.has(e.status));
+      if (!transportFailure || attemptNo === totalAttempts - 1) throw err;
+      // lanjut ke attempt berikutnya
+    }
+  }
+  throw lastError instanceof Error ? lastError : new Error("Terjadi kesalahan tak terduga.");
 }
 
 export const api = {

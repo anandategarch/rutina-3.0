@@ -38,7 +38,12 @@ import type { NextRequest } from "next/server";
  *     memakai cookie/kredensial, jadi wild-card aman; gate CSRF mutasi tetap
  *     menutup aksi destruktif lintas situs).
  */
-const CORS_ALLOW_HEADERS = "Content-Type, x-rutina-client";
+// audit G1: preflight CORS — WAJIB dijawab tanpa melewati gate mutasi.
+// FIX timeout simpan: "x-rutina-key" = key idempotency per operasi mutasi
+// (dipakai client untuk retry aman; ditanggapi lib/rutina/idempotency.ts).
+// Tanpa ini, preflight dari iframe opaque menolak POST yang membawa header
+// key dan SEMUA mutasi gagal di Preview Panel.
+const CORS_ALLOW_HEADERS = "Content-Type, x-rutina-client, x-rutina-key";
 
 /**
  * audit G1: respons /api/* diberi ACAO agar bisa dibaca dari iframe sandboxed
