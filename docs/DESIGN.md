@@ -336,6 +336,42 @@ Keputusan mengikat:
 - **Selotip washi tetap momen dekoratif puncak Beranda**; stempel tanggal
   Rekap Pekan adalah anotasi editorial (teks nyata), bukan ornamen kedua.
 
+### §4c.1 Karakter modul "Full Visual Transformation" (Des 2026, status: active)
+
+Ekspansi §4c ke seluruh layar — setiap modul memperoleh karakter yang khas
+di atas bahasa bersama Field Notes, tanpa token baru dan tanpa mengubah data:
+
+- **Beranda — Living Botanical Dashboard (benchmark).** LivingGarden tetap
+  focal point fungsional; caption tile sempit memakai pola kelompok-kata
+  `whitespace-nowrap` (pemenggalan hanya di pemisah "·").
+- **Kebiasaan — Botanical Habit Journal.** Baris kebiasaan berbentuk TINT
+  tanpa border (bukan kartu bersarang); status hari ini terbaca dari warna
+  baris (selesai = garden-soft, belum = netral, arsip = paling pudar).
+  Penanda tahap per kebiasaan dari streak nyata (≥7 Sprout, ≥14 Leaf,
+  ≥30 Flower2, aria-hidden).
+- **Bugar — Editorial Fitness Studio.** Disiplin tone dipulihkan: Hidrasi
+  kembali ke studio (dulu pinjam vault milik Keuangan), Coach Latihan
+  studio (dulu gold yang hanya untuk achievement). Rekor Pribadi memakai
+  border dashed gold — echo bahasa stempel untuk pencapaian nyata.
+- **Keuangan — Personal Ledger.** Hero saldo diberi garis kuitansi
+  putus-putus di bawah figur (senada kartu Saldo Beranda); baris tujuan/
+  langganan/Hari Bolong jadi tint tanpa border; tone legacy `sage` di
+  kartu Temuan dimigrasi ke token garden resmi.
+- **Jurnal — Tactile Paper Journal.** Kartu entri jadi baris tint halaman
+  notebook; prompt refleksi tampil dalam Caveat (keluarga kutipan,
+  teks tetap dari katalog).
+- **Statistik — Editorial Data Observatory.** Kartu bersarang "Riwayat
+  misi harian" diganti pembatas editorial border-t (§4d); setiap grafik
+  rentang waktu membawa label periode; Komposisi Kategori sengaja tanpa
+  periode (snapshot kebiasaan aktif, bukan rentang waktu).
+- **Profil — Personal Field Guide.** Suara Identitas migrasi `sage` →
+  garden; baris Ekspor/Pulihkan jadi tint; Zona Kritis tetap clay tanpa
+  ornamen di dekat aksi destruktif.
+- **Aturan flatten bersama.** Daftar di dalam SectionCard memakai baris
+  tint `bg-secondary/50` (atau soft tone modul) TANPA border+shadow —
+  kartu di dalam kartu tetap dilarang (craft floor). Aksen tetap SATU per
+  layar; tidak ada ilustrasi baru pada kartu berangka.
+
 ## 4d. Golden Ratio — Supporting Composition Principle (Des 2026)
 
 Golden Ratio (φ = 1.618, proporsi mayor 61.8% : minor 38.2%) adalah prinsip
