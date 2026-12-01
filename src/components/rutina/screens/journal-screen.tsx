@@ -178,7 +178,9 @@ function JournalFirstPage({ onBlank, onPrompt }: { onBlank: () => void; onPrompt
           <Sparkles className="h-3.5 w-3.5 text-writer-deep" />
           <p className="text-xs font-bold uppercase tracking-wide text-writer-deep">Prompt refleksi hari ini</p>
         </div>
-        <p className="text-sm font-semibold leading-snug mt-1.5">{prompt}</p>
+        {/* Prompt refleksi dalam tulisan tangan Caveat — aksen personal
+            (keluarga tipografi kutipan), teks tetap dari katalog nyata. */}
+        <p className="font-script text-xl leading-snug mt-1.5 text-writer-deep">{prompt}</p>
         <button
           onClick={() => onPrompt(prompt)}
           className="press mt-2.5 inline-flex min-h-[44px] items-center gap-1.5 bg-writer-deep text-white text-xs font-bold rounded-full px-3.5 py-2"
@@ -795,7 +797,7 @@ export default function JournalScreen() {
                   <button
                     key={e.id}
                     onClick={() => setActiveEntry(e)}
-                    className="press w-full text-left rounded-xl border border-border/70 bg-card p-4 space-y-2 shadow-soft [content-visibility:auto] [contain-intrinsic-size:auto_112px]"
+                    className="press w-full text-left rounded-xl bg-secondary/50 p-4 space-y-2 [content-visibility:auto] [contain-intrinsic-size:auto_112px]"
                   >
                     <div className="flex items-start gap-2">
                       {e.pinned && <Pin className="h-4 w-4 text-writer-deep shrink-0 mt-0.5 fill-writer-soft" />}
