@@ -551,8 +551,8 @@ function WorkoutTab({
       {/* Kartu Coach */}
       <SectionCard
         title="Coach Latihan"
-        tone="gold"
-        icon={<Sparkles className="h-4 w-4 text-gold" />}
+        tone="studio"
+        icon={<Sparkles className="h-4 w-4 text-studio-deep" />}
       >
         {refCheckin && readiness !== null ? (
           <div className="flex items-center gap-4">
@@ -978,7 +978,13 @@ const WorkoutHistoryCard = React.memo(function WorkoutHistoryCard({ workout: w }
   });
 
   return (
-    <article className="rounded-xl border border-border/70 bg-card p-4 shadow-soft">
+    <article
+      className={cn(
+        // Editorial Fitness Studio: baris tint tanpa border/shadow — bukan
+        // kartu bersarang dalam SectionCard Riwayat (ban craft-floor).
+        "rounded-xl bg-secondary/50 p-4"
+      )}
+    >
       <div className="flex items-start gap-3">
         <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-studio-soft text-studio-deep">
           <Icon className="h-5 w-5" />
@@ -1150,7 +1156,7 @@ function PersonalRecords({ workouts }: { workouts: Workout[] }) {
     >
       <div className="grid grid-cols-2 gap-2.5">
         {tiles.map((t) => (
-          <div key={t.label} className="rounded-xl bg-gold-soft/60 p-3">
+          <div key={t.label} className="rounded-xl border border-dashed border-gold/40 bg-gold-soft/60 p-3">
             <div className="flex items-center gap-1.5 mb-1">
               <Trophy className="h-3.5 w-3.5 text-gold" />
               <span className="text-xs font-bold uppercase tracking-wide text-gold-deep">{t.label}</span>
@@ -1958,7 +1964,7 @@ function BodyTab({
       </SectionCard>
 
       {/* Hidrasi */}
-      <SectionCard title="Hidrasi Hari Ini" tone="vault" icon={<Droplets className="h-4 w-4 text-vault-deep" />}>
+      <SectionCard title="Hidrasi Hari Ini" tone="studio" icon={<Droplets className="h-4 w-4 text-studio-deep" />}>
         <div className="flex items-center gap-3">
           <div>
             <p className="text-3xl font-bold tabular leading-none">
@@ -1971,7 +1977,7 @@ function BodyTab({
             type="button"
             onClick={addGlass}
             disabled={hydrationMutation.isPending}
-            className="press ml-auto h-11 rounded-xl bg-vault-soft px-5 text-xs font-bold text-vault-deep hover:bg-vault-soft/80 min-h-[44px]"
+            className="press ml-auto h-11 rounded-xl bg-studio-soft px-5 text-xs font-bold text-studio-deep hover:bg-studio-soft/80 min-h-[44px]"
           >
             {hydrationMutation.isPending ? (
               <Loader2 className="h-4 w-4 animate-spin" />
@@ -1985,8 +1991,8 @@ function BodyTab({
         <MetricBar
           value={glasses}
           max={Math.max(1, goals.dailyHydration)}
-          color={SAGE}
-          overColor={SAGE}
+          color="var(--studio)"
+          overColor="var(--studio)"
           height={10}
           className="mt-3"
         />
@@ -2003,14 +2009,14 @@ function BodyTab({
               key={i}
               className={cn(
                 "h-7 w-7 rounded-full border transition-colors",
-                i < glasses ? "border-vault bg-vault" : "border-border/70 bg-secondary"
+                i < glasses ? "border-studio bg-studio" : "border-border/70 bg-secondary"
               )}
             >
               {i < glasses && <Droplets className="m-auto h-3.5 w-3.5 text-white" />}
             </span>
           ))}
           {glasses > goals.dailyHydration && (
-            <span className="text-xs font-bold tabular text-vault-deep">+{glasses - goals.dailyHydration}</span>
+            <span className="text-xs font-bold tabular text-studio-deep">+{glasses - goals.dailyHydration}</span>
           )}
         </div>
         {glasses >= goals.dailyHydration && goals.dailyHydration > 0 && (
