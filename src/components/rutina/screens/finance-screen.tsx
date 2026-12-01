@@ -1391,6 +1391,169 @@ export default function FinanceScreen() {
           <span className="text-foreground">selisih</span>
         </p>
 
+        {/* ============ Mutasi transaksi ============ */}
+        {/* audit P3 ("transaksi terbaru ke bagian lebih atas"): sebelumnya
+            kartu ini ke-11 dari 12 — pengguna mencatat lalu harus menggulir
+            melewati 6 kartu grafik untuk memastikan catatannya masuk. Kini
+            langsung setelah ringkasan saldo & tile bulan berjalan. */}
+        <SectionCard
+          title="Mutasi Transaksi"
+          icon={<List className="h-4 w-4 text-vault-deep" />}
+          tone="vault"
+          className="rise-in"
+          action={<Pill tone="vault">{formatNumber(txTotal)} transaksi</Pill>}
+        >
+          {/* Navigasi bulan */}
+          <div className="mb-3 flex items-center gap-2">
+            <button
+              onClick={() => shiftMonth(-1)}
+              className="press flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-secondary"
+              aria-label="Bulan sebelumnya"
+            >
+              <ChevronLeft className="h-5 w-5" />
+            </button>
+            <div className="min-w-0 flex-1 text-center text-sm font-bold">
+              {monthName(viewMonthIdx)} {viewYear}
+            </div>
+            <button
+              onClick={() => shiftMonth(1)}
+              className="press flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-secondary"
+              aria-label="Bulan berikutnya"
+            >
+              <ChevronRight className="h-5 w-5" />
+            </button>
+          </div>
+
+          {/* Filter tipe */}
+          <div className="relative mb-3">
+            <div className="no-scrollbar flex gap-2 overflow-x-auto">
+              {(
+                [
+                  { key: "all", label: "Semua" },
+                  { key: "income", label: "Masuk" },
+                  { key: "expense", label: "Keluar" },
+                  { key: "transfer", label: "Transfer" },
+                ] as const
+              ).map((f) => (
+                <button
+                  key={f.key}
+                  onClick={() => setFinanceView({ typeFilter: f.key })}
+                  className={cn(
+                    "press min-h-[44px] shrink-0 rounded-full px-4 text-xs font-bold",
+                    typeFilter === f.key ? "bg-vault text-white" : "bg-secondary text-muted-foreground"
+                  )}
+                >
+                  {f.label}
+                </button>
+              ))}
+            </div>
+            {/* Afirmasi geser: gradasi tepi kanan menandakan chip bisa digeser horizontal */}
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-y-0 right-0 w-8 bg-gradient-to-l from-card to-transparent"
+            />
+          </div>
+
+          {/* Pencarian */}
+          <div className="relative mb-3">
+            <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+            <Input
+              value={searchInput}
+              onChange={(e) => setFinanceView({ search: e.target.value })}
+              placeholder="Cari catatan atau kategori..."
+              className="min-h-[44px] rounded-xl pl-10"
+              aria-label="Cari transaksi"
+            />
+          </div>
+
+          {/* Daftar per hari */}
+          {groups.length === 0 ? (
+            <EmptyState
+              icon={<List className="h-6 w-6" />}
+              illustration={<IlloSearchList className="mx-auto" />}
+              title="Tidak ada transaksi"
+              description="Coba ubah bulan, filter, atau kata kunci pencarian."
+            />
+          ) : (
+            <div id="mutasi-list" className="max-h-[520px] overflow-y-auto scroll-thin rounded-xl">
+              {/* Anchored-recipes #9/#19 (glide reflow): grup & baris meluncur ke
+                  slotnya — hapus transaksi terakhir: baris meluncur tertutup,
+                  grup runtuh, dan seluruh baris di bawahnya naik mulus via
+                  framer layout (satu kurva --ease-ui, tanpa overshoot).
+                  AnimatePresence initial={false}: mount pertama tanpa animasi
+                  ganda dengan entrance layar (.rise-in per-section). */}
+              <AnimatePresence initial={false}>
+                {groups.map((g) => (
+                // content-visibility #26 dilepas dari wrapper grup: pengukuran
+                // tinggi layout-glide butuh box akurat (contain-intrinsic-size
+                // memberi estimasi 360px yang membuat animasi kolom melompat);
+                // daftar sudah terbatas max-h-520px, kompromi performa wajar.
+                <motion.div
+                  key={g.date}
+                  layout
+                  exit={{ opacity: 0, height: 0, overflow: "hidden" }}
+                  transition={{ duration: 0.25, ease: [0.2, 0.8, 0.2, 1] }}
+                >
+                  <div className="sticky top-0 z-10 bg-card/95 px-1 py-2 backdrop-blur-sm">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-xs font-bold">
+                        {dayName(g.date)}, {formatDayMonth(g.date)}
+                      </span>
+                      {g.expense > 0 && (
+                        <span className="text-xs font-bold tabular text-clay">
+                          −{formatRupiah(g.expense, { compact: true })}
+                        </span>
+                      )}
+                    </div>
+                    {g.expense > 0 && (
+                      <MetricBar
+                        value={g.expense}
+                        max={maxDayExpense}
+                        height={3}
+                        className="mt-1.5"
+                        color={CLAY}
+                        label={`Pengeluaran ${dayName(g.date)}`}
+                      />
+                    )}
+                  </div>
+                  <div className="divide-y divide-border/50">
+                    {/* Baris di-memo: mengetik di pencarian tidak me-render ulang seluruh daftar */}
+                    {/* ux-guidelines #84: saat tertutup, maksimal 5 baris per grup hari */}
+                    {/* recipe #19: baris tingginya meluncur tertutup saat
+                        dihapus — overflow:hidden hanya dipasang saat exit agar
+                        ring fokus tombol tidak terpotong saat istirahat. */}
+                    <AnimatePresence initial={false}>
+                      {(showAllTx ? g.items : g.items.slice(0, 5)).map((t) => (
+                        <motion.div
+                          key={t.id}
+                          layout
+                          initial={{ opacity: 0, y: -8 }}
+                          animate={{ opacity: 1, y: 0 }}
+                          exit={{ opacity: 0, height: 0, overflow: "hidden" }}
+                          transition={{ duration: 0.22, ease: [0.2, 0.8, 0.2, 1] }}
+                        >
+                          <TxRow t={t} deletePending={deleteTx.isPending} onDelete={onDeleteTx} onEdit={onEditTx} />
+                        </motion.div>
+                      ))}
+                    </AnimatePresence>
+                  </div>
+                </motion.div>
+              ))}
+              </AnimatePresence>
+              {/* ux-guidelines #84: disclosure "Lihat semua" di bawah grup terakhir (aria-controls → mutasi-list) */}
+              {(txHidden > 0 || showAllTx) && (
+                <ShowAllToggle
+                  total={txTotal}
+                  visibleCount={txVisible}
+                  expanded={showAllTx}
+                  onToggle={() => setShowAllTx((v) => !v)}
+                  controlsId="mutasi-list"
+                />
+              )}
+            </div>
+          )}
+        </SectionCard>
+
         {/* ============ Jaga Catatan — Hari Bolong ============ */}
         <HariBolongCard
           misses={qMisses.data}
@@ -1879,165 +2042,6 @@ export default function FinanceScreen() {
                   </div>
                 ))}
               </div>
-            </div>
-          )}
-        </SectionCard>
-
-        {/* ============ Mutasi transaksi ============ */}
-        <SectionCard
-          title="Mutasi Transaksi"
-          icon={<List className="h-4 w-4 text-vault-deep" />}
-          tone="vault"
-          className="rise-in"
-          action={<Pill tone="vault">{formatNumber(txTotal)} transaksi</Pill>}
-        >
-          {/* Navigasi bulan */}
-          <div className="mb-3 flex items-center gap-2">
-            <button
-              onClick={() => shiftMonth(-1)}
-              className="press flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-secondary"
-              aria-label="Bulan sebelumnya"
-            >
-              <ChevronLeft className="h-5 w-5" />
-            </button>
-            <div className="min-w-0 flex-1 text-center text-sm font-bold">
-              {monthName(viewMonthIdx)} {viewYear}
-            </div>
-            <button
-              onClick={() => shiftMonth(1)}
-              className="press flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-secondary"
-              aria-label="Bulan berikutnya"
-            >
-              <ChevronRight className="h-5 w-5" />
-            </button>
-          </div>
-
-          {/* Filter tipe */}
-          <div className="relative mb-3">
-            <div className="no-scrollbar flex gap-2 overflow-x-auto">
-              {(
-                [
-                  { key: "all", label: "Semua" },
-                  { key: "income", label: "Masuk" },
-                  { key: "expense", label: "Keluar" },
-                  { key: "transfer", label: "Transfer" },
-                ] as const
-              ).map((f) => (
-                <button
-                  key={f.key}
-                  onClick={() => setFinanceView({ typeFilter: f.key })}
-                  className={cn(
-                    "press min-h-[44px] shrink-0 rounded-full px-4 text-xs font-bold",
-                    typeFilter === f.key ? "bg-vault text-white" : "bg-secondary text-muted-foreground"
-                  )}
-                >
-                  {f.label}
-                </button>
-              ))}
-            </div>
-            {/* Afirmasi geser: gradasi tepi kanan menandakan chip bisa digeser horizontal */}
-            <div
-              aria-hidden="true"
-              className="pointer-events-none absolute inset-y-0 right-0 w-8 bg-gradient-to-l from-card to-transparent"
-            />
-          </div>
-
-          {/* Pencarian */}
-          <div className="relative mb-3">
-            <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-            <Input
-              value={searchInput}
-              onChange={(e) => setFinanceView({ search: e.target.value })}
-              placeholder="Cari catatan atau kategori..."
-              className="min-h-[44px] rounded-xl pl-10"
-              aria-label="Cari transaksi"
-            />
-          </div>
-
-          {/* Daftar per hari */}
-          {groups.length === 0 ? (
-            <EmptyState
-              icon={<List className="h-6 w-6" />}
-              illustration={<IlloSearchList className="mx-auto" />}
-              title="Tidak ada transaksi"
-              description="Coba ubah bulan, filter, atau kata kunci pencarian."
-            />
-          ) : (
-            <div id="mutasi-list" className="max-h-[520px] overflow-y-auto scroll-thin rounded-xl">
-              {/* Anchored-recipes #9/#19 (glide reflow): grup & baris meluncur ke
-                  slotnya — hapus transaksi terakhir: baris meluncur tertutup,
-                  grup runtuh, dan seluruh baris di bawahnya naik mulus via
-                  framer layout (satu kurva --ease-ui, tanpa overshoot).
-                  AnimatePresence initial={false}: mount pertama tanpa animasi
-                  ganda dengan entrance layar (.rise-in per-section). */}
-              <AnimatePresence initial={false}>
-                {groups.map((g) => (
-                // content-visibility #26 dilepas dari wrapper grup: pengukuran
-                // tinggi layout-glide butuh box akurat (contain-intrinsic-size
-                // memberi estimasi 360px yang membuat animasi kolom melompat);
-                // daftar sudah terbatas max-h-520px, kompromi performa wajar.
-                <motion.div
-                  key={g.date}
-                  layout
-                  exit={{ opacity: 0, height: 0, overflow: "hidden" }}
-                  transition={{ duration: 0.25, ease: [0.2, 0.8, 0.2, 1] }}
-                >
-                  <div className="sticky top-0 z-10 bg-card/95 px-1 py-2 backdrop-blur-sm">
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="text-xs font-bold">
-                        {dayName(g.date)}, {formatDayMonth(g.date)}
-                      </span>
-                      {g.expense > 0 && (
-                        <span className="text-xs font-bold tabular text-clay">
-                          −{formatRupiah(g.expense, { compact: true })}
-                        </span>
-                      )}
-                    </div>
-                    {g.expense > 0 && (
-                      <MetricBar
-                        value={g.expense}
-                        max={maxDayExpense}
-                        height={3}
-                        className="mt-1.5"
-                        color={CLAY}
-                        label={`Pengeluaran ${dayName(g.date)}`}
-                      />
-                    )}
-                  </div>
-                  <div className="divide-y divide-border/50">
-                    {/* Baris di-memo: mengetik di pencarian tidak me-render ulang seluruh daftar */}
-                    {/* ux-guidelines #84: saat tertutup, maksimal 5 baris per grup hari */}
-                    {/* recipe #19: baris tingginya meluncur tertutup saat
-                        dihapus — overflow:hidden hanya dipasang saat exit agar
-                        ring fokus tombol tidak terpotong saat istirahat. */}
-                    <AnimatePresence initial={false}>
-                      {(showAllTx ? g.items : g.items.slice(0, 5)).map((t) => (
-                        <motion.div
-                          key={t.id}
-                          layout
-                          initial={{ opacity: 0, y: -8 }}
-                          animate={{ opacity: 1, y: 0 }}
-                          exit={{ opacity: 0, height: 0, overflow: "hidden" }}
-                          transition={{ duration: 0.22, ease: [0.2, 0.8, 0.2, 1] }}
-                        >
-                          <TxRow t={t} deletePending={deleteTx.isPending} onDelete={onDeleteTx} onEdit={onEditTx} />
-                        </motion.div>
-                      ))}
-                    </AnimatePresence>
-                  </div>
-                </motion.div>
-              ))}
-              </AnimatePresence>
-              {/* ux-guidelines #84: disclosure "Lihat semua" di bawah grup terakhir (aria-controls → mutasi-list) */}
-              {(txHidden > 0 || showAllTx) && (
-                <ShowAllToggle
-                  total={txTotal}
-                  visibleCount={txVisible}
-                  expanded={showAllTx}
-                  onToggle={() => setShowAllTx((v) => !v)}
-                  controlsId="mutasi-list"
-                />
-              )}
             </div>
           )}
         </SectionCard>

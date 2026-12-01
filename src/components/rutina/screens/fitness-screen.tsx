@@ -149,6 +149,7 @@ export default function FitnessScreen() {
   // kembali ke modul Bugar menemukan tab terakhir yang dipilih pengguna.
   const fitnessTab = useRutinaStore((s) => s.fitnessTab);
   const setFitnessTab = useRutinaStore((s) => s.setFitnessTab);
+  const setQuickAction = useRutinaStore((s) => s.setQuickAction);
 
   const workouts = workoutsQuery.data?.workouts ?? [];
   const checkins = checkinsQuery.data?.checkins ?? [];
@@ -244,12 +245,38 @@ export default function FitnessScreen() {
         )}
 
         <TabsContent value="latihan" className="px-4 pt-4 pb-6 space-y-4">
+          {/* audit P3 ("dahulukan tombol pencatatan di tiap tab Bugar"): CTA
+              penuh di puncak tab — sebelumnya satu-satunya tombol "Catat
+              Latihan" tersembunyi di keadaan kosong Riwayat di dasar tab. */}
+          <Button
+            type="button"
+            onClick={() => setQuickAction("workout")}
+            className="press h-12 w-full rounded-xl bg-studio text-base font-bold text-white hover:bg-studio-deep min-h-[48px]"
+          >
+            <Dumbbell className="h-5 w-5" /> Catat Latihan
+          </Button>
           <WorkoutTab workouts={workouts} loading={workoutsQuery.isLoading || checkinsQuery.isLoading} checkins={checkins} goals={goals} />
         </TabsContent>
         <TabsContent value="asupan" className="px-4 pt-4 pb-6 space-y-4">
+          <Button
+            type="button"
+            onClick={() => setQuickAction("food")}
+            className="press h-12 w-full rounded-xl bg-studio text-base font-bold text-white hover:bg-studio-deep min-h-[48px]"
+          >
+            <UtensilsCrossed className="h-5 w-5" /> Catat Asupan
+          </Button>
           <NutritionTab workouts={workouts} />
         </TabsContent>
         <TabsContent value="tubuh" className="px-4 pt-4 pb-6 space-y-4">
+          {/* Check-in = pencatatan utama tab Tubuh (mood/energi/nyeri/stres/
+              tidur); nada gold mengikuti identitas modul check-in. */}
+          <Button
+            type="button"
+            onClick={() => setQuickAction("checkin")}
+            className="press h-12 w-full rounded-xl bg-gold text-base font-bold text-white hover:bg-gold/90 min-h-[48px]"
+          >
+            <HeartPulse className="h-5 w-5" /> Isi Check-in Harian
+          </Button>
           <BodyTab workouts={workouts} checkins={checkins} goals={goals} onGoalsChange={setGoals} />
         </TabsContent>
       </Tabs>
@@ -1394,13 +1421,8 @@ function NutritionTab({ workouts = [] }: { workouts?: Workout[] }) {
               </Button>
             </div>
             </div>
-            <Button
-              type="button"
-              onClick={() => openQuickAction("food")}
-              className="press h-11 w-full rounded-xl bg-studio text-white font-bold hover:bg-studio-deep min-h-[44px]"
-            >
-              <Plus className="h-4 w-4" /> Catat Asupan
-            </Button>
+            {/* Tombol "Catat Asupan" di dalam kartu kalori dilepas — kini CTA
+                pencatatan ada di puncak tab (audit P3), tidak dua-duanya. */}
           </div>
         </div>
       </SectionCard>
