@@ -72,13 +72,14 @@ export default function RootLayout({
             agar presisi di perangkat berponi. duration 8000 = fallback default — durasi
             per-severity dikurus @/lib/rutina/notify, error/gagal mutasi tetap persistent
             (ux-guidelines #138: jangan hilang < 4s sebelum user membacanya).
-            richColors: warna semantik success/error/info agar bisa dipisah sekilas di
-            layar kecil. visibleToasts 2 + gap 8: maksimal 2 toast bertumpuk supaya
+            Tanpa richColors: toast kini kartu kertas token app dengan ikon + aksen
+            border warna brand (garden/gold/clay) — lihat ui/sonner.tsx; momen
+            sukses utama tidak lewat sini, itu tugas SavePop.
+            visibleToasts 2 + gap 8: maksimal 2 toast bertumpuk supaya
             tidak menutupi setengah layar ponsel. */}
         <Toaster
           position="top-center"
           duration={8000}
-          richColors
           visibleToasts={2}
           gap={8}
           containerAriaLabel="Notifikasi"
