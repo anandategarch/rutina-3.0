@@ -3,6 +3,7 @@
 import * as React from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { toast } from "@/lib/rutina/notify";
+import { celebrate } from "@/components/rutina/save-pop";
 import {
   Footprints,
   PersonStanding,
@@ -1374,7 +1375,7 @@ function NutritionTab({ workouts = [] }: { workouts?: Workout[] }) {
       }
     }
     setCalTarget(v);
-    toast.success("Target kalori diperbarui");
+    celebrate({ title: "Target kalori diperbarui", tone: "studio" });
   };
 
   if (foodsQuery.isLoading) return <TabSkeleton />;
@@ -1749,7 +1750,7 @@ function BodyTab({
     onSuccess: () => {
       invalidateAfterMutation(queryClient, ["body-metrics"]);
       setWeightInput("");
-      toast.success("Berat badan tersimpan");
+      celebrate({ title: "Berat badan tersimpan", tone: "studio" });
     },
     onError: (err: Error) => {
       toast.error(err.message || "Gagal menyimpan berat");
@@ -1771,7 +1772,7 @@ function BodyTab({
     mutationFn: rutinaApi.upsertBodyMetric,
     onSuccess: () => {
       invalidateAfterMutation(queryClient, ["body-metrics"]);
-      toast.success("Hidrasi dicatat");
+      celebrate({ title: "Hidrasi dicatat", tone: "studio" });
     },
     onError: (err: Error) => {
       toast.error(err.message || "Gagal mencatat hidrasi");
@@ -1837,7 +1838,7 @@ function BodyTab({
     }
     onGoalsChange(next);
     setEditingGoals(false);
-    toast.success("Sasaran kebugaran diperbarui");
+    celebrate({ title: "Sasaran kebugaran diperbarui", tone: "studio" });
   };
 
   if (metricsQuery.isLoading) return <TabSkeleton />;

@@ -2,7 +2,6 @@
 
 import * as React from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { toast } from "@/lib/rutina/notify";
 import { useOverlayHistory } from "@/lib/rutina/overlay-history";
 import { Smile, Zap, Activity, Brain, Moon, HeartPulse, Angry, Frown, Meh, Laugh } from "lucide-react";
 import { Drawer, DrawerContent, DrawerHeader, DrawerTitle, DrawerDescription } from "@/components/ui/drawer";
@@ -16,6 +15,7 @@ import { invalidateAfterMutation } from "@/lib/rutina/queries";
 import ConfirmDiscard from "@/components/rutina/sheets/confirm-discard";
 import { FieldError, SaveErrorBanner } from "@/components/rutina/sheets/field-error";
 import { SaveButton, useSaveFlow } from "@/components/rutina/save-button";
+import { celebrate } from "@/components/rutina/save-pop";
 import type { CheckIn } from "@/types/rutina";
 
 const SCALES: {
@@ -154,7 +154,7 @@ export default function LogCheckInSheet({ open, onClose }: { open: boolean; onCl
     onSuccess: () => {
       // audit 1-b P2: helper tunggal — ikut mengosongkan day-detail (Stats).
       invalidateAfterMutation(queryClient, ["checkins"]);
-      toast.success("Check-in tersimpan");
+      celebrate({ title: "Check-in tersimpan", tone: "garden" });
       complete();
     },
     // Gagal simpan: banner persisten di footer (audit UX), bukan toast.

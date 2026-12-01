@@ -2,7 +2,6 @@
 
 import * as React from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { toast } from "@/lib/rutina/notify";
 import { useOverlayHistory } from "@/lib/rutina/overlay-history";
 import { Search, Loader2, Flame, ArrowLeft, UtensilsCrossed, WifiOff } from "lucide-react";
 import { Drawer, DrawerContent, DrawerHeader, DrawerTitle, DrawerDescription } from "@/components/ui/drawer";
@@ -20,6 +19,7 @@ import { invalidateAfterMutation } from "@/lib/rutina/queries";
 import ConfirmDiscard from "@/components/rutina/sheets/confirm-discard";
 import { FieldError, SaveErrorBanner } from "@/components/rutina/sheets/field-error";
 import { SaveButton, useSaveFlow } from "@/components/rutina/save-button";
+import { celebrate } from "@/components/rutina/save-pop";
 import type { FoodItem } from "@/types/rutina";
 
 const MEAL_OPTIONS: { value: string; label: string }[] = [
@@ -102,7 +102,7 @@ export default function AddFoodSheet({ open, onClose }: { open: boolean; onClose
     onSuccess: () => {
       // audit 1-b P2: helper tunggal — ikut mengosongkan day-detail (Stats).
       invalidateAfterMutation(queryClient, ["foods"]);
-      toast.success("Asupan tersimpan");
+      celebrate({ title: "Asupan tersimpan", tone: "studio" });
       complete();
     },
     // Gagal simpan: banner persisten di footer (audit UX), bukan toast.

@@ -40,6 +40,7 @@ import {
   Undo2,
 } from "lucide-react";
 import { toast } from "@/lib/rutina/notify";
+import { celebrate } from "@/components/rutina/save-pop";
 import { useRutinaStore } from "@/store/rutina";
 import { useOverlayHistory } from "@/lib/rutina/overlay-history";
 import { rutinaApi } from "@/lib/rutina/api";
@@ -670,10 +671,12 @@ export default function HabitsScreen() {
       return { prev, action };
     },
     onSuccess: (_res, vars, ctx) => {
-      if (vars.toastMsg) toast.success(vars.toastMsg);
-      else if (ctx?.action === "removed") toast.success("Check-in dibatalkan");
-      else if (ctx?.action === "upgraded") toast.success("Progres tersimpan");
-      else toast.success("Check-in tercatat");
+      // Pembatalan check-in = undo (bukan simpan) → tetap toast; sisanya momen
+      // simpan yang indah via SavePop.
+      if (ctx?.action === "removed") toast.success("Check-in dibatalkan");
+      else if (vars.toastMsg) celebrate({ title: vars.toastMsg, tone: "garden" });
+      else if (ctx?.action === "upgraded") celebrate({ title: "Progres tersimpan", tone: "garden" });
+      else celebrate({ title: "Check-in tercatat", tone: "garden" });
     },
     onError: (e: Error, _vars, ctx) => {
       if (ctx?.prev) qc.setQueryData(["habits"], ctx.prev);
@@ -1650,7 +1653,11 @@ function HabitDetailDrawer({
   const shieldMutation = useMutation({
     mutationFn: (date: string) => rutinaApi.shieldHabit(habit!.id, date),
     onSuccess: () => {
-      toast.success("Rumah Kaca dipasang. Runtun tetap aman");
+      celebrate({
+        title: "Rumah Kaca dipasang",
+        sub: "Runtun tetap aman",
+        tone: "garden",
+      });
       invalidateAfterMutation(qc, ["habits"]);
     },
     onError: (e: Error) => toast.error(e.message),

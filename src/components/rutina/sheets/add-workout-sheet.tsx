@@ -28,6 +28,7 @@ import { invalidateAfterMutation } from "@/lib/rutina/queries";
 import ConfirmDiscard from "@/components/rutina/sheets/confirm-discard";
 import { FieldError, SaveErrorBanner } from "@/components/rutina/sheets/field-error";
 import { SaveButton, useSaveFlow } from "@/components/rutina/save-button";
+import { celebrate } from "@/components/rutina/save-pop";
 import type { Workout, StrengthItem, ExerciseItem } from "@/types/rutina";
 
 type WorkoutType = Workout["type"];
@@ -145,7 +146,7 @@ export default function AddWorkoutSheet({ open, onClose }: { open: boolean; onCl
     onSuccess: () => {
       // audit 1-b P2: helper tunggal — ikut mengosongkan day-detail (Stats).
       invalidateAfterMutation(queryClient, ["workouts"]);
-      toast.success("Latihan tersimpan");
+      celebrate({ title: "Latihan tersimpan", tone: "studio" });
       complete();
     },
     // Gagal simpan: banner persisten di footer (audit UX), bukan toast.

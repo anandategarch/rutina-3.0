@@ -65,6 +65,7 @@ import { ScreenHeader, SectionCard, StatTile, EmptyState, Pill, ShowAllToggle } 
 import { LoadErrorState } from "@/components/rutina/load-error-state";
 import { AmountInput } from "@/components/rutina/amount-input";
 import { SaveButton, useSaveFlow } from "@/components/rutina/save-button";
+import { celebrate } from "@/components/rutina/save-pop";
 import { IlloDonutChart, IlloEnvelopeBudget, IlloSavingsJar, IlloSubscriptionLoop, IlloSearchList } from "@/components/rutina/illustrations";
 import { ReceiptDoodle } from "@/components/rutina/editorial";
 import {
@@ -723,7 +724,7 @@ export default function FinanceScreen() {
   const createBudget = useMutation({
     mutationFn: (body: { category: string; monthlyLimit: number }) => rutinaApi.createBudget(body),
     onSuccess: () => {
-      toast.success("Anggaran tersimpan");
+      celebrate({ title: "Anggaran tersimpan", tone: "vault" });
       // POST /api/budgets bersifat upsert — sukses juga berarti limit kategori
       // yang sudah ada ikut diperbarui.
       invalidateAfterMutation(qc, ["budgets"]);
@@ -787,7 +788,7 @@ export default function FinanceScreen() {
   const createWallet = useMutation({
     mutationFn: (body: Record<string, unknown>) => rutinaApi.createWallet(body),
     onSuccess: () => {
-      toast.success("Dompet ditambahkan");
+      celebrate({ title: "Dompet ditambahkan", tone: "vault" });
       invalidateAfterMutation(qc, ["wallets"]);
       walletSave.complete();
     },
@@ -819,7 +820,7 @@ export default function FinanceScreen() {
   const updateBudget = useMutation({
     mutationFn: ({ id, monthlyLimit }: { id: string; monthlyLimit: number }) => patchBudget(id, monthlyLimit),
     onSuccess: () => {
-      toast.success("Limit anggaran diperbarui");
+      celebrate({ title: "Limit anggaran diperbarui", tone: "vault" });
       invalidateAfterMutation(qc, ["budgets"]);
       editBudgetSave.complete();
     },
@@ -836,7 +837,7 @@ export default function FinanceScreen() {
     mutationFn: ({ id, contribution }: { id: string; contribution: number }) =>
       rutinaApi.contributeToGoal(id, contribution),
     onSuccess: () => {
-      toast.success("Dana ditambahkan ke tujuan");
+      celebrate({ title: "Dana ditambahkan ke tujuan", tone: "vault" });
       invalidateAfterMutation(qc, ["goals"]);
       contribSave.complete();
     },
@@ -852,7 +853,7 @@ export default function FinanceScreen() {
   const createGoal = useMutation({
     mutationFn: (body: Record<string, unknown>) => rutinaApi.createGoal(body),
     onSuccess: () => {
-      toast.success("Tujuan tabungan dibuat");
+      celebrate({ title: "Tujuan tabungan dibuat", tone: "vault" });
       invalidateAfterMutation(qc, ["goals"]);
       goalSave.complete();
     },
@@ -906,11 +907,17 @@ export default function FinanceScreen() {
       rutinaApi.reconcileWallet(id, actualBalance),
     onSuccess: (res) => {
       if (res.reconciled) {
-        toast.success(
-          `Selisih ${formatRupiah(Math.abs(res.delta))} dicatat sebagai penyesuaian`
-        );
+        celebrate({
+          title: "Saldo direkonsiliasi",
+          sub: `Selisih ${formatRupiah(Math.abs(res.delta))} dicatat sebagai penyesuaian`,
+          tone: "vault",
+        });
       } else {
-        toast.success("Saldo sudah cocok dengan kas asli. Tidak ada selisih");
+        celebrate({
+          title: "Saldo sudah cocok",
+          sub: "Kas asli sama dengan catatan — tidak ada selisih",
+          tone: "vault",
+        });
       }
       invalidateAfterMutation(qc, ["wallets", "transactions", "vault-misses", "budgets"]);
       reconSave.complete();

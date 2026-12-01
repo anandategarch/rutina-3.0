@@ -3,7 +3,6 @@
 import * as React from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Pin, Laugh, Smile, Meh, Frown, CloudRain } from "lucide-react";
-import { toast } from "@/lib/rutina/notify";
 import { useOverlayHistory } from "@/lib/rutina/overlay-history";
 import { Drawer, DrawerContent, DrawerHeader, DrawerTitle, DrawerDescription } from "@/components/ui/drawer";
 import { Input } from "@/components/ui/input";
@@ -22,6 +21,7 @@ import { cn } from "@/lib/utils";
 import ConfirmDiscard from "@/components/rutina/sheets/confirm-discard";
 import { FieldError, SaveErrorBanner } from "@/components/rutina/sheets/field-error";
 import { SaveButton, useSaveFlow } from "@/components/rutina/save-button";
+import { celebrate } from "@/components/rutina/save-pop";
 
 // Urut A-Z (permintaan produk); "Umum" tetap folder default pilihan awal.
 const FOLDERS = ["Ide", "Refleksi", "Sorotan", "Umum"];
@@ -84,7 +84,7 @@ export default function AddJournalSheet({
     onSuccess: () => {
       // audit 1-b P2: helper tunggal — ikut mengosongkan day-detail (Stats).
       invalidateAfterMutation(qc, ["journal"]);
-      toast.success("Catatan tersimpan");
+      celebrate({ title: "Catatan tersimpan", tone: "writer" });
       complete();
     },
     // Gagal simpan: banner persisten di footer (audit UX), bukan toast.

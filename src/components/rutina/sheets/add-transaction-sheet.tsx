@@ -11,6 +11,7 @@ import { todayStr } from "@/lib/rutina/format";
 import type { FinanceCategory, Transaction } from "@/types/rutina";
 import { AmountInput, amountDigits } from "@/components/rutina/amount-input";
 import { SaveButton, useSaveFlow } from "@/components/rutina/save-button";
+import { celebrate } from "@/components/rutina/save-pop";
 import { Drawer, DrawerContent, DrawerHeader, DrawerTitle, DrawerDescription } from "@/components/ui/drawer";
 import { Label } from "@/components/ui/label";
 import { Input } from "@/components/ui/input";
@@ -178,7 +179,7 @@ export default function AddTransactionSheet({
         initialBalance: Number(nwInit || 0),
       }),
     onSuccess: (res) => {
-      toast.success("Dompet dibuat");
+      celebrate({ title: "Dompet dibuat", tone: "vault" });
       qc.invalidateQueries({ queryKey: ["wallets"] });
       setWalletId(res.wallet.id);
       setNewWalletOpen(false);
@@ -214,7 +215,7 @@ export default function AddTransactionSheet({
     mutationFn: (body: { name: string; type: "expense" | "income" }) =>
       rutinaApi.createFinCategory(body),
     onSuccess: (res) => {
-      toast.success("Kategori baru tersimpan");
+      celebrate({ title: "Kategori baru tersimpan", tone: "vault" });
       qc.invalidateQueries({ queryKey: ["fin-categories"] });
       setCategory(res.category.name);
       setNewCatOpen(false);
@@ -341,7 +342,10 @@ export default function AddTransactionSheet({
     mutationFn: (body: Record<string, unknown>) =>
       editTx ? rutinaApi.updateTransaction(editTx.id, body) : rutinaApi.createTransaction(body),
     onSuccess: () => {
-      toast.success(isEdit ? "Perubahan tersimpan" : "Transaksi tersimpan");
+      celebrate({
+        title: isEdit ? "Perubahan tersimpan" : "Transaksi tersimpan",
+        tone: "vault",
+      });
       // audit P3: catat kategori/dompet yang barusan DISIMPAN sebagai
       // last-used (khusus mode buat — mengubah transaksi lama tidak
       // menggeser default untuk entri baru).

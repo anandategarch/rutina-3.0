@@ -2,7 +2,6 @@
 
 import * as React from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { toast } from "@/lib/rutina/notify";
 import { useOverlayHistory } from "@/lib/rutina/overlay-history";
 import { Check } from "lucide-react";
 import {
@@ -30,6 +29,7 @@ import { cn } from "@/lib/utils";
 import ConfirmDiscard from "@/components/rutina/sheets/confirm-discard";
 import { FieldError, SaveErrorBanner } from "@/components/rutina/sheets/field-error";
 import { SaveButton, useSaveFlow } from "@/components/rutina/save-button";
+import { celebrate } from "@/components/rutina/save-pop";
 import type { Habit } from "@/types/rutina";
 
 // ============ Konstanta form ============
@@ -170,7 +170,7 @@ export default function AddHabitSheet({
     mutationFn: (payload: Record<string, unknown>) =>
       isEdit && habit ? rutinaApi.updateHabit(habit.id, payload) : rutinaApi.createHabit(payload),
     onSuccess: () => {
-      toast.success("Kebiasaan tersimpan");
+      celebrate({ title: "Kebiasaan tersimpan", tone: "garden" });
       invalidateAfterMutation(qc, ["habits"]);
       complete();
     },

@@ -23,6 +23,7 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import { toast } from "@/lib/rutina/notify";
+import { celebrate } from "@/components/rutina/save-pop";
 import { useOverlayHistory } from "@/lib/rutina/overlay-history";
 import { useTheme } from "next-themes";
 import { useRutinaStore } from "@/store/rutina";
@@ -112,7 +113,7 @@ export default function ProfileScreen() {
       { name: editName.trim(), identityVoice: editVoice.trim() },
       {
         onSuccess: () => {
-          toast.success("Profil diperbarui");
+          celebrate({ title: "Profil diperbarui", tone: "gold" });
           setEditOpen(false);
         },
       }
@@ -125,7 +126,7 @@ export default function ProfileScreen() {
     if (next === current) return;
     updateMutation.mutate(
       { dailyMissionTarget: next },
-      { onSuccess: () => toast.success(`Target misi harian: ${next}`) }
+      { onSuccess: () => celebrate({ title: `Target misi harian: ${next}`, tone: "gold" }) }
     );
   };
 

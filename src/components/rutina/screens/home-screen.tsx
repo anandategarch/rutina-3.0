@@ -27,6 +27,7 @@ import {
   Activity,
 } from "lucide-react";
 import { toast } from "@/lib/rutina/notify";
+import { celebrate } from "@/components/rutina/save-pop";
 import { useRutinaStore } from "@/store/rutina";
 import { rutinaApi } from "@/lib/rutina/api";
 import {
@@ -264,7 +265,7 @@ export default function HomeScreen() {
       // selesai di Tutup Hari — home & stats wajib segar (invarian
       // invalidateAfterMutation: selalu home + stats + kunci modul).
       invalidateAfterMutation(qc, ["journal"]);
-      toast.success("Kutipan disimpan ke Jurnal");
+      celebrate({ title: "Kutipan disimpan ke Jurnal", tone: "writer" });
     },
     onError: (e: Error) => toast.error(e.message),
   });

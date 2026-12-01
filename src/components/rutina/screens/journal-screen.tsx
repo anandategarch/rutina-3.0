@@ -18,6 +18,7 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import { toast } from "@/lib/rutina/notify";
+import { celebrate } from "@/components/rutina/save-pop";
 import { useRutinaStore } from "@/store/rutina";
 import { useOverlayHistory } from "@/lib/rutina/overlay-history";
 import { rutinaApi } from "@/lib/rutina/api";
@@ -927,7 +928,7 @@ function EntrySheet({ entry, onClose }: { entry: JournalEntry | null; onClose: (
       }),
     onSuccess: () => {
       invalidate();
-      toast.success("Perubahan disimpan");
+      celebrate({ title: "Perubahan tersimpan", tone: "writer" });
       onClose();
     },
     onError: (e: Error) => toast.error(e.message),
