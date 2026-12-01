@@ -26,6 +26,7 @@ import { rutinaApi } from "@/lib/rutina/api";
 import { attachOfflinePersistence, restoreOfflineCache } from "@/lib/rutina/offline-cache";
 import { useOverlayHistory, QUICK_ACTION_GROUP } from "@/lib/rutina/overlay-history";
 import { ScreenSkeleton } from "@/components/rutina/screen-skeleton";
+import { SavePopLayer } from "@/components/rutina/save-pop";
 import SheetSkeleton from "@/components/rutina/sheets/sheet-skeleton";
 import { cn } from "@/lib/utils";
 
@@ -643,6 +644,8 @@ export function RutinaApp() {
           <QuickActionHub />
           {searchUsed && <QuickSearchSheet />}
           <QuickActionSheets />
+          {/* Stempel sukses simpan global — menggantikan toast hijau di semua inputan */}
+          <SavePopLayer />
         </div>
         </MotionConfig>
       </ThemeProvider>
