@@ -24,6 +24,8 @@ import { Drawer, DrawerContent, DrawerTitle, DrawerDescription } from "@/compone
 import { useRutinaStore, type MainTab, type RutinaPage } from "@/store/rutina";
 import { rutinaApi } from "@/lib/rutina/api";
 import { attachOfflinePersistence, restoreOfflineCache } from "@/lib/rutina/offline-cache";
+import { ScreenSkeleton } from "@/components/rutina/screen-skeleton";
+import SheetSkeleton from "@/components/rutina/sheets/sheet-skeleton";
 import { cn } from "@/lib/utils";
 
 // Layar tab utama: Beranda statis (jalur startup — diprioritaskan di bundle
@@ -47,32 +49,20 @@ const FinanceScreen = dynamic(() => import("@/components/rutina/screens/finance-
 
 // Layar overlay & sheet: lazy (chunk dimuat saat pertama kali dipakai) —
 // memecah bundle awal ±50% tanpa mengubah perilaku (react-perf: dynamic imports).
-// Placeholder layar lazy-load: blok netral setinggi konten umum layar —
-// mencegah lompatan layout saat chunk layar tab diunduh pertama kali
-// (anti layout-shift; skeleton PULSA halus, bukan spinner penuh layar).
-function ScreenSkeleton() {
-  return (
-    <div className="flex flex-col gap-3 px-4 pt-[max(4rem,env(safe-area-inset-top))] pb-6 animate-pulse" aria-busy="true" aria-label="Memuat layar">
-      <div className="h-24 rounded-2xl bg-secondary/70" />
-      <div className="h-28 rounded-2xl bg-secondary/60" />
-      <div className="h-28 rounded-2xl bg-secondary/50" />
-      <div className="h-40 rounded-2xl bg-secondary/40" />
-      <div className="h-24 rounded-2xl bg-secondary/30" />
-    </div>
-  );
-}
+// audit P3: seluruh placeholder kini skeleton nyata — layar overlay memakai
+// ScreenSkeleton (dulu null), sheet memakai SheetSkeleton berbentuk lembar
+// (dulu null — ketukan pertama terasa mati sampai chunk tiba).
+const JournalScreen = dynamic(() => import("@/components/rutina/screens/journal-screen"), { ssr: false, loading: () => <ScreenSkeleton /> });
+const StatsScreen = dynamic(() => import("@/components/rutina/screens/stats-screen"), { ssr: false, loading: () => <ScreenSkeleton /> });
+const ProfileScreen = dynamic(() => import("@/components/rutina/screens/profile-screen"), { ssr: false, loading: () => <ScreenSkeleton /> });
 
-const JournalScreen = dynamic(() => import("@/components/rutina/screens/journal-screen"), { ssr: false, loading: () => null });
-const StatsScreen = dynamic(() => import("@/components/rutina/screens/stats-screen"), { ssr: false, loading: () => null });
-const ProfileScreen = dynamic(() => import("@/components/rutina/screens/profile-screen"), { ssr: false, loading: () => null });
-
-const AddHabitSheet = dynamic(() => import("@/components/rutina/sheets/add-habit-sheet"), { ssr: false, loading: () => null });
-const AddJournalSheet = dynamic(() => import("@/components/rutina/sheets/add-journal-sheet"), { ssr: false, loading: () => null });
-const AddTransactionSheet = dynamic(() => import("@/components/rutina/sheets/add-transaction-sheet"), { ssr: false, loading: () => null });
-const AddWorkoutSheet = dynamic(() => import("@/components/rutina/sheets/add-workout-sheet"), { ssr: false, loading: () => null });
-const AddFoodSheet = dynamic(() => import("@/components/rutina/sheets/add-food-sheet"), { ssr: false, loading: () => null });
-const LogCheckInSheet = dynamic(() => import("@/components/rutina/sheets/log-checkin-sheet"), { ssr: false, loading: () => null });
-const QuickSearchSheet = dynamic(() => import("@/components/rutina/sheets/quick-search-sheet"), { ssr: false, loading: () => null });
+const AddHabitSheet = dynamic(() => import("@/components/rutina/sheets/add-habit-sheet"), { ssr: false, loading: () => <SheetSkeleton /> });
+const AddJournalSheet = dynamic(() => import("@/components/rutina/sheets/add-journal-sheet"), { ssr: false, loading: () => <SheetSkeleton /> });
+const AddTransactionSheet = dynamic(() => import("@/components/rutina/sheets/add-transaction-sheet"), { ssr: false, loading: () => <SheetSkeleton /> });
+const AddWorkoutSheet = dynamic(() => import("@/components/rutina/sheets/add-workout-sheet"), { ssr: false, loading: () => <SheetSkeleton /> });
+const AddFoodSheet = dynamic(() => import("@/components/rutina/sheets/add-food-sheet"), { ssr: false, loading: () => <SheetSkeleton /> });
+const LogCheckInSheet = dynamic(() => import("@/components/rutina/sheets/log-checkin-sheet"), { ssr: false, loading: () => <SheetSkeleton /> });
+const QuickSearchSheet = dynamic(() => import("@/components/rutina/sheets/quick-search-sheet"), { ssr: false, loading: () => <SheetSkeleton /> });
 
 // ===== Deep link & tombol back (ux-guidelines #4/#5) =====
 // Halaman disinkronkan ke location.hash sehingga back/forward browser menutup
