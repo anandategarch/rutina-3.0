@@ -44,6 +44,7 @@ import {
   RotateCcw,
   CircleCheck,
   Info,
+  MoreVertical,
 } from "lucide-react";
 import { toast } from "@/lib/rutina/notify";
 import { rutinaApi, api } from "@/lib/rutina/api";
@@ -123,16 +124,19 @@ const CATEGORY_ICON: Record<string, React.ElementType> = {
 };
 
 const CATEGORY_TONE: Record<string, "stone" | "garden" | "studio" | "vault" | "clay" | "gold"> = {
+  // Disiplin semantik §1a: GOLD hanya milestone (tujuan tabungan), CLAY
+  // hanya risiko/nilai negatif — kategori netral tak boleh meminjam
+  // keduanya (audit visual 3.0 P2; selaras kartu Temuan yang memakai clay).
   makan: "studio",
   transport: "studio",
-  tagihan: "gold",
-  belanja: "clay",
-  hiburan: "gold",
+  tagihan: "vault",
+  belanja: "stone",
+  hiburan: "studio",
   kesehatan: "garden",
   edukasi: "vault",
   gaji: "garden",
   freelance: "garden",
-  hadiah: "gold",
+  hadiah: "stone",
   lainnya: "stone",
   penyesuaian: "vault",
 };
@@ -477,8 +481,13 @@ const TxRow = React.memo(function TxRow({
   // terkontrol — Back tidak pernah menutupnya).
   const [confirmDelete, setConfirmDelete] = React.useState(false);
   useOverlayHistory(confirmDelete, () => setConfirmDelete(false));
+  // Satu tombol aksi (menu) — dua tombol 44px permanen menelan ±88px di
+  // 320px sehingga teks ledger kolaps; menu membuka strip aksi di baris
+  // bawah (target tetap 44px) — pola sama dengan baris lain yang lebih lapang.
+  const [actionsOpen, setActionsOpen] = React.useState(false);
+  const txLabel = t.note ?? catLabel(t.category);
   return (
-    <div className="flex items-center gap-3 py-2.5">
+    <div className="flex flex-wrap items-center gap-3 py-2.5">
       <span
         className={cn(
           "flex h-9 w-9 shrink-0 items-center justify-center rounded-full",
@@ -498,7 +507,9 @@ const TxRow = React.memo(function TxRow({
           <span className="min-w-0 break-words leading-snug text-sm font-semibold">{t.note ?? catLabel(t.category)}</span>
           {t.recurring !== "none" && <Repeat className="h-3 w-3 shrink-0 text-muted-foreground" />}
         </div>
-        <div className="mt-0.5 flex items-center gap-1.5 text-xs text-muted-foreground">
+        {/* Baris meta membungkus alih-alih berbagi satu garis — dulu Pill
+            max-w-55% + nama dompet di 320px pecah per-huruf (audit P1). */}
+        <div className="mt-0.5 flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-xs text-muted-foreground">
           {!isTransfer && (
             <Pill tone={catTone} className="min-w-0 max-w-[55%] px-1.5 py-0.5">
               {/* Kategori dalam pill membungkus 2 baris alih-alih terpotong. */}
@@ -522,21 +533,35 @@ const TxRow = React.memo(function TxRow({
         {formatRupiah(t.amount, { compact: true })}
       </span>
       <button
-        onClick={() => onEdit(t)}
+        onClick={() => setActionsOpen((v) => !v)}
+        aria-expanded={actionsOpen}
         className="press flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-muted-foreground hover:bg-secondary"
-        aria-label={`Ubah transaksi ${t.note ?? t.category}`}
+        aria-label={`Aksi transaksi ${txLabel}`}
       >
-        <Pencil className="h-4 w-4" />
+        <MoreVertical className="h-4 w-4" />
       </button>
-      <AlertDialog open={confirmDelete} onOpenChange={setConfirmDelete}>
-        <AlertDialogTrigger asChild>
+      {actionsOpen && (
+        <div className="flex basis-full items-center justify-end gap-2 pt-1">
           <button
-            className="press flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-muted-foreground hover:bg-clay-soft hover:text-clay-deep"
-            aria-label={`Hapus transaksi ${t.note ?? t.category}`}
+            onClick={() => {
+              setActionsOpen(false);
+              onEdit(t);
+            }}
+            className="press inline-flex h-11 items-center gap-1.5 rounded-xl bg-secondary px-3.5 text-xs font-bold text-foreground"
+            aria-label={`Ubah transaksi ${txLabel}`}
           >
-            <Trash2 className="h-4 w-4" />
+            <Pencil className="h-3.5 w-3.5" /> Ubah
           </button>
-        </AlertDialogTrigger>
+          <button
+            onClick={() => setConfirmDelete(true)}
+            className="press inline-flex h-11 items-center gap-1.5 rounded-xl bg-clay-soft px-3.5 text-xs font-bold text-clay-deep"
+            aria-label={`Hapus transaksi ${txLabel}`}
+          >
+            <Trash2 className="h-3.5 w-3.5" /> Hapus
+          </button>
+        </div>
+      )}
+      <AlertDialog open={confirmDelete} onOpenChange={setConfirmDelete}>
         <AlertDialogContent>
           <AlertDialogHeader>
             <AlertDialogTitle>Hapus transaksi ini?</AlertDialogTitle>
@@ -1341,7 +1366,10 @@ export default function FinanceScreen() {
               Garis kuitansi putus-putus di bawah figur — bahasa ledger
               Personal Vault, senada dengan kartu Saldo Beranda. */}
           <div className="relative mt-3 border-t border-dashed border-white/25 pt-3">
-            <Sparkline data={balanceTrend.series} height={40} color="var(--primary-foreground)" />
+            {/* color white — latar hero bg-vault invarian antar tema; dulu
+                var(--primary-foreground) membalik jadi hijau-gelap di dark
+                sehingga garis tren "+3:1 kotor" di samping teks putih. */}
+            <Sparkline data={balanceTrend.series} height={40} color="white" />
             <div className="mt-1.5 flex items-center gap-2">
               {balanceTrend.deltaPct !== null && (
                 <DeltaBadge delta={balanceTrend.deltaPct} suffix="%" className="bg-white/15 text-white" />
@@ -1408,7 +1436,7 @@ export default function FinanceScreen() {
           />
         </div>
         <p className="-mt-2 px-1 text-xs text-muted-foreground rise-in rise-in-1">
-          Batang mini: 7 hari terakhir · <span className="text-vault-deep">masuk</span> /{" "}
+          Batang mini: 7 hari terakhir · <span className="text-garden-deep">masuk</span> /{" "}
           <span className="text-clay">keluar</span> /{" "}
           <span className="text-foreground">selisih</span>
         </p>
@@ -1497,7 +1525,7 @@ export default function FinanceScreen() {
               description="Coba ubah bulan, filter, atau kata kunci pencarian."
             />
           ) : (
-            <div id="mutasi-list" className="max-h-[520px] overflow-y-auto scroll-thin rounded-xl">
+            <div id="mutasi-list" className="max-h-[520px] overflow-y-auto scroll-thin overscroll-contain rounded-xl">
               {/* Anchored-recipes #9/#19 (glide reflow): grup & baris meluncur ke
                   slotnya — hapus transaksi terakhir: baris meluncur tertutup,
                   grup runtuh, dan seluruh baris di bawahnya naik mulus via
@@ -1850,7 +1878,7 @@ export default function FinanceScreen() {
               }
             />
           ) : (
-            <div className="max-h-[420px] space-y-4 overflow-y-auto scroll-thin">
+            <div className="max-h-[420px] space-y-4 overflow-y-auto scroll-thin overscroll-contain">
               {budgetRows.map((b) => {
                 const Icon = CATEGORY_ICON[b.category] ?? CircleDollarSign;
                 const sisa = b.monthlyLimit - (b.spent ?? 0);
@@ -1862,7 +1890,7 @@ export default function FinanceScreen() {
                       </span>
                       <span className="min-w-0 flex-1 break-words leading-snug text-sm font-bold">{catLabel(b.category)}</span>
                       {b.pct > 1 && <Pill tone="clay">Melebihi batas</Pill>}
-                      {b.pct >= 0.75 && b.pct <= 1 && <Pill tone="gold">Hampir habis</Pill>}
+                      {b.pct >= 0.75 && b.pct <= 1 && <Pill tone="clay">Hampir habis</Pill>}
                       <button
                         onClick={() => {
                           setEditBudget(b);
@@ -1964,7 +1992,7 @@ export default function FinanceScreen() {
               }
             />
           ) : (
-            <div className="max-h-[480px] space-y-3 overflow-y-auto scroll-thin">
+            <div className="max-h-[480px] space-y-3 overflow-y-auto scroll-thin overscroll-contain">
               {goalRows.map((g) => {
                 const Icon = GOAL_ICON[g.icon] ?? CircleDollarSign;
                 const colorVar = GOAL_COLOR_VAR[g.color] ?? "var(--vault)";
@@ -1978,6 +2006,7 @@ export default function FinanceScreen() {
                       size={60}
                       stroke={7}
                       color={colorVar}
+                      caption={g.name}
                       value={
                         <span className="text-xs font-bold tabular text-vault-deep">{Math.round(g.pct * 100)}%</span>
                       }
@@ -2044,7 +2073,7 @@ export default function FinanceScreen() {
                 <span className="font-bold tabular text-clay">{formatRupiah(subscriptionMonthlyTotal)}</span>
               </div>
               <HBarList items={subscriptionBars} color={CLAY} height={8} />
-              <div className="max-h-[280px] space-y-2 overflow-y-auto scroll-thin">
+              <div className="max-h-[280px] space-y-2 overflow-y-auto scroll-thin overscroll-contain">
                 {subscriptions.map((s) => (
                   <div
                     key={s.id}
@@ -2115,7 +2144,7 @@ export default function FinanceScreen() {
             <DrawerDescription>Tambahkan sumber dana untuk mencatat transaksi.</DrawerDescription>
           </DrawerHeader>
           <div className="flex flex-1 min-h-0 flex-col">
-            <div className="flex-1 min-h-0 space-y-3 overflow-y-auto scroll-thin px-4 pb-4">
+            <div className="flex-1 min-h-0 space-y-3 overflow-y-auto scroll-thin overscroll-contain px-4 pb-4">
               <div className="space-y-1.5">
                 <Label htmlFor="wallet-name">Nama dompet</Label>
                 <Input
@@ -2171,7 +2200,7 @@ export default function FinanceScreen() {
             </DrawerDescription>
           </DrawerHeader>
           <div className="flex flex-1 min-h-0 flex-col">
-            <div className="flex-1 min-h-0 space-y-3 overflow-y-auto scroll-thin px-4 pb-4">
+            <div className="flex-1 min-h-0 space-y-3 overflow-y-auto scroll-thin overscroll-contain px-4 pb-4">
               <div className="space-y-1.5">
                 <Label htmlFor="recon-wallet">Dompet</Label>
                 <Select value={reconWalletId} onValueChange={setReconWalletId}>
@@ -2231,7 +2260,7 @@ export default function FinanceScreen() {
             <DrawerDescription>Atur batas pengeluaran bulanan untuk kategori ini.</DrawerDescription>
           </DrawerHeader>
           <div className="flex flex-1 min-h-0 flex-col">
-            <div className="flex-1 min-h-0 overflow-y-auto scroll-thin px-4 pb-4">
+            <div className="flex-1 min-h-0 overflow-y-auto scroll-thin overscroll-contain px-4 pb-4">
               <NumberField id="budget-limit" label="Limit bulanan" value={bLimit} onChange={setBLimit} prefix placeholder="0" />
             </div>
             <DrawerActions
@@ -2253,7 +2282,7 @@ export default function FinanceScreen() {
             <DrawerDescription>Pilih kategori pengeluaran lalu tentukan batas belanjanya tiap bulan.</DrawerDescription>
           </DrawerHeader>
           <div className="flex flex-1 min-h-0 flex-col">
-            <div className="flex-1 min-h-0 space-y-3 overflow-y-auto scroll-thin px-4 pb-4">
+            <div className="flex-1 min-h-0 space-y-3 overflow-y-auto scroll-thin overscroll-contain px-4 pb-4">
               <div className="space-y-1.5">
                 <Label htmlFor="budget-category">Kategori</Label>
                 <Select value={bCategory} onValueChange={setBCategory}>
@@ -2323,7 +2352,7 @@ export default function FinanceScreen() {
             </DrawerDescription>
           </DrawerHeader>
           <div className="flex flex-1 min-h-0 flex-col">
-            <div className="flex-1 min-h-0 overflow-y-auto scroll-thin px-4 pb-4">
+            <div className="flex-1 min-h-0 overflow-y-auto scroll-thin overscroll-contain px-4 pb-4">
               <NumberField id="goal-amount" label="Nominal dana" value={gAmount} onChange={setGAmount} prefix placeholder="0" />
             </div>
             <DrawerActions
@@ -2345,7 +2374,7 @@ export default function FinanceScreen() {
             <DrawerDescription>Rencanakan tabungan dengan target yang jelas.</DrawerDescription>
           </DrawerHeader>
           <div className="flex flex-1 min-h-0 flex-col">
-            <div className="flex-1 min-h-0 space-y-3 overflow-y-auto scroll-thin px-4 pb-4">
+            <div className="flex-1 min-h-0 space-y-3 overflow-y-auto scroll-thin overscroll-contain px-4 pb-4">
               <div className="space-y-1.5">
                 <Label htmlFor="goal-name">Nama tujuan</Label>
                 <Input

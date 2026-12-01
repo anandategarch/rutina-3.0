@@ -73,6 +73,7 @@ export function AmountInput({
   ariaDescribedby,
   autoFocus,
   disabled,
+  ...rest
 }: {
   id?: string;
   /** Digit murni (tanpa separator) — sumber kebenaran tetap string digit. */
@@ -89,7 +90,7 @@ export function AmountInput({
   ariaDescribedby?: string;
   autoFocus?: boolean;
   disabled?: boolean;
-}) {
+} & Omit<React.ComponentProps<"input">, "value" | "onChange" | "className" | "placeholder" | "disabled" | "autoFocus">) {
   const ref = React.useRef<HTMLInputElement>(null);
   const formatted = value ? groupID(value) : "";
 
@@ -110,6 +111,9 @@ export function AmountInput({
     });
   };
 
+  // Atribut a11y standar (aria-label, id, dsb.) kini diteruskan lewat rest —
+  // dulu prop kebab-case seperti aria-label dibuang diam-diam sehingga input
+  // "Saldo awal" di form dompet inline tanpa nama aksesibel (audit visual 3.0 P1).
   return (
     <input
       ref={ref}
@@ -129,6 +133,7 @@ export function AmountInput({
       autoFocus={autoFocus}
       disabled={disabled}
       className={className}
+      {...rest}
     />
   );
 }
