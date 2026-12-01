@@ -445,7 +445,7 @@ export default function HomeScreen() {
     }
     try {
       await navigator.clipboard.writeText(weekRecapText);
-      toast.success("Rekap pekan disalin ke clipboard");
+      celebrate({ kind: "copy", title: "Rekap pekan disalin", tone: "garden" });
     } catch {
       toast.error("Tidak bisa membagikan di lingkungan ini. Salin manual bila perlu.");
     }

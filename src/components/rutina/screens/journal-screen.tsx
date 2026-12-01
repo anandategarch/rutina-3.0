@@ -938,7 +938,7 @@ function EntrySheet({ entry, onClose }: { entry: JournalEntry | null; onClose: (
     mutationFn: () => rutinaApi.deleteJournal(entry!.id),
     onSuccess: () => {
       invalidate();
-      toast.success("Catatan dihapus");
+      celebrate({ kind: "delete", title: "Catatan dihapus", tone: "writer" });
       setConfirmDelete(false);
       onClose();
     },

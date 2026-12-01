@@ -164,9 +164,11 @@ export default function ProfileScreen() {
       a.click();
       a.remove();
       URL.revokeObjectURL(url);
-      toast.success(
-        format === "json" ? "Cadangan JSON berhasil diunduh" : "Transaksi CSV berhasil diunduh"
-      );
+      celebrate({
+        kind: "download",
+        title: format === "json" ? "Cadangan JSON diunduh" : "Transaksi CSV diunduh",
+        tone: "gold",
+      });
     } catch (e) {
       toast.error(e instanceof Error ? e.message : "Gagal mengekspor data");
     } finally {
@@ -200,7 +202,12 @@ export default function ProfileScreen() {
     },
     onSuccess: () => {
       qc.invalidateQueries();
-      toast.success("Data berhasil dipulihkan dari cadangan");
+      celebrate({
+        kind: "restore",
+        title: "Data dipulihkan",
+        sub: "Semua catatan kembali dari cadangan",
+        tone: "gold",
+      });
       setImportConfirmText("");
     },
     onError: (e: Error) => toast.error(e.message),
@@ -232,7 +239,12 @@ export default function ProfileScreen() {
     },
     onSuccess: () => {
       qc.invalidateQueries();
-      toast.success("Semua data berhasil dihapus");
+      celebrate({
+        kind: "delete",
+        title: "Semua data dihapus",
+        sub: "Rutina mulai dari halaman kosong",
+        tone: "gold",
+      });
       setResetOpen(false);
       setResetStep(1);
       setResetConfirmText("");

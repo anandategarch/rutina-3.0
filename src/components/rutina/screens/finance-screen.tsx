@@ -798,7 +798,12 @@ export default function FinanceScreen() {
   const deleteTx = useMutation({
     mutationFn: (id: string) => rutinaApi.deleteTransaction(id),
     onSuccess: () => {
-      toast.success("Transaksi dihapus");
+      celebrate({
+        kind: "delete",
+        title: "Transaksi dihapus",
+        sub: "Catatan keluar dari buku kas",
+        tone: "vault",
+      });
       // audit D-H3: penghapusan transaksi mengubah spent anggaran & status
       // hari bolong (Jaga Catatan) — tanpa keys ini kartu Anggaran/Hari Bolong
       // menampilkan angka lama sampai user pindah tab (staleTime 15-30 dtk,
@@ -863,7 +868,12 @@ export default function FinanceScreen() {
   const deleteBudget = useMutation({
     mutationFn: (id: string) => api.delete<{ ok: boolean }>(`/api/budgets/${id}`),
     onSuccess: () => {
-      toast.success("Anggaran dihapus");
+      celebrate({
+        kind: "delete",
+        title: "Anggaran dihapus",
+        sub: "Limit kategori dilepas",
+        tone: "vault",
+      });
       invalidateAfterMutation(qc, ["budgets"]);
     },
     onError: (e: Error) => toast.error(e.message),

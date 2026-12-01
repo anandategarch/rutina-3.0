@@ -982,7 +982,7 @@ const WorkoutHistoryCard = React.memo(function WorkoutHistoryCard({ workout: w }
     mutationFn: rutinaApi.deleteWorkout,
     onSuccess: () => {
       invalidateAfterMutation(queryClient, ["workouts"]);
-      toast.success("Latihan dihapus");
+      celebrate({ kind: "delete", title: "Latihan dihapus", tone: "studio" });
     },
     onError: (err: Error) => {
       toast.error(err.message || "Gagal menghapus latihan");
@@ -1346,7 +1346,7 @@ function NutritionTab({ workouts = [] }: { workouts?: Workout[] }) {
     mutationFn: rutinaApi.deleteFood,
     onSuccess: () => {
       invalidateAfterMutation(queryClient, ["foods"]);
-      toast.success("Asupan dihapus");
+      celebrate({ kind: "delete", title: "Asupan dihapus", tone: "studio" });
     },
     onError: (err: Error) => {
       toast.error(err.message || "Gagal menghapus asupan");

@@ -671,9 +671,9 @@ export default function HabitsScreen() {
       return { prev, action };
     },
     onSuccess: (_res, vars, ctx) => {
-      // Pembatalan check-in = undo (bukan simpan) → tetap toast; sisanya momen
-      // simpan yang indah via SavePop.
-      if (ctx?.action === "removed") toast.success("Check-in dibatalkan");
+      // Pembatalan check-in = undo (bukan simpan) → stempel varian undo; sisanya
+      // momen simpan yang indah via SavePop.
+      if (ctx?.action === "removed") celebrate({ kind: "undo", title: "Check-in dibatalkan", tone: "garden" });
       else if (vars.toastMsg) celebrate({ title: vars.toastMsg, tone: "garden" });
       else if (ctx?.action === "upgraded") celebrate({ title: "Progres tersimpan", tone: "garden" });
       else celebrate({ title: "Check-in tercatat", tone: "garden" });
@@ -1642,7 +1642,21 @@ function HabitDetailDrawer({
   const archiveMutation = useMutation({
     mutationFn: () => rutinaApi.updateHabit(habit!.id, { archived: !habit!.archived }),
     onSuccess: () => {
-      toast.success(habit?.archived ? "Kebiasaan dipulihkan" : "Kebiasaan diarsipkan");
+      if (habit?.archived) {
+        celebrate({
+          kind: "restore",
+          title: "Kebiasaan dipulihkan",
+          sub: "Kembali tumbuh di taman",
+          tone: "garden",
+        });
+      } else {
+        celebrate({
+          kind: "archive",
+          title: "Kebiasaan diarsipkan",
+          sub: "Menunggu di rak arsip",
+          tone: "garden",
+        });
+      }
       invalidateAfterMutation(qc, ["habits"]);
       onClose();
     },
@@ -1665,7 +1679,12 @@ function HabitDetailDrawer({
   const unshieldMutation = useMutation({
     mutationFn: (date: string) => rutinaApi.unshieldHabit(habit!.id, date),
     onSuccess: () => {
-      toast.success("Pelindung dilepas");
+      celebrate({
+        kind: "leaf",
+        title: "Pelindung dilepas",
+        sub: "Rumah Kaca dibuka kembali",
+        tone: "garden",
+      });
       invalidateAfterMutation(qc, ["habits"]);
     },
     onError: (e: Error) => toast.error(e.message),
@@ -1674,7 +1693,12 @@ function HabitDetailDrawer({
   const deleteMutation = useMutation({
     mutationFn: () => rutinaApi.deleteHabit(habit!.id),
     onSuccess: () => {
-      toast.success("Kebiasaan dihapus");
+      celebrate({
+        kind: "delete",
+        title: "Kebiasaan dihapus",
+        sub: "Riwayatnya ikut bersih",
+        tone: "garden",
+      });
       invalidateAfterMutation(qc, ["habits"]);
       onClose();
     },
