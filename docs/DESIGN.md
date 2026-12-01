@@ -448,7 +448,9 @@ gap chip ≥8px, dan paragraf bantuan multi-kalimat naik ke `text-sm`.
 Sisa backlog (urutan prioritas):
 
 1. **ux#55** — error validasi inline per-field (`aria-invalid` + `aria-describedby`)
-   di 6 sheet; saat ini hanya toast.
+   di 6 sheet; saat ini hanya toast. (Beranda sheet transaksi sudah memakai
+   inline error "Nominal wajib diisi" — audit Des 2026 melihat pola ini layak
+   diperluas ke sheet lain.)
 2. **ux#138** — kegagalan simpan perlu jalur error inline persisten (bukan hanya toast).
 3. **ux#56** — validasi on-blur untuk field numerik.
 4. **ux#134** — hindari pre-disable tombol submit berbasis validasi; tampilkan pesan saat klik.
@@ -457,6 +459,13 @@ Sisa backlog (urutan prioritas):
 6. **ux#52 / nextjs#38** — analisis ukuran bundel (`@next/bundle-analyzer`).
 7. **nextjs#51 (lanjutan)** — CSP dengan nonce per-request via middleware (menghapus
    `'unsafe-inline'`).
+8. **piala#0 (temuan audit Des 2026)** — Koleksi Piala di Statistik selalu 0/9:
+   tidak ada satu pun jalur kode yang menulis `unlockedAt` selain reset/import
+   (`rg -n unlockedAt src` → hanya danger/reset, import, catalog-ensure).
+   Katalog dan stempel visual sudah siap; yang hilang adalah evaluator kriteria
+   (mis. "Langkah Pertama" = habit pertama dibuat, "streak-7" = runtun 7 hari).
+   Menyusun evaluator adalah keputusan bisnis baru, jadi dicatat di sini dulu,
+   bukan dikerjakan diam-diam dalam audit visual.
 
 ## 7. Atribusi
 
