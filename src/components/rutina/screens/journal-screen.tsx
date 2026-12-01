@@ -18,6 +18,7 @@ import {
 } from "lucide-react";
 import { toast } from "@/lib/rutina/notify";
 import { useRutinaStore } from "@/store/rutina";
+import { useOverlayHistory } from "@/lib/rutina/overlay-history";
 import { rutinaApi } from "@/lib/rutina/api";
 import {
   todayStr,
@@ -861,6 +862,12 @@ function EntrySheet({ entry, onClose }: { entry: JournalEntry | null; onClose: (
   const [pinned, setPinned] = React.useState(false);
   const [confirmDelete, setConfirmDelete] = React.useState(false);
   const [confirmDiscard, setConfirmDiscard] = React.useState(false);
+  // audit P3 #9/#10: sheet entri + kedua konfirmasinya = tiga layer terpisah —
+  // Back menutup konfirmasi paling atas dulu, baru sheet entri (edit yang
+  // belum disimpan tetap terlindungi oleh dirty-guard saat ditutup via UI).
+  useOverlayHistory(!!entry, () => onClose());
+  useOverlayHistory(confirmDelete, () => setConfirmDelete(false));
+  useOverlayHistory(confirmDiscard, () => setConfirmDiscard(false));
 
   React.useEffect(() => {
     if (entry) {

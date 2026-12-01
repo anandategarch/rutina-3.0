@@ -24,6 +24,7 @@ import { Drawer, DrawerContent, DrawerTitle, DrawerDescription } from "@/compone
 import { useRutinaStore, type MainTab, type RutinaPage } from "@/store/rutina";
 import { rutinaApi } from "@/lib/rutina/api";
 import { attachOfflinePersistence, restoreOfflineCache } from "@/lib/rutina/offline-cache";
+import { useOverlayHistory, QUICK_ACTION_GROUP } from "@/lib/rutina/overlay-history";
 import { ScreenSkeleton } from "@/components/rutina/screen-skeleton";
 import SheetSkeleton from "@/components/rutina/sheets/sheet-skeleton";
 import { cn } from "@/lib/utils";
@@ -533,6 +534,8 @@ export function RutinaApp() {
   // audit D-L8: sheet pencarian lazy sama seperti sheet lain — chunk-nya baru
   // di-fetch pada penggunaan pertama, bukan menumpuk beban startup.
   const searchOpen = useRutinaStore((s) => s.searchOpen);
+  const quickAction = useRutinaStore((s) => s.quickAction);
+  const hubOpen = useRutinaStore((s) => s.hubOpen);
   const [searchUsed, setSearchUsed] = React.useState(false);
   React.useEffect(() => {
     if (searchOpen) setSearchUsed(true);
@@ -577,76 +580,35 @@ export function RutinaApp() {
     return () => window.removeEventListener("popstate", onPop);
   }, [setPage, page]);
 
-  // ===== Temuan audit UX: Back pertama menutup sheet, bukan meninggalkan layar =====
-  // Satu entri history per overlay (hub / sheet aksi cepat / pencarian). Saat
-  // overlay terbuka → pushState; ditutup lewat UI → entri dibersihkan via
-  // replaceState (sinkron — tanpa race history.back()); tombol Back → popstate
-  // menutup overlay teratas. Transisi hub → sheet (setQuickAction menutup hub
-  // dalam satu setState) mengadopsi entri yang sama sehingga kedalaman history
-  // tetap konsisten tanpa entri mati.
-  const overlayQuickAction = useRutinaStore((s) => s.quickAction);
-  const overlayHubOpen = useRutinaStore((s) => s.hubOpen);
-  const overlayOpen = overlayQuickAction !== null || overlayHubOpen || searchOpen;
-  const overlayWasOpenRef = React.useRef(false);
-  const overlayPopClosingRef = React.useRef(false);
-
-  React.useEffect(() => {
-    const was = overlayWasOpenRef.current;
-    overlayWasOpenRef.current = overlayOpen;
-    if (typeof window === "undefined") return;
-    const state = history.state as { rutinaOverlay?: boolean } | null;
-    if (overlayOpen && !was) {
-      if (!(state && state.rutinaOverlay)) {
-        history.pushState({ rutinaOverlay: true }, "");
-      }
-    } else if (!overlayOpen && was) {
-      if (state && state.rutinaOverlay) {
-        if (overlayPopClosingRef.current) {
-          // Ditutup oleh tombol Back — entri sudah dikonsumsi browser, tidak
-          // ada yang perlu dirapikan.
-          overlayPopClosingRef.current = false;
-        } else {
-          // Ditutup via UI (X / geser / Esc): konsumsi entri overlay dengan
-          // history.back() lalu supresi popstate-nya — tanpa langkah back
-          // mati, tanpa race replaceState. Jarak antar aksi pengguna
-          // (tutup lalu buka lagi) selalu lebih lambat dari satu frame,
-          // sehingga aman dari kondisi balapan.
-          overlayPopClosingRef.current = true;
-          history.back();
-        }
-      }
-    }
-  }, [overlayOpen]);
-
-  React.useEffect(() => {
-    const onPop = () => {
-      const s = useRutinaStore.getState();
-      // Konsumsi flag supresi dari history.back() penutupan via UI — popstate
-      // ini hanya membersihkan entri, bukan perintah menutup overlay.
-      const suppressOnly = overlayPopClosingRef.current;
-      overlayPopClosingRef.current = false;
-      if (suppressOnly) return;
-      // Prioritas sesuai tumpukan visual: sheet aksi cepat paling atas,
-      // lalu pencarian, lalu hub tindakan cepat.
-      if (s.quickAction) {
-        overlayPopClosingRef.current = true;
-        useRutinaStore.setState({
-          quickAction: null,
-          journalPrefill: null,
-          transactionPrefill: null,
-          transactionEdit: null,
-        });
-      } else if (s.searchOpen) {
-        overlayPopClosingRef.current = true;
-        s.setSearchOpen(false);
-      } else if (s.hubOpen) {
-        overlayPopClosingRef.current = true;
-        s.setHubOpen(false);
-      }
-    };
-    window.addEventListener("popstate", onPop);
-    return () => window.removeEventListener("popstate", onPop);
-  }, []);
+  // ===== Back untuk SEMUA overlay — koordinator tumpukan (audit P3 #9/#10) =====
+  // Sistem lama (satu boolean overlayOpen + dua flag) hanya mengenal hub/sheet
+  // aksi cepat/pencarian, dan satu Back menutup sheet BERSAMA konfirmasi yang
+  // menumpuk di atasnya. Kini digantikan koordinator overlay-history: layer
+  // teratas ditutup lebih dulu (konfirmasi di atas sheet → sheet tetap hidup),
+  // dan drawer/dialog lokal di seluruh layar juga terdaftar (lihat tiap layar).
+  // Aliran aksi cepat (hub → sheet → pencarian) berbagi satu grup sehingga
+  // pergantian dalam satu commit mengadopsi entri yang sama.
+  useOverlayHistory(
+    quickAction !== null,
+    () =>
+      useRutinaStore.setState({
+        quickAction: null,
+        journalPrefill: null,
+        transactionPrefill: null,
+        transactionEdit: null,
+      }),
+    QUICK_ACTION_GROUP
+  );
+  useOverlayHistory(
+    hubOpen,
+    () => useRutinaStore.getState().setHubOpen(false),
+    QUICK_ACTION_GROUP
+  );
+  useOverlayHistory(
+    searchOpen,
+    () => useRutinaStore.getState().setSearchOpen(false),
+    QUICK_ACTION_GROUP
+  );
 
   return (
     <QueryClientProvider client={queryClient}>

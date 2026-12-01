@@ -4,6 +4,7 @@ import * as React from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Pin, Laugh, Smile, Meh, Frown, CloudRain } from "lucide-react";
 import { toast } from "@/lib/rutina/notify";
+import { useOverlayHistory } from "@/lib/rutina/overlay-history";
 import { Drawer, DrawerContent, DrawerHeader, DrawerTitle, DrawerDescription } from "@/components/ui/drawer";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -98,6 +99,10 @@ export default function AddJournalSheet({
     mood !== null ||
     pinned;
   const [confirmDiscard, setConfirmDiscard] = React.useState(false);
+  // audit P3 #9/#10: konfirmasi = layer tersendiri di atas sheet — Back
+  // pertama menutup konfirmasi SAJA (sheet tetap terbuka), Back kedua
+  // menutup sheet-nya.
+  useOverlayHistory(confirmDiscard, () => setConfirmDiscard(false));
   const handleOpenChange = (o: boolean) => {
     if (!o) {
       if (saved) {

@@ -3,6 +3,7 @@
 import * as React from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { toast } from "@/lib/rutina/notify";
+import { useOverlayHistory } from "@/lib/rutina/overlay-history";
 import { Search, Loader2, Flame, ArrowLeft, UtensilsCrossed, WifiOff } from "lucide-react";
 import { Drawer, DrawerContent, DrawerHeader, DrawerTitle, DrawerDescription } from "@/components/ui/drawer";
 import { Input } from "@/components/ui/input";
@@ -119,6 +120,10 @@ export default function AddFoodSheet({ open, onClose }: { open: boolean; onClose
     meal !== initialMealDate.meal ||
     date !== initialMealDate.date;
   const [confirmDiscard, setConfirmDiscard] = React.useState(false);
+  // audit P3 #9/#10: konfirmasi = layer tersendiri di atas sheet — Back
+  // pertama menutup konfirmasi SAJA (sheet tetap terbuka), Back kedua
+  // menutup sheet-nya.
+  useOverlayHistory(confirmDiscard, () => setConfirmDiscard(false));
   const handleOpenChange = (o: boolean) => {
     if (!o) {
       if (saved) {

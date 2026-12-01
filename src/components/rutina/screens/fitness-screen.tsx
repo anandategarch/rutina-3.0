@@ -86,6 +86,7 @@ import {
   weekStart,
 } from "@/lib/rutina/format";
 import { useRutinaStore, type FitnessTab } from "@/store/rutina";
+import { useOverlayHistory } from "@/lib/rutina/overlay-history";
 import type { Workout, StrengthItem, FoodEntry, CheckIn, BodyMetric } from "@/types/rutina";
 
 // ============ Meta & helpers ============
@@ -957,6 +958,10 @@ function HistorySection({ workouts }: { workouts: Workout[] }) {
 const WorkoutHistoryCard = React.memo(function WorkoutHistoryCard({ workout: w }: { workout: Workout }) {
   const queryClient = useQueryClient();
   const [expanded, setExpanded] = React.useState(false);
+  // audit P3 #9: konfirmasi hapus = layer Back tersendiri (dulu trigger tak
+  // terkontrol — Back tidak pernah menutupnya).
+  const [confirmDelete, setConfirmDelete] = React.useState(false);
+  useOverlayHistory(confirmDelete, () => setConfirmDelete(false));
   const meta = TYPE_META[w.type];
   const Icon = meta.icon;
   const items = w.type === "strength" ? parseStrength(w.strength) : [];
@@ -1005,7 +1010,7 @@ const WorkoutHistoryCard = React.memo(function WorkoutHistoryCard({ workout: w }
             )}
           </div>
         </div>
-        <AlertDialog>
+        <AlertDialog open={confirmDelete} onOpenChange={setConfirmDelete}>
           <AlertDialogTrigger asChild>
             <button
               aria-label={`Hapus sesi ${w.title ?? meta.label}`}
@@ -1327,6 +1332,11 @@ function NutritionTab({ workouts = [] }: { workouts?: Workout[] }) {
     },
   });
 
+  // audit P3 #9: konfirmasi hapus asupan (inline di daftar) = layer Back
+  // tersendiri — id entri yang dikonfirmasi, null = tertutup.
+  const [confirmFoodId, setConfirmFoodId] = React.useState<string | null>(null);
+  useOverlayHistory(confirmFoodId !== null, () => setConfirmFoodId(null));
+
   const saveTarget = () => {
     const n = Number(targetDraft);
     if (!Number.isFinite(n) || n < 500 || n > 10000) {
@@ -1542,7 +1552,10 @@ function NutritionTab({ workouts = [] }: { workouts?: Workout[] }) {
                           <span className="shrink-0 text-xs font-bold tabular text-studio-deep">
                             {formatNumber(e.calories)} kkal
                           </span>
-                          <AlertDialog>
+                          <AlertDialog
+                            open={confirmFoodId === e.id}
+                            onOpenChange={(o) => setConfirmFoodId(o ? e.id : null)}
+                          >
                             <AlertDialogTrigger asChild>
                               <button
                                 disabled={deleteMutation.isPending}

@@ -36,6 +36,7 @@ import {
   TrendLine,
 } from "@/components/rutina/charts";
 import { useRutinaStore } from "@/store/rutina";
+import { useOverlayHistory } from "@/lib/rutina/overlay-history";
 import { rutinaApi } from "@/lib/rutina/api";
 import {
   weekStart,
@@ -762,6 +763,9 @@ function LegendDot({ className, label }: { className: string; label: string }) {
 }
 
 function DayDetailDrawer({ day, stats, onClose }: { day: string | null; stats: StatsPayload; onClose: () => void }) {
+  // audit P3 #9: drawer ringkasan hari = layer Back — dulu Back meninggalkan
+  // aplikasi walau drawer kalender terbuka.
+  useOverlayHistory(!!day, onClose);
   const { data, isLoading, isError, error, refetch } = useQuery({
     queryKey: ["day-detail", day],
     queryFn: async () => {

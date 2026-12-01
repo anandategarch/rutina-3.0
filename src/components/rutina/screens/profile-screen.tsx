@@ -23,6 +23,7 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import { toast } from "@/lib/rutina/notify";
+import { useOverlayHistory } from "@/lib/rutina/overlay-history";
 import { useTheme } from "next-themes";
 import { useRutinaStore } from "@/store/rutina";
 import { rutinaApi } from "@/lib/rutina/api";
@@ -73,6 +74,12 @@ export default function ProfileScreen() {
   const [editName, setEditName] = React.useState("");
   const [editVoice, setEditVoice] = React.useState("");
   const [confirmDiscard, setConfirmDiscard] = React.useState(false);
+  // audit P3 #9/#10: seluruh overlay layar Profil = layer Back masing-masing —
+  // dialog edit, konfirmasi buang (di atas dialog edit), konfirmasi reset
+  // (dua langkah), konfirmasi pulihkan data, dan dialog FAQ. Konfirmasi
+  // berada DI ATAS dialog editnya → Back menutup konfirmasi lebih dulu.
+  useOverlayHistory(editOpen, () => setEditOpen(false));
+  useOverlayHistory(confirmDiscard, () => setConfirmDiscard(false));
 
   React.useEffect(() => {
     if (editOpen && profile) {
@@ -134,6 +141,9 @@ export default function ProfileScreen() {
   // audit B1-A1: frasa konfirmasi hapus seluruh data
   const [resetConfirmText, setResetConfirmText] = React.useState("");
   const [faqOpen, setFaqOpen] = React.useState(false);
+  useOverlayHistory(resetOpen, () => setResetOpen(false));
+  useOverlayHistory(pendingImport !== null, () => setPendingImport(null));
+  useOverlayHistory(faqOpen, () => setFaqOpen(false));
 
   const downloadExport = async (format: "json" | "csv") => {
     setBusyExport(format);

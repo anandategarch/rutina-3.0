@@ -101,6 +101,7 @@ import {
 } from "@/components/ui/alert-dialog";
 import type { Budget, SavingsGoal, Transaction, VaultMisses } from "@/types/rutina";
 import { useRutinaStore } from "@/store/rutina";
+import { useOverlayHistory } from "@/lib/rutina/overlay-history";
 import { cn } from "@/lib/utils";
 
 // ============ Konstanta modul Vault ============
@@ -472,6 +473,10 @@ const TxRow = React.memo(function TxRow({
   const isIncome = t.type === "income";
   const isTransfer = t.type === "transfer";
   const catTone = CATEGORY_TONE[t.category] ?? "stone";
+  // audit P3 #9: konfirmasi hapus = layer Back tersendiri (dulu trigger tak
+  // terkontrol — Back tidak pernah menutupnya).
+  const [confirmDelete, setConfirmDelete] = React.useState(false);
+  useOverlayHistory(confirmDelete, () => setConfirmDelete(false));
   return (
     <div className="flex items-center gap-3 py-2.5">
       <span
@@ -523,7 +528,7 @@ const TxRow = React.memo(function TxRow({
       >
         <Pencil className="h-4 w-4" />
       </button>
-      <AlertDialog>
+      <AlertDialog open={confirmDelete} onOpenChange={setConfirmDelete}>
         <AlertDialogTrigger asChild>
           <button
             className="press flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-muted-foreground hover:bg-clay-soft hover:text-clay-deep"
@@ -843,6 +848,21 @@ export default function FinanceScreen() {
   const [reconWalletId, setReconWalletId] = React.useState("");
   const [reconActual, setReconActual] = React.useState("");
   const reconWallets = React.useMemo(() => wallets.filter((w) => !w.archived), [wallets]);
+
+  // ===== audit P3 #9: Back menutup drawer/dialog lokal layar Keuangan =====
+  // Enam drawer modal di layar ini (Dompet Baru, Rekonsiliasi, Edit Limit,
+  // Anggaran Baru, Tambah Dana, Tujuan Baru) masing-masing layer Back —
+  // dulu Back selalu meninggalkan aplikasi walau drawer terbuka.
+  useOverlayHistory(walletOpen, () => setWalletOpen(false));
+  useOverlayHistory(reconOpen, () => setReconOpen(false));
+  useOverlayHistory(!!editBudget, () => setEditBudget(null));
+  useOverlayHistory(newBudgetOpen, () => setNewBudgetOpen(false));
+  useOverlayHistory(!!contribGoal, () => setContribGoal(null));
+  useOverlayHistory(newGoalOpen, () => setNewGoalOpen(false));
+  // Konfirmasi hapus anggaran (inline di daftar): satu layer untuk dialog
+  // aktif — id anggaran yang dikonfirmasi, null = tertutup.
+  const [confirmBudgetId, setConfirmBudgetId] = React.useState<string | null>(null);
+  useOverlayHistory(confirmBudgetId !== null, () => setConfirmBudgetId(null));
 
   // Saat drawer dibuka, default dompet = dompet aktif pertama
   React.useEffect(() => {
@@ -1851,7 +1871,10 @@ export default function FinanceScreen() {
                       >
                         <Pencil className="h-4 w-4" />
                       </button>
-                      <AlertDialog>
+                      <AlertDialog
+                        open={confirmBudgetId === b.id}
+                        onOpenChange={(o) => setConfirmBudgetId(o ? b.id : null)}
+                      >
                         <AlertDialogTrigger asChild>
                           <button
                             className="press flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-muted-foreground hover:bg-clay-soft hover:text-clay-deep"

@@ -40,6 +40,7 @@ import {
 } from "lucide-react";
 import { toast } from "@/lib/rutina/notify";
 import { useRutinaStore } from "@/store/rutina";
+import { useOverlayHistory } from "@/lib/rutina/overlay-history";
 import { rutinaApi } from "@/lib/rutina/api";
 import { invalidateAfterMutation } from "@/lib/rutina/queries";
 import { LoadErrorState } from "@/components/rutina/load-error-state";
@@ -564,6 +565,13 @@ export default function HabitsScreen() {
   const [detailId, setDetailId] = React.useState<string | null>(null);
   const [editOpen, setEditOpen] = React.useState(false);
   const [editingHabit, setEditingHabit] = React.useState<Habit | undefined>(undefined);
+  // audit P3 #9: drawer detail & sheet edit lokal = layer Back masing-masing
+  // (dulu Back meninggalkan aplikasi walau drawer/sheet kebiasaan terbuka).
+  useOverlayHistory(Boolean(detailId), () => setDetailId(null));
+  useOverlayHistory(editOpen, () => {
+    setEditOpen(false);
+    setEditingHabit(undefined);
+  });
 
   // ux-guidelines #84: pratinjau 8 habit teratas, sisanya via disclosure "Lihat semua"
   const [showAllHabits, setShowAllHabits] = React.useState(false);
@@ -1522,6 +1530,10 @@ function HabitDetailDrawer({
   const qc = useQueryClient();
   const [confirmOpen, setConfirmOpen] = React.useState(false);
   const [archiveConfirmOpen, setArchiveConfirmOpen] = React.useState(false);
+  // audit P3 #10: konfirmasi hapus/arsip = layer tersendiri DI ATAS drawer
+  // detail — Back pertama menutup konfirmasi saja, drawer tetap terbuka.
+  useOverlayHistory(confirmOpen, () => setConfirmOpen(false));
+  useOverlayHistory(archiveConfirmOpen, () => setArchiveConfirmOpen(false));
 
   // motion rule check-pop (ux #119): pop aksi sukses di drawer. Counter terpisah
   // untuk +step (popStep) & aturan 2 menit (popCheck) agar tak saling memicu;
