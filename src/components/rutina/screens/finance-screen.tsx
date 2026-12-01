@@ -80,7 +80,7 @@ import {
   Sparkline,
   StackBar,
   TrendLine,
-  rampColor,
+  seriesColor,
 } from "@/components/rutina/charts";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Label } from "@/components/ui/label";
@@ -955,7 +955,7 @@ export default function FinanceScreen() {
         name: w.name,
         balance,
         share: balance > 0 ? balance / positiveSum : 0,
-        color: rampColor(i, Math.max(1, wallets.length)),
+        color: seriesColor(i),
       };
     });
   }, [wallets]);
@@ -1686,7 +1686,7 @@ export default function FinanceScreen() {
                 <Donut
                   slices={compositionSlices.map((s, i) => ({
                     ...s,
-                    color: rampColor(i, compositionSlices.length),
+                    color: seriesColor(i),
                   }))}
                   size={132}
                   thickness={16}
@@ -1709,7 +1709,7 @@ export default function FinanceScreen() {
                     <div key={s.label} className="flex items-center gap-2 text-xs">
                       <span
                         className="h-2.5 w-2.5 shrink-0 rounded-full"
-                        style={{ backgroundColor: rampColor(i, compositionSlices.length) }}
+                        style={{ backgroundColor: seriesColor(i) }}
                         aria-hidden
                       />
                       <span className="min-w-0 flex-1 break-words leading-snug font-semibold">{s.label}</span>

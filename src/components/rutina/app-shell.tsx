@@ -368,7 +368,9 @@ function OverlayPage({ page, children }: { page: RutinaPage; children: React.Rea
         const el = ref.current;
         if (el) scrollMemory.set(`overlay:${page}`, el.scrollTop);
       }}
-      className="absolute inset-0 z-[45] bg-background paper-grid overflow-y-auto overscroll-contain pb-[env(safe-area-inset-bottom,0px)]"
+      // overflow-x-hidden: paritas dengan wadah gulir utama — satu anak lebar
+      // (string panjang tanpa break/SVG besar) tak boleh meluber overlay.
+      className="absolute inset-0 z-[45] bg-background paper-grid overflow-y-auto overflow-x-hidden overscroll-contain pb-[env(safe-area-inset-bottom,0px)]"
     >
       <div className="mx-auto w-full max-w-[512px]">{children}</div>
     </motion.div>
@@ -394,6 +396,9 @@ function OverlayPages() {
 function MainContent() {
   const page = useRutinaStore((s) => s.page);
   return (
+    // 84px = tinggi bottom-nav (±60px, grid 5 kolom + label) + ruang napas
+    // 24px agar konten terakhir tidak tertutup nav; nav diukur visual — bila
+    // label nav berubah baris, nilai ini yang perlu disesuaikan.
     <div className="flex-1 flex flex-col pb-[calc(84px+env(safe-area-inset-bottom,0px))]">
       {/* motion.csv #10: transisi halaman subtle — crossfade 180ms masuk /
           120ms keluar (exit ±67% lebih cepat dari enter), TANPA y-offset

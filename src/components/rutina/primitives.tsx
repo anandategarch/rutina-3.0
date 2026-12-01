@@ -313,7 +313,7 @@ export function ProgressRing({
           strokeDashoffset={filled ? c * (1 - clamped) : c}
           style={{
             transition: "stroke-dashoffset var(--motion-slow) var(--ease-out)",
-            filter: `drop-shadow(0 1px 2px ${color}40)`,
+            filter: `drop-shadow(0 1px 2px color-mix(in srgb, ${color} 25%, transparent))`,
           }}
         />
       </svg>
@@ -357,8 +357,11 @@ export const HABIT_CATEGORY_META: Record<string, { label: string; tone: keyof ty
   productivity: { label: "Produktivitas", tone: "studio" },
   mind: { label: "Pikiran", tone: "writer" },
   finance: { label: "Keuangan", tone: "vault" },
-  social: { label: "Sosial", tone: "gold" },
-  learning: { label: "Belajar", tone: "vault" },
+  // §1a: gold = milestone SAJA, vault = keuangan SAJA — Sosial kini studio
+  // (energik) dan Belajar writer (pengetahuan) agar chip kategori tidak
+  // terbaca sebagai milestone/transaksi (audit visual 3.0 P2).
+  social: { label: "Sosial", tone: "studio" },
+  learning: { label: "Belajar", tone: "writer" },
 };
 
 export const TIME_OF_DAY_META: Record<string, { label: string }> = {

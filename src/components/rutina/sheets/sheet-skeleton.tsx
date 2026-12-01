@@ -26,7 +26,7 @@ export default function SheetSkeleton() {
       >
         {/* Handle affordance — sama seperti sheet asli */}
         <div className="mx-auto mt-3 h-2 w-[100px] rounded-full bg-muted" />
-        <div className="animate-pulse px-4 pb-4 pt-3 space-y-4">
+        <div className="skeleton-shimmer px-4 pb-4 pt-3 space-y-4">
           <div className="h-6 w-44 rounded-lg bg-secondary/70" />
           <div className="h-4 w-64 rounded bg-secondary/50" />
           <div className="pt-2 space-y-3">

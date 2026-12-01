@@ -5,8 +5,9 @@ import { cn } from "@/lib/utils";
 
 /* ============================================================
    RUTINA CHART KIT — lightweight pure-SVG data visualizations.
-   Palette discipline: sage ramp for primary data, clay only for
-   negative/outflow semantics, neutral gray for baselines.
+   Palette discipline: 5 warna seri semantik (chart-1..chart-5) untuk
+   data bernilai, clay hanya semantik negatif/outflow, netral abu
+   hanya untuk baseline/seri tanpa makna.
    ============================================================ */
 
 export const RAMP = [
@@ -24,11 +25,19 @@ export const SAGE_DEEP = "var(--chart-1)";
 export const CLAY = "var(--chart-out)";
 export const NEUTRAL = "var(--chart-neutral)";
 
-/** Monochrome ramp color for category i of n. */
+/** Ramp untuk skala BERURUTAN (n kecil → interpolasi chart-1..chart-5).
+ *  Untuk kategori TANPA urutan (makro, meals, dompet) gunakan seriesColor —
+ *  ramp ini membuat kategori ke-2 dari 2 jatuh ke abu netral (audit P2). */
 export function rampColor(i: number, n: number): string {
   if (n <= 1) return RAMP[1];
   const idx = Math.min(RAMP.length - 1, Math.floor((i / Math.max(1, n - 1)) * (RAMP.length - 1)));
   return RAMP[idx];
+}
+
+/** Warna kategorikal untuk seri TANPA urutan: chart-1..chart-5 berulang —
+ *  tanpa abu netral (netral khusus baseline, bukan seri bermakna). */
+export function seriesColor(i: number): string {
+  return RAMP[i % 5];
 }
 
 /** Ringkasan data untuk aria-label chart agar makna tren terbaca screen reader
@@ -204,6 +213,21 @@ export function MiniBars({
   const barTransition = barsSettled
     ? "transform var(--motion-base) var(--ease-out), opacity var(--motion-base) var(--ease-out)"
     : "none";
+  // Guard data kosong SETELAH semua hooks (aturan rules-of-hooks) — dulu
+  // merender role="img" dengan aria "Grafik batang: " tanpa isi (audit P2);
+  // pola sama dengan empty-state TrendLine.
+  if (data.length === 0) {
+    return (
+      <div className={cn("w-full", className)}>
+        <div
+          className="flex items-center justify-center rounded-xl border border-dashed border-border/80 bg-secondary/40 text-xs text-muted-foreground"
+          style={{ height }}
+        >
+          Belum ada data
+        </div>
+      </div>
+    );
+  }
   return (
     <div className={cn("w-full", className)}>
       {showAlt && altLabel && (
@@ -829,7 +853,10 @@ export function RingStat({
             strokeDashoffset={filled ? c * (1 - clamped) : c}
             style={{
               transition: "stroke-dashoffset var(--motion-slow) var(--ease-out)",
-              filter: `drop-shadow(0 1px 2px ${color}40)`,
+              // color-mix eksplisit — konkatenasi "${color}40" hanya bekerja
+              // selama token berformat #rrggbb; bila token pindah ke oklch/
+              // color-mix filter akan mati diam-diam (audit visual 3.0 P2).
+              filter: `drop-shadow(0 1px 2px color-mix(in srgb, ${color} 25%, transparent))`,
             }}
           />
         </svg>
@@ -892,7 +919,9 @@ export function ActivityRings({
                 strokeLinecap="round"
                 strokeDasharray={c}
                 strokeDashoffset={c * (1 - clamped)}
-                opacity={0.55 + (i / Math.max(1, n - 1)) * 0.45}
+                // Satu ring: tampil penuh — dulu rumus berurutan meredupkan
+                // satu-satunya ring ke 55% (audit visual 3.0 P2).
+                opacity={n === 1 ? 1 : 0.55 + (i / Math.max(1, n - 1)) * 0.45}
                 style={{ transition: "stroke-dashoffset var(--motion-slow) var(--ease-out)" }}
               />
             </g>

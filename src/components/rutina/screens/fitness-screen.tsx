@@ -63,7 +63,7 @@ import {
   DeltaBadge,
   RingStat,
   ActivityRings,
-  rampColor,
+  seriesColor,
   SAGE,
   SAGE_DEEP,
   CLAY,
@@ -1473,14 +1473,14 @@ function NutritionTab({ workouts = [] }: { workouts?: Workout[] }) {
               segments={macroRows.map((m, i) => ({
                 label: m.label,
                 value: m.grams,
-                color: rampColor(i, macroRows.length),
+                color: seriesColor(i),
               }))}
               height={14}
             />
             <div className="flex flex-wrap gap-x-4 gap-y-1.5">
               {macroRows.map((m, i) => (
                 <span key={m.label} className="flex items-center gap-1.5 text-xs text-muted-foreground">
-                  <span className="h-2.5 w-2.5 rounded-full" style={{ background: rampColor(i, macroRows.length) }} />
+                  <span className="h-2.5 w-2.5 rounded-full" style={{ background: seriesColor(i) }} />
                   {m.label}
                   <span className="font-bold tabular text-foreground">{formatNumber(m.grams, 1)} g</span>
                 </span>
@@ -1521,7 +1521,7 @@ function NutritionTab({ workouts = [] }: { workouts?: Workout[] }) {
                 segments={MEAL_META.map((meal, i) => ({
                   label: meal.label,
                   value: todayEntries.filter((e) => e.meal === meal.key).reduce((a, e) => a + e.calories, 0),
-                  color: rampColor(i, MEAL_META.length),
+                  color: seriesColor(i),
                 }))}
               />
               <div className="mt-1.5 flex flex-wrap gap-x-3 gap-y-1">
@@ -1530,7 +1530,7 @@ function NutritionTab({ workouts = [] }: { workouts?: Workout[] }) {
                   const total = todayEntries.reduce((a, e) => a + e.calories, 0) || 1;
                   return (
                     <span key={meal.key} className="inline-flex items-center gap-1.5 text-xs font-semibold text-muted-foreground">
-                      <span className="h-2 w-2 rounded-[3px]" style={{ background: rampColor(i, MEAL_META.length) }} />
+                      <span className="h-2 w-2 rounded-[3px]" style={{ background: seriesColor(i) }} />
                       {meal.label} {Math.round((kcal / total) * 100)}%
                     </span>
                   );
@@ -1626,9 +1626,9 @@ function NutritionTab({ workouts = [] }: { workouts?: Workout[] }) {
           <div className="grid grid-cols-3 gap-2">
             {(
               [
-                { title: "Protein", values: macro7.map((m) => m.Protein), color: rampColor(0, 3) },
-                { title: "Karbo", values: macro7.map((m) => m.Karbo), color: rampColor(1, 3) },
-                { title: "Lemak", values: macro7.map((m) => m.Lemak), color: rampColor(2, 3) },
+                { title: "Protein", values: macro7.map((m) => m.Protein), color: seriesColor(0) },
+                { title: "Karbo", values: macro7.map((m) => m.Karbo), color: seriesColor(1) },
+                { title: "Lemak", values: macro7.map((m) => m.Lemak), color: seriesColor(2) },
               ] as const
             ).map((col) => (
               <div key={col.title}>

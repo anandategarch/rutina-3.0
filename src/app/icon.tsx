@@ -1,6 +1,7 @@
 // App icon (Next.js file convention) — generated PNG served at /icon.png.
 // Artwork = brand "twin-leaf" mark (match public/icon.svg): dua daun + batang
-// + titik oranye di atas tile teal #0f766e (palet Focus Teal). FULL-BLEED
+// + titik oranye di atas tile forest #315b48 (palet Botanical Editorial —
+// komentar lama menyebut palet "Focus Teal" yang sudah pensiun). FULL-BLEED
 // tanpa sudut membulat dan tanpa margin agar aman sebagai maskable icon.
 import { ImageResponse } from "next/og";
 

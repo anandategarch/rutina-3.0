@@ -1,6 +1,6 @@
 // Apple touch icon (Next.js file convention) — generated PNG served at
 // /apple-icon.png (180×180). Artwork = brand "twin-leaf" mark yang sama dengan
-// public/icon.svg dan src/app/icon.tsx: FULL-BLEED tile teal #0f766e
+// public/icon.svg dan src/app/icon.tsx: FULL-BLEED tile forest #315b48
 // (iOS membulatkan sudutnya sendiri) dengan dua daun + batang + titik oranye.
 import { ImageResponse } from "next/og";
 

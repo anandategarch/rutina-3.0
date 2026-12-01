@@ -43,6 +43,8 @@
   --radius-md: calc(var(--radius) - 4px);
   --radius-lg: var(--radius);
   --radius-xl: calc(var(--radius) + 4px);
+  /* Alias sengaja = --radius-xl (18px) — rounded-2xl pemakai lama (skeleton)
+      harus merender radius kartu yang sama, bukan token terpisah. */
   --radius-2xl: calc(var(--radius) + 4px);
   --radius-3xl: calc(var(--radius) + 8px);
   /* Rutina semantic tokens (legacy tone names kept as aliases) */
@@ -153,14 +155,13 @@
   --gold-soft: #f1ecdf;
   --cream: #f4f3ee;
   /* Motion tokens — ui-ux-pro-max motion.csv + quick-ref §7 motion-consistency:
-     enter = decelerate, exit 60-70% of enter.
-     taste-skill motion.md: "No curve passes its mark: no bounce, no overshoot"
-     — SATU kurva UI (ease-ui) untuk semua hover/press; --ease-spring dihapus
-     karena kontinuannya (0.34,1.56,..) melewati titik target (overshoot). */
-  --motion-fast: 150ms;
+     enter = decelerate. Durasi enter/exit ditulis eksplisit di prop framer
+     (app-shell) — token tanpa pemakai (--motion-fast/--motion-exit) dihapus
+     agar sumber kebenaran tidak memuat variabel mati (audit visual 3.0 P2).
+     taste-skill motion.md: "No curve passes its mark" — SATU kurva UI
+     (ease-ui) untuk semua hover/press. */
   --motion-base: 250ms;
   --motion-slow: 350ms;
-  --motion-exit: 150ms;
   --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
   --ease-ui: cubic-bezier(0.2, 0.8, 0.2, 1);
   --ease-in: cubic-bezier(0.4, 0, 1, 1);
