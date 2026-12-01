@@ -384,7 +384,7 @@ function HariBolongCard({
                     teks tinggal 58px). Kini teks diberi min-w-[80px] (muat
                     "September"); bila tombol tak muat sebaris, tombol turun
                     ke baris kedua dan tanggal tampil utuh satu baris. */
-                className="flex flex-wrap items-center gap-x-2 gap-y-1 rounded-xl border border-border/70 bg-card p-2 pr-2.5"
+                className="flex flex-wrap items-center gap-x-2 gap-y-1 rounded-xl bg-secondary/50 p-2 pr-2.5"
               >
                 <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-clay-soft">
                   <CalendarX2 className="h-4 w-4 text-clay" />
@@ -1134,7 +1134,7 @@ export default function FinanceScreen() {
 
   // Temuan otomatis
   const insights = React.useMemo(() => {
-    type Insight = { icon: React.ElementType; tone: "sage" | "clay"; text: string };
+    type Insight = { icon: React.ElementType; tone: "garden" | "clay"; text: string };
     const out: Insight[] = [];
     const today = todayStr();
     // audit D-M8: turunkan tahun/bulan dari tanggal WIB, bukan zona perangkat
@@ -1163,7 +1163,7 @@ export default function FinanceScreen() {
         const delta = Math.round(((amount - prevAmt) / prevAmt) * 100);
         out.push({
           icon: delta >= 0 ? TrendingUp : TrendingDown,
-          tone: delta >= 0 ? "clay" : "sage",
+          tone: delta >= 0 ? "clay" : "garden",
           text: `${catLabel(cat)} jadi pengeluaran terbesar bulan ini (${formatRupiah(amount, { compact: true })}), ${delta >= 0 ? "naik" : "turun"} ${Math.abs(delta)}% dibanding ${prevLabel}.`,
         });
       } else {
@@ -1210,13 +1210,13 @@ export default function FinanceScreen() {
         const delta = Math.round(((avgT - avgL) / avgL) * 100);
         out.push({
           icon: delta >= 0 ? TrendingUp : TrendingDown,
-          tone: delta >= 0 ? "clay" : "sage",
+          tone: delta >= 0 ? "clay" : "garden",
           text: `Rata-rata pengeluaran harian ${formatRupiah(avgT, { compact: true })} pekan ini, ${delta >= 0 ? "naik" : "turun"} ${Math.abs(delta)}% dari pekan lalu.`,
         });
       } else {
         out.push({
           icon: TrendingDown,
-          tone: "sage",
+          tone: "garden",
           text: `Rata-rata pengeluaran harian ${formatRupiah(avgT, { compact: true })} pekan ini; pekan lalu belum ada catatan.`,
         });
       }
@@ -1337,8 +1337,10 @@ export default function FinanceScreen() {
               Dompet
             </button>
           </div>
-          {/* Tren saldo bersih 30 hari + perubahan vs periode lalu */}
-          <div className="relative mt-3">
+          {/* Tren saldo bersih 30 hari + perubahan vs periode lalu.
+              Garis kuitansi putus-putus di bawah figur — bahasa ledger
+              Personal Vault, senada dengan kartu Saldo Beranda. */}
+          <div className="relative mt-3 border-t border-dashed border-white/25 pt-3">
             <Sparkline data={balanceTrend.series} height={40} color="var(--primary-foreground)" />
             <div className="mt-1.5 flex items-center gap-2">
               {balanceTrend.deltaPct !== null && (
@@ -1969,7 +1971,7 @@ export default function FinanceScreen() {
                 return (
                   <div
                     key={g.id}
-                    className="flex items-center gap-3 rounded-xl border border-border/70 bg-secondary/40 p-3"
+                    className="flex items-center gap-3 rounded-xl bg-secondary/40 p-3"
                   >
                     <RingStat
                       progress={g.pct}
@@ -2046,7 +2048,7 @@ export default function FinanceScreen() {
                 {subscriptions.map((s) => (
                   <div
                     key={s.id}
-                    className="flex items-center gap-3 rounded-xl border border-border/70 bg-secondary/40 px-3 py-2.5"
+                    className="flex items-center gap-3 rounded-xl bg-secondary/40 px-3 py-2.5"
                   >
                     <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-vault-soft text-vault-deep">
                       <Repeat className="h-4 w-4" />
@@ -2090,11 +2092,11 @@ export default function FinanceScreen() {
                     key={ins.text.slice(0, 48)}
                     className={cn(
                       "flex items-start gap-2.5 rounded-xl p-3",
-                      ins.tone === "sage" ? "bg-sage-soft" : "bg-clay-soft"
+                      ins.tone === "garden" ? "bg-garden-soft" : "bg-clay-soft"
                     )}
                   >
                     <Icon
-                      className={cn("mt-0.5 h-4 w-4 shrink-0", ins.tone === "sage" ? "text-sage-deep" : "text-clay")}
+                      className={cn("mt-0.5 h-4 w-4 shrink-0", ins.tone === "garden" ? "text-garden-deep" : "text-clay")}
                     />
                     <p className="min-w-0 break-words text-sm leading-relaxed text-foreground/90">{ins.text}</p>
                   </div>
