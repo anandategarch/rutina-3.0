@@ -528,6 +528,71 @@ export function RutinaApp() {
     return () => window.removeEventListener("popstate", onPop);
   }, [setPage, page]);
 
+  // ===== Temuan audit UX: Back pertama menutup sheet, bukan meninggalkan layar =====
+  // Satu entri history per overlay (hub / sheet aksi cepat / pencarian). Saat
+  // overlay terbuka → pushState; ditutup lewat UI → entri dibersihkan via
+  // replaceState (sinkron — tanpa race history.back()); tombol Back → popstate
+  // menutup overlay teratas. Transisi hub → sheet (setQuickAction menutup hub
+  // dalam satu setState) mengadopsi entri yang sama sehingga kedalaman history
+  // tetap konsisten tanpa entri mati.
+  const overlayQuickAction = useRutinaStore((s) => s.quickAction);
+  const overlayHubOpen = useRutinaStore((s) => s.hubOpen);
+  const overlayOpen = overlayQuickAction !== null || overlayHubOpen || searchOpen;
+  const overlayWasOpenRef = React.useRef(false);
+  const overlayPopClosingRef = React.useRef(false);
+  const overlayPageRef = React.useRef(page);
+  React.useEffect(() => {
+    overlayPageRef.current = page;
+  }, [page]);
+
+  React.useEffect(() => {
+    const was = overlayWasOpenRef.current;
+    overlayWasOpenRef.current = overlayOpen;
+    if (typeof window === "undefined") return;
+    const state = history.state as { rutinaOverlay?: boolean } | null;
+    if (overlayOpen && !was) {
+      if (!(state && state.rutinaOverlay)) {
+        history.pushState({ rutinaOverlay: true }, "");
+      }
+    } else if (!overlayOpen && was) {
+      // Ditutup via UI (bukan tombol Back): rapikan entri overlay menjadi
+      // entri halaman biasa agar Back berikutnya kembali ke layar sebelumnya.
+      if (!overlayPopClosingRef.current && state && state.rutinaOverlay) {
+        history.replaceState(
+          null,
+          "",
+          PAGE_HASH[overlayPageRef.current] || window.location.pathname
+        );
+      }
+      overlayPopClosingRef.current = false;
+    }
+  }, [overlayOpen]);
+
+  React.useEffect(() => {
+    const onPop = () => {
+      const s = useRutinaStore.getState();
+      // Prioritas sesuai tumpukan visual: sheet aksi cepat paling atas,
+      // lalu pencarian, lalu hub tindakan cepat.
+      if (s.quickAction) {
+        overlayPopClosingRef.current = true;
+        useRutinaStore.setState({
+          quickAction: null,
+          journalPrefill: null,
+          transactionPrefill: null,
+          transactionEdit: null,
+        });
+      } else if (s.searchOpen) {
+        overlayPopClosingRef.current = true;
+        s.setSearchOpen(false);
+      } else if (s.hubOpen) {
+        overlayPopClosingRef.current = true;
+        s.setHubOpen(false);
+      }
+    };
+    window.addEventListener("popstate", onPop);
+    return () => window.removeEventListener("popstate", onPop);
+  }, []);
+
   return (
     <QueryClientProvider client={queryClient}>
       {/* defaultTheme system + enableSystem: pengguna OS dark mendapat tema
