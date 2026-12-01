@@ -323,10 +323,10 @@ export default function StatsScreen() {
           tone="garden"
           icon={<Target className="h-4 w-4 text-garden-deep" />}
           action={
-            <>
+            <span className="inline-flex items-center gap-2">
               <span className="text-xs text-muted-foreground font-semibold">4 pekan terakhir</span>
               <DeltaBadge delta={stats.weekly.missionsDone - stats.weekly.prevWeekDone} suffix=" misi" />
-            </>
+            </span>
           }
         >
           <MiniBars

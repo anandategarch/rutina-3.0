@@ -299,8 +299,8 @@ export default function ProfileScreen() {
                   {level != null && <Pill tone="garden">Lv{level}</Pill>}
                 </div>
                 <p className="text-xs text-muted-foreground mt-0.5">Penghuni Rutina 3.0</p>
-                <div className="mt-3 rounded-xl bg-sage-soft border border-sage/20 px-4 py-3">
-                  <p className="text-xs font-bold uppercase tracking-widest text-sage-deep mb-1">Suara Identitas</p>
+                <div className="mt-3 rounded-xl bg-garden-soft border border-garden/20 px-4 py-3">
+                  <p className="text-xs font-bold uppercase tracking-widest text-garden-deep mb-1">Suara Identitas</p>
                   <p className="break-words font-script text-lg leading-snug text-foreground">
                     &ldquo;{profile.identityVoice}&rdquo;
                   </p>
@@ -825,7 +825,7 @@ function ActionRow({
       onClick={onClick}
       disabled={busy}
       className={cn(
-        "press w-full flex items-center gap-3 rounded-xl border border-border/70 bg-card p-3 text-left min-h-[64px] disabled:opacity-60"
+        "press w-full flex items-center gap-3 rounded-xl bg-secondary/50 p-3 text-left min-h-[64px] disabled:opacity-60"
       )}
     >
       <span className="h-9 w-9 rounded-xl bg-vault-soft flex items-center justify-center text-vault-deep shrink-0">
