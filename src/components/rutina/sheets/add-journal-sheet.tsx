@@ -19,6 +19,7 @@ import { rutinaApi } from "@/lib/rutina/api";
 import { invalidateAfterMutation } from "@/lib/rutina/queries";
 import { cn } from "@/lib/utils";
 import ConfirmDiscard from "@/components/rutina/sheets/confirm-discard";
+import { FieldError, SaveErrorBanner } from "@/components/rutina/sheets/field-error";
 import { SaveButton, useSaveFlow } from "@/components/rutina/save-button";
 
 // Urut A-Z (permintaan produk); "Umum" tetap folder default pilihan awal.
@@ -53,6 +54,8 @@ export default function AddJournalSheet({
   const [folder, setFolder] = React.useState<string>("Umum");
   const [mood, setMood] = React.useState<string | null>(null);
   const [pinned, setPinned] = React.useState(false);
+  // Validasi inline (temuan audit UX): pesan di bawah field, bukan toast.
+  const [errors, setErrors] = React.useState<{ content?: string }>({});
 
   // Inisialisasi form setiap kali sheet dibuka (dukung prefill kutipan)
   React.useEffect(() => {
@@ -62,6 +65,7 @@ export default function AddJournalSheet({
       setFolder(prefill?.folder && FOLDERS.includes(prefill.folder) ? prefill.folder : "Umum");
       setMood(null);
       setPinned(false);
+      setErrors({});
     }
   }, [open, prefill]);
 
@@ -82,7 +86,7 @@ export default function AddJournalSheet({
       toast.success("Catatan tersimpan");
       complete();
     },
-    onError: (e: Error) => toast.error(e.message),
+    // Gagal simpan: banner persisten di footer (audit UX), bukan toast.
   });
 
   // ===== Dirty-guard: bandingkan dengan nilai awal (prefill kutipan atau kosong) =====
@@ -108,18 +112,20 @@ export default function AddJournalSheet({
     }
   };
 
-  const canSubmit = content.trim().length > 0 && !createMutation.isPending;
-
   // audit G2: lihat add-habit-sheet — iframe sandbox tanpa allow-forms
   // memblokir submisi form native; handler juga dipanggil dari onClick tombol.
   const handleSubmit = (ev?: { preventDefault: () => void }) => {
     ev?.preventDefault();
     // audit 3-b#7: guard dobel-submit (onClick + Enter/submit bersamaan)
     if (createMutation.isPending) return;
+    // Temuan audit UX: pengguna boleh mencoba dulu — kesalahan dijelaskan inline.
     if (!content.trim()) {
-      toast.error("Isi catatan belum ditulis");
+      setErrors({ content: "Isi catatan belum ditulis" });
+      const el = document.getElementById("journal-content");
+      if (el instanceof HTMLTextAreaElement) el.focus();
       return;
     }
+    setErrors({});
     createMutation.mutate();
   };
 
@@ -166,11 +172,17 @@ export default function AddJournalSheet({
               <Textarea
                 id="journal-content"
                 value={content}
-                onChange={(e) => setContent(e.target.value)}
+                onChange={(e) => {
+                  setContent(e.target.value);
+                  if (errors.content) setErrors({});
+                }}
                 placeholder="Hari ini aku ..."
                 className="min-h-40 resize-none"
                 maxLength={5000}
+                aria-invalid={!!errors.content || undefined}
+                aria-describedby={errors.content ? "journal-content-error" : undefined}
               />
+              <FieldError id="journal-content-error" message={errors.content} />
               {content.length > 0 && (
                 <p className="text-right text-[11px] text-muted-foreground">{content.length}/5000</p>
               )}
@@ -234,6 +246,12 @@ export default function AddJournalSheet({
 
           {/* ===== Submit (footer sticky di luar area scroll) ===== */}
           <div className="border-t border-border/60 bg-background p-4 pb-[max(1.5rem,env(safe-area-inset-bottom,0px))]">
+            {/* Gagal simpan tetap terlihat sampai percobaan berikutnya (audit UX). */}
+            <SaveErrorBanner
+              error={createMutation.error}
+              fallback="Gagal menyimpan catatan"
+              onRetry={() => handleSubmit()}
+            />
             <SaveButton
               state={saved ? "success" : createMutation.isPending ? "saving" : "idle"}
               label="Simpan Catatan"
@@ -241,7 +259,6 @@ export default function AddJournalSheet({
                 e.preventDefault();
                 handleSubmit();
               }}
-              disabled={!canSubmit}
               className="min-h-[48px] bg-writer-deep text-white"
             />
           </div>

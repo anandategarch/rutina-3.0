@@ -17,6 +17,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import type { Wallet } from "@/types/rutina";
 import { cn } from "@/lib/utils";
 import ConfirmDiscard from "@/components/rutina/sheets/confirm-discard";
+import { FieldError, SaveErrorBanner } from "@/components/rutina/sheets/field-error";
 
 type TxType = "income" | "expense" | "transfer";
 
@@ -108,6 +109,12 @@ export default function AddTransactionSheet({
   const [note, setNote] = React.useState("");
   const [recurring, setRecurring] = React.useState("none");
 
+  // ===== Validasi inline (temuan audit UX: bukan toast — pesan di bawah field) =====
+  type TxField = "amount" | "category" | "wallet" | "toWallet" | "date";
+  const [errors, setErrors] = React.useState<Partial<Record<TxField, string>>>({});
+  const clearError = (f: TxField) =>
+    setErrors((prev) => (prev[f] ? { ...prev, [f]: undefined } : prev));
+
   // Kategori pilihan: MURNI database (tanpa yang diarsipkan), urut A-Z
   // (orderBy name asc dari /api/fin-categories).
   const categoryOptions = React.useMemo(() => {
@@ -169,6 +176,7 @@ export default function AddTransactionSheet({
     }
     setNewCatOpen(false);
     setNewCatName("");
+    setErrors({});
     // Kategori dibiarkan kosong oleh reset; efek sinkron di bawah yang mengisi
     // default (kategori pertama arus "keluar") — urutan efek PENTING: reset
     // dulu, baru sinkron, agar default tidak tertimpa kembali jadi "".
@@ -282,6 +290,16 @@ export default function AddTransactionSheet({
   const amount = Number(amountRaw || 0);
   const targetWallets = wallets.filter((w) => w.id !== walletId);
 
+  // audit UX (blur): validasi angka saat pengguna SELESAI mengisi — bukan
+  // menuduh saat field masih kosong karena sedang dalam proses diisi.
+  const handleAmountBlur = () => {
+    if (amountRaw !== "" && amount <= 0) {
+      setErrors((prev) => ({ ...prev, amount: "Nominal harus lebih dari 0" }));
+    } else {
+      clearError("amount");
+    }
+  };
+
   // audit G2: lihat add-habit-sheet — iframe sandbox tanpa allow-forms
   // memblokir submisi form native; handler juga dipanggil dari onClick tombol.
   const handleSubmit = (ev?: { preventDefault: () => void }) => {
@@ -289,48 +307,52 @@ export default function AddTransactionSheet({
     // audit 3-b#7: guard dobel-submit (onClick + Enter/submit bersamaan) —
     // kini sinkron lewat ref (lihat catatan submitLockRef di atas).
     if (submitLockRef.current || saveTx.isPending) return;
-    submitLockRef.current = true;
-    const unlock = () => {
-      submitLockRef.current = false;
-    };
+    // Temuan audit UX "Biarkan pengguna mencoba, lalu jelaskan kesalahannya":
+    // tombol tidak dimatikan sebelum percobaan — validasi kumpul SEMUA
+    // kesalahan, tampil inline di bawah tiap field, lalu fokus ke yang pertama.
+    const errs: Partial<Record<TxField, string>> = {};
     if (!wallets.length) {
-      unlock();
-      toast.error("Tambahkan dompet terlebih dahulu");
-      return;
+      errs.wallet = qWallets.isLoading
+        ? "Dompet belum termuat — coba sebentar lagi"
+        : "Tambahkan dompet terlebih dahulu";
     }
     if (amount <= 0) {
-      unlock();
-      toast.error("Nominal harus lebih dari 0");
-      return;
+      errs.amount =
+        amountRaw === "" ? "Nominal wajib diisi" : "Nominal harus lebih dari 0";
     }
-    if (!walletId) {
-      unlock();
-      toast.error("Dompet sumber wajib dipilih");
-      return;
+    if (wallets.length && !walletId) {
+      errs.wallet = "Dompet sumber wajib dipilih";
     }
     if (type === "transfer") {
       if (!toWalletId) {
-        unlock();
-        toast.error("Dompet tujuan wajib dipilih");
-        return;
-      }
-      if (toWalletId === walletId) {
-        unlock();
-        toast.error("Dompet tujuan harus berbeda");
-        return;
+        errs.toWallet = "Dompet tujuan wajib dipilih";
+      } else if (toWalletId === walletId) {
+        errs.toWallet = "Dompet tujuan harus berbeda";
       }
     } else if (!category) {
-      // Daftar kategori kini murni dari database — bisa kosong bila belum
-      // ada kategori untuk arus kas ini; arahkan membuat kategori dulu.
-      unlock();
-      toast.error("Pilih kategori, atau buat kategori baru di bawah");
-      return;
+      // Daftar kategori murni dari database — bisa kosong bila belum ada
+      // kategori untuk arus kas ini; arahkan membuat kategori dulu.
+      errs.category = "Pilih kategori, atau buat kategori baru di bawah";
     }
     if (!date) {
-      unlock();
-      toast.error("Tanggal wajib diisi");
+      errs.date = "Tanggal wajib diisi";
+    }
+    if (Object.keys(errs).length > 0) {
+      setErrors(errs);
+      const firstId = errs.amount
+        ? "tx-amount"
+        : errs.category
+          ? "tx-category"
+          : errs.wallet
+            ? "tx-wallet"
+            : errs.toWallet
+              ? "tx-wallet-target"
+              : "tx-date";
+      document.getElementById(firstId)?.focus();
       return;
     }
+    setErrors({});
+    submitLockRef.current = true;
     saveTx.mutate({
       type,
       amount,
@@ -380,14 +402,20 @@ export default function AddTransactionSheet({
               <Label htmlFor="tx-amount" className="sr-only">
                 Nominal
               </Label>
-              <div className="flex h-14 items-center gap-2 rounded-xl border border-input bg-card px-4 focus-within:ring-2 focus-within:ring-ring/40">
+              <div className="flex h-14 items-center gap-2 rounded-xl border border-input bg-card px-4 focus-within:ring-2 focus-within:ring-ring/40 has-[input[aria-invalid=true]]:border-destructive/60">
                 <span className="text-lg font-bold text-muted-foreground">Rp</span>
                 <AmountInput
                   id="tx-amount"
                   value={amountRaw}
-                  onValueChange={setAmountRaw}
+                  onValueChange={(v) => {
+                    setAmountRaw(v);
+                    clearError("amount");
+                  }}
+                  onBlur={handleAmountBlur}
                   placeholder="0"
                   aria-label="Nominal transaksi"
+                  ariaInvalid={!!errors.amount}
+                  ariaDescribedby={errors.amount ? "tx-amount-error" : undefined}
                   enterKeyHint="next"
                   onKeyDown={(e) => {
                     // Enter → lompat ke field berikutnya (bukan submit form)
@@ -398,14 +426,26 @@ export default function AddTransactionSheet({
                   className="w-full bg-transparent text-2xl font-bold tabular outline-none placeholder:text-muted-foreground"
                 />
               </div>
+              <FieldError id="tx-amount-error" message={errors.amount} />
             </div>
 
             {/* Kategori (bukan transfer) */}
             {type !== "transfer" && (
               <div className="space-y-1.5">
                 <Label htmlFor="tx-category">Kategori</Label>
-                <Select value={category} onValueChange={setCategory}>
-                  <SelectTrigger id="tx-category" className="w-full min-h-[44px]">
+                <Select
+                  value={category}
+                  onValueChange={(v) => {
+                    setCategory(v);
+                    clearError("category");
+                  }}
+                >
+                  <SelectTrigger
+                    id="tx-category"
+                    className="w-full min-h-[44px]"
+                    aria-invalid={!!errors.category || undefined}
+                    aria-describedby={errors.category ? "tx-category-error" : undefined}
+                  >
                     <SelectValue
                       placeholder={
                         qCats.isLoading
@@ -434,6 +474,7 @@ export default function AddTransactionSheet({
                     )}
                   </SelectContent>
                 </Select>
+                <FieldError id="tx-category-error" message={errors.category} />
                 {newCatOpen ? (
                   // Div + tombol — JANGAN <form> bersarang di dalam form utama
                   // (HTML melarang form dalam form; klik submit bisa salah sasaran).
@@ -489,8 +530,19 @@ export default function AddTransactionSheet({
             {/* Dompet sumber */}
             <div className="space-y-1.5">
               <Label htmlFor="tx-wallet">{type === "transfer" ? "Dompet Sumber" : "Dompet"}</Label>
-              <Select value={walletId} onValueChange={pickSourceWallet}>
-                <SelectTrigger id="tx-wallet" className="w-full min-h-[44px]">
+              <Select
+                value={walletId}
+                onValueChange={(v) => {
+                  pickSourceWallet(v);
+                  clearError("wallet");
+                }}
+              >
+                <SelectTrigger
+                  id="tx-wallet"
+                  className="w-full min-h-[44px]"
+                  aria-invalid={!!errors.wallet || undefined}
+                  aria-describedby={errors.wallet ? "tx-wallet-error" : undefined}
+                >
                   <SelectValue placeholder="Pilih dompet" />
                 </SelectTrigger>
                 <SelectContent>
@@ -508,17 +560,27 @@ export default function AddTransactionSheet({
                   })}
                 </SelectContent>
               </Select>
+              <FieldError id="tx-wallet-error" message={errors.wallet} />
             </div>
-
-            {/* Dompet tujuan (transfer) */}
             {type === "transfer" && (
               <div className="space-y-1.5">
                 <Label htmlFor="tx-wallet-target" className="flex items-center gap-1.5">
                   <ArrowLeftRight className="h-3.5 w-3.5" />
                   Dompet Tujuan
                 </Label>
-                <Select value={toWalletId} onValueChange={setToWalletId}>
-                  <SelectTrigger id="tx-wallet-target" className="w-full min-h-[44px]">
+                <Select
+                  value={toWalletId}
+                  onValueChange={(v) => {
+                    setToWalletId(v);
+                    clearError("toWallet");
+                  }}
+                >
+                  <SelectTrigger
+                    id="tx-wallet-target"
+                    className="w-full min-h-[44px]"
+                    aria-invalid={!!errors.toWallet || undefined}
+                    aria-describedby={errors.toWallet ? "tx-wallet-target-error" : undefined}
+                  >
                     <SelectValue placeholder="Pilih dompet tujuan" />
                   </SelectTrigger>
                   <SelectContent>
@@ -535,10 +597,9 @@ export default function AddTransactionSheet({
                     })}
                   </SelectContent>
                 </Select>
+                <FieldError id="tx-wallet-target-error" message={errors.toWallet} />
               </div>
             )}
-
-            {/* Tanggal */}
             <div className="space-y-1.5">
               <Label htmlFor="tx-date">Tanggal</Label>
               {/* audit D-L1: max hari ini (WIB) — guard server kini nyata,
@@ -548,9 +609,15 @@ export default function AddTransactionSheet({
                 type="date"
                 max={todayStr()}
                 value={date}
-                onChange={(e) => setDate(e.target.value)}
+                onChange={(e) => {
+                  setDate(e.target.value);
+                  clearError("date");
+                }}
+                aria-invalid={!!errors.date || undefined}
+                aria-describedby={errors.date ? "tx-date-error" : undefined}
                 className="min-h-[44px] tabular"
               />
+              <FieldError id="tx-date-error" message={errors.date} />
             </div>
 
             {/* Catatan */}
@@ -600,6 +667,13 @@ export default function AddTransactionSheet({
                 </button>
               </div>
             )}
+            {/* Temuan audit UX: gagal simpan tetap terlihat (banner), bukan
+                toast yang menghilang — hilang saat percobaan berikutnya. */}
+            <SaveErrorBanner
+              error={saveTx.error}
+              fallback="Gagal menyimpan transaksi"
+              onRetry={() => handleSubmit()}
+            />
             <SaveButton
               state={saved ? "success" : saveTx.isPending ? "saving" : "idle"}
               label={isEdit ? "Simpan Perubahan" : "Simpan Transaksi"}
@@ -608,7 +682,6 @@ export default function AddTransactionSheet({
                 e.preventDefault();
                 handleSubmit();
               }}
-              disabled={qWallets.isLoading || !wallets.length}
               className="min-h-[48px] bg-vault text-white"
             />
           </div>

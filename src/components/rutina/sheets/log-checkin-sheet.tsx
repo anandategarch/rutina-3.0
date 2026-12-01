@@ -13,6 +13,7 @@ import { rutinaApi } from "@/lib/rutina/api";
 import { todayStr } from "@/lib/rutina/format";
 import { invalidateAfterMutation } from "@/lib/rutina/queries";
 import ConfirmDiscard from "@/components/rutina/sheets/confirm-discard";
+import { FieldError, SaveErrorBanner } from "@/components/rutina/sheets/field-error";
 import { SaveButton, useSaveFlow } from "@/components/rutina/save-button";
 import type { CheckIn } from "@/types/rutina";
 
@@ -155,9 +156,7 @@ export default function LogCheckInSheet({ open, onClose }: { open: boolean; onCl
       toast.success("Check-in tersimpan");
       complete();
     },
-    onError: (err: Error) => {
-      toast.error(err.message || "Gagal menyimpan check-in");
-    },
+    // Gagal simpan: banner persisten di footer (audit UX), bukan toast.
   });
 
   // ===== Dirty-guard: jangan buang input yang sudah diketik diam-diam =====
@@ -184,11 +183,30 @@ export default function LogCheckInSheet({ open, onClose }: { open: boolean; onCl
   };
 
   const sleepNum = Number(sleepHours);
-  const canSubmit =
-    !mutation.isPending &&
-    Object.values(scales).some((v) => v !== null) &&
-    // Tidur > 24 jam tidak valid (attr max tidak menahan ketikan manual)
-    (sleepHours === "" || (Number.isFinite(sleepNum) && sleepNum >= 0 && sleepNum <= 24));
+
+  // ===== Validasi inline (temuan audit UX: pesan di bawah field, bukan toast) =====
+  const [errors, setErrors] = React.useState<{ scales?: string; sleep?: string }>({});
+  // Tidur > 24 jam / negatif tidak valid (attr max tidak menahan ketikan manual).
+  const sleepLiveInvalid =
+    sleepHours !== "" && (!Number.isFinite(sleepNum) || sleepNum < 0 || sleepNum > 24);
+
+  /** Durasi tidur divalidasi saat blur — hanya bila isinya jelas tidak valid. */
+  const handleSleepBlur = () => {
+    if (sleepHours.trim() === "") {
+      setErrors((prev) => ({ ...prev, sleep: undefined }));
+      return;
+    }
+    if (sleepLiveInvalid) {
+      setErrors((prev) => ({ ...prev, sleep: "Durasi tidur 0–24 jam" }));
+    } else {
+      setErrors((prev) => ({ ...prev, sleep: undefined }));
+    }
+  };
+
+  // Reset pesan error saat sheet dibuka ulang.
+  React.useEffect(() => {
+    if (open) setErrors({});
+  }, [open]);
 
   /** Enter pada input → fokus ke input berikutnya (rantai ketik mobile, tanpa submit). */
   const enterFocusNext = (nextId: string) => (ev: React.KeyboardEvent<HTMLInputElement>) => {
@@ -203,7 +221,20 @@ export default function LogCheckInSheet({ open, onClose }: { open: boolean; onCl
     ev?.preventDefault();
     // audit 3-b#7: guard dobel-submit (onClick + Enter/submit bersamaan)
     if (mutation.isPending) return;
-    if (!canSubmit) return;
+    // Temuan audit UX: pengguna boleh mencoba dulu — kesalahan dijelaskan inline.
+    const errs: { scales?: string; sleep?: string } = {};
+    if (!Object.values(scales).some((v) => v !== null)) {
+      errs.scales = "Isi minimal satu skala";
+    }
+    if (sleepLiveInvalid) {
+      errs.sleep = "Durasi tidur 0–24 jam";
+    }
+    if (Object.keys(errs).length > 0) {
+      setErrors(errs);
+      document.getElementById(errs.scales ? "ci-scales" : "ci-sleep")?.focus();
+      return;
+    }
+    setErrors({});
     mutation.mutate({
       date: todayStr(),
       ...(scales.mood !== null ? { mood: scales.mood } : {}),
@@ -231,7 +262,8 @@ export default function LogCheckInSheet({ open, onClose }: { open: boolean; onCl
                 <Skeleton className="h-20 rounded-xl" />
               </div>
             ) : (
-              SCALES.map((scale) => {
+              <div id="ci-scales" tabIndex={-1} className="space-y-4">
+                {SCALES.map((scale) => {
                 const Icon = scale.icon;
                 const value = scales[scale.key];
                 return (
@@ -337,8 +369,10 @@ export default function LogCheckInSheet({ open, onClose }: { open: boolean; onCl
                     )}
                   </div>
                 );
-              })
+              })}
+              </div>
             )}
+            <FieldError id="ci-scales-error" message={errors.scales} />
 
             <div className="space-y-1.5">
               <label htmlFor="ci-sleep" className="text-xs font-semibold text-muted-foreground flex items-center gap-1.5">
@@ -385,14 +419,16 @@ export default function LogCheckInSheet({ open, onClose }: { open: boolean; onCl
                 onChange={(e) => {
                   userEditedRef.current = true;
                   setSleepHours(e.target.value);
+                  setErrors((prev) => ({ ...prev, sleep: undefined }));
                 }}
+                onBlur={handleSleepBlur}
+                aria-invalid={!!errors.sleep || undefined}
+                aria-describedby={errors.sleep ? "ci-sleep-error" : undefined}
                 className="h-11 tabular"
                 enterKeyHint="next"
                 onKeyDown={enterFocusNext("ci-note")}
               />
-              {sleepHours !== "" && Number.isFinite(sleepNum) && sleepNum > 24 && (
-                <p className="text-xs text-clay mt-1">Durasi tidur maksimal 24 jam.</p>
-              )}
+              <FieldError id="ci-sleep-error" message={sleepLiveInvalid ? "Durasi tidur maksimal 24 jam." : errors.sleep} />
             </div>
 
             <div className="space-y-1.5">
@@ -415,6 +451,12 @@ export default function LogCheckInSheet({ open, onClose }: { open: boolean; onCl
           </div>
 
           <div className="border-t border-border/60 bg-background p-4 pb-[max(1.5rem,env(safe-area-inset-bottom,0px))]">
+            {/* Gagal simpan tetap terlihat sampai percobaan berikutnya (audit UX). */}
+            <SaveErrorBanner
+              error={mutation.error}
+              fallback="Gagal menyimpan check-in"
+              onRetry={() => handleSubmit()}
+            />
             <SaveButton
               state={saved ? "success" : mutation.isPending ? "saving" : "idle"}
               label="Simpan Check-in"
@@ -423,12 +465,8 @@ export default function LogCheckInSheet({ open, onClose }: { open: boolean; onCl
                 e.preventDefault();
                 handleSubmit();
               }}
-              disabled={!canSubmit}
               className="h-12 min-h-[44px] bg-studio text-white"
             />
-            {!Object.values(scales).some((v) => v !== null) && (
-              <p className="text-xs text-muted-foreground mt-2 text-center">Isi minimal satu skala.</p>
-            )}
           </div>
         </form>
 

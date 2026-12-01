@@ -68,6 +68,9 @@ export function AmountInput({
   className,
   enterKeyHint,
   onKeyDown,
+  onBlur,
+  ariaInvalid,
+  ariaDescribedby,
   autoFocus,
   disabled,
 }: {
@@ -80,6 +83,10 @@ export function AmountInput({
   className?: string;
   enterKeyHint?: "next" | "done";
   onKeyDown?: (e: React.KeyboardEvent<HTMLInputElement>) => void;
+  /** audit UX: validasi angka saat pengguna selesai mengisi (blur). */
+  onBlur?: (e: React.FocusEvent<HTMLInputElement>) => void;
+  ariaInvalid?: boolean;
+  ariaDescribedby?: string;
   autoFocus?: boolean;
   disabled?: boolean;
 }) {
@@ -113,8 +120,11 @@ export function AmountInput({
       value={formatted}
       onChange={handleChange}
       onKeyDown={onKeyDown}
+      onBlur={onBlur}
       placeholder={placeholder}
       aria-label={ariaLabel}
+      aria-invalid={ariaInvalid || undefined}
+      aria-describedby={ariaDescribedby}
       enterKeyHint={enterKeyHint}
       autoFocus={autoFocus}
       disabled={disabled}

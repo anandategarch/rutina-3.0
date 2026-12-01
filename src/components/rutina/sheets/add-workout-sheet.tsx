@@ -25,6 +25,7 @@ import { rutinaApi } from "@/lib/rutina/api";
 import { todayStr, formatPace } from "@/lib/rutina/format";
 import { invalidateAfterMutation } from "@/lib/rutina/queries";
 import ConfirmDiscard from "@/components/rutina/sheets/confirm-discard";
+import { FieldError, SaveErrorBanner } from "@/components/rutina/sheets/field-error";
 import { SaveButton, useSaveFlow } from "@/components/rutina/save-button";
 import type { Workout, StrengthItem, ExerciseItem } from "@/types/rutina";
 
@@ -146,9 +147,7 @@ export default function AddWorkoutSheet({ open, onClose }: { open: boolean; onCl
       toast.success("Latihan tersimpan");
       complete();
     },
-    onError: (err: Error) => {
-      toast.error(err.message || "Gagal menyimpan latihan");
-    },
+    // Gagal simpan: banner persisten di footer (audit UX), bukan toast.
   });
 
   // ===== Dirty-guard: jangan buang input yang sudah diketik diam-diam =====
@@ -183,6 +182,33 @@ export default function AddWorkoutSheet({ open, onClose }: { open: boolean; onCl
   const distNum = Number(distance);
   const pace = isCardio && durNum > 0 && distNum > 0 ? durNum / distNum : null;
 
+  // ===== Validasi inline (temuan audit UX: pesan di bawah field, bukan toast) =====
+  const [errors, setErrors] = React.useState<Partial<Record<"type" | "duration" | "date" | "items" | "calories", string>>>({});
+  const clearError = (f: "type" | "duration" | "date" | "items" | "calories") =>
+    setErrors((prev) => (prev[f] ? { ...prev, [f]: undefined } : prev));
+
+  /** Validasi angka saat blur — hanya bila isinya jelas tidak valid. */
+  const handleNumberBlur = (field: "duration" | "calories", value: string, min: number) => () => {
+    if (value.trim() === "") {
+      clearError(field);
+      return;
+    }
+    const n = Number(value);
+    if (!Number.isFinite(n) || n < min) {
+      setErrors((prev) => ({
+        ...prev,
+        [field]: field === "duration" ? "Durasi harus lebih dari 0 menit" : "Kalori tidak boleh negatif",
+      }));
+    } else {
+      clearError(field);
+    }
+  };
+
+  // Reset pesan error saat sheet dibuka ulang (form di-set ulang di atas).
+  React.useEffect(() => {
+    if (open) setErrors({});
+  }, [open]);
+
   /** Enter pada input → fokus ke input berikutnya (rantai ketik mobile, tanpa submit). */
   const enterFocusNext = (nextId: string) => (ev: React.KeyboardEvent<HTMLInputElement>) => {
     if (ev.key !== "Enter") return;
@@ -195,20 +221,46 @@ export default function AddWorkoutSheet({ open, onClose }: { open: boolean; onCl
     (items.length > 0 &&
       items.every((it) => Number(it.weight) >= 0 && Number(it.reps) >= 1 && Number(it.sets) >= 1 && it.weight !== ""));
 
-  const canSubmit =
-    type !== null &&
-    durNum > 0 &&
-    date.length === 10 &&
-    itemsValid &&
-    !mutation.isPending;
-
   // audit G2: lihat add-habit-sheet — iframe sandbox tanpa allow-forms
   // memblokir submisi form native; handler juga dipanggil dari onClick tombol.
   const handleSubmit = (ev?: { preventDefault: () => void }) => {
     ev?.preventDefault();
     // audit 3-b#7: guard dobel-submit (onClick + Enter/submit bersamaan)
     if (mutation.isPending) return;
-    if (!canSubmit || type === null) return;
+    // Temuan audit UX: pengguna boleh mencoba dulu — semua kesalahan dijelaskan
+    // inline di bawah field terkait, lalu fokus pindah ke yang pertama.
+    const errs: Partial<Record<"type" | "duration" | "date" | "items" | "calories", string>> = {};
+    if (type === null) {
+      errs.type = "Pilih jenis latihan dulu";
+    }
+    if (duration.trim() === "" || !Number.isFinite(durNum) || durNum <= 0) {
+      errs.duration = duration.trim() === "" ? "Durasi wajib diisi" : "Durasi harus lebih dari 0 menit";
+    }
+    if (date.length !== 10) {
+      errs.date = "Tanggal wajib diisi";
+    }
+    if (type === "strength" && !itemsValid) {
+      errs.items = "Lengkapi berat (boleh 0), repetisi, dan set tiap gerakan";
+    }
+    if (calories.trim() !== "" && (!Number.isFinite(Number(calories)) || Number(calories) < 0)) {
+      errs.calories = "Kalori tidak boleh negatif";
+    }
+    if (Object.keys(errs).length > 0) {
+      setErrors(errs);
+      const firstId = errs.type
+        ? "wo-type"
+        : errs.date
+          ? "wo-date"
+          : errs.duration
+            ? "wo-duration"
+            : errs.calories
+              ? "wo-calories"
+              : "wo-strength";
+      document.getElementById(firstId)?.focus();
+      return;
+    }
+    setErrors({});
+    if (type === null) return;
 
     const strengthPayload: StrengthItem[] | undefined =
       type === "strength"
@@ -244,7 +296,7 @@ export default function AddWorkoutSheet({ open, onClose }: { open: boolean; onCl
         <form onSubmit={handleSubmit} className="flex flex-col min-h-0">
           <div className="overflow-y-auto scroll-thin px-4 pb-4 space-y-4">
             {/* Jenis latihan */}
-            <div>
+            <div id="wo-type" tabIndex={-1}>
               <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground mb-2">Jenis Latihan</p>
               <div className="grid grid-cols-5 gap-1.5">
                 {(Object.keys(TYPE_META) as WorkoutType[]).map((t) => {
@@ -270,6 +322,7 @@ export default function AddWorkoutSheet({ open, onClose }: { open: boolean; onCl
                   );
                 })}
               </div>
+              <FieldError id="wo-type-error" message={errors.type} />
             </div>
 
             {/* Tanggal & durasi */}
@@ -278,7 +331,19 @@ export default function AddWorkoutSheet({ open, onClose }: { open: boolean; onCl
                 <label htmlFor="wo-date" className="text-xs font-semibold text-muted-foreground">
                   Tanggal
                 </label>
-                <Input id="wo-date" type="date" value={date} onChange={(e) => setDate(e.target.value)} className="h-11" />
+                <Input
+                  id="wo-date"
+                  type="date"
+                  value={date}
+                  onChange={(e) => {
+                    setDate(e.target.value);
+                    clearError("date");
+                  }}
+                  aria-invalid={!!errors.date || undefined}
+                  aria-describedby={errors.date ? "wo-date-error" : undefined}
+                  className="h-11"
+                />
+                <FieldError id="wo-date-error" message={errors.date} />
               </div>
               <div className="space-y-1.5">
                 <label htmlFor="wo-duration" className="text-xs font-semibold text-muted-foreground">
@@ -292,11 +357,18 @@ export default function AddWorkoutSheet({ open, onClose }: { open: boolean; onCl
                   step="any"
                   placeholder="45"
                   value={duration}
-                  onChange={(e) => setDuration(e.target.value)}
+                  onChange={(e) => {
+                    setDuration(e.target.value);
+                    clearError("duration");
+                  }}
+                  onBlur={handleNumberBlur("duration", duration, 1)}
+                  aria-invalid={!!errors.duration || undefined}
+                  aria-describedby={errors.duration ? "wo-duration-error" : undefined}
                   className="h-11 tabular"
                   enterKeyHint="next"
                   onKeyDown={enterFocusNext(isCardio ? "wo-distance" : "wo-calories")}
                 />
+                <FieldError id="wo-duration-error" message={errors.duration} />
               </div>
             </div>
 
@@ -341,16 +413,23 @@ export default function AddWorkoutSheet({ open, onClose }: { open: boolean; onCl
                 step="any"
                 placeholder="320"
                 value={calories}
-                onChange={(e) => setCalories(e.target.value)}
+                onChange={(e) => {
+                  setCalories(e.target.value);
+                  clearError("calories");
+                }}
+                onBlur={handleNumberBlur("calories", calories, 0)}
+                aria-invalid={!!errors.calories || undefined}
+                aria-describedby={errors.calories ? "wo-calories-error" : undefined}
                 className="h-11 tabular"
                 enterKeyHint="next"
                 onKeyDown={enterFocusNext("wo-title")}
               />
+              <FieldError id="wo-calories-error" message={errors.calories} />
             </div>
 
             {/* Strength builder */}
             {type === "strength" && (
-              <div className="rounded-xl border border-border/70 bg-studio-soft/50 p-3 space-y-3">
+              <div id="wo-strength" tabIndex={-1} className="rounded-xl border border-border/70 bg-studio-soft/50 p-3 space-y-3">
                 <p className="text-xs font-bold uppercase tracking-wide text-studio-deep">Gerakan Beban</p>
 
                 {/* Pencarian library */}
@@ -506,6 +585,7 @@ export default function AddWorkoutSheet({ open, onClose }: { open: boolean; onCl
                     Tambahkan minimal satu gerakan dari library di atas.
                   </p>
                 )}
+                <FieldError id="wo-items-error" message={errors.items} />
               </div>
             )}
 
@@ -543,6 +623,12 @@ export default function AddWorkoutSheet({ open, onClose }: { open: boolean; onCl
 
           {/* Aksi */}
           <div className="border-t border-border/60 bg-background p-4 pb-[max(1.5rem,env(safe-area-inset-bottom,0px))]">
+            {/* Gagal simpan tetap terlihat sampai percobaan berikutnya (audit UX). */}
+            <SaveErrorBanner
+              error={mutation.error}
+              fallback="Gagal menyimpan latihan"
+              onRetry={() => handleSubmit()}
+            />
             <SaveButton
               state={saved ? "success" : mutation.isPending ? "saving" : "idle"}
               label="Simpan Latihan"
@@ -550,14 +636,8 @@ export default function AddWorkoutSheet({ open, onClose }: { open: boolean; onCl
                 e.preventDefault();
                 handleSubmit();
               }}
-              disabled={!canSubmit}
               className="h-12 min-h-[44px] bg-studio text-white"
             />
-            {type === "strength" && items.length > 0 && !itemsValid && (
-              <p className="text-xs text-clay mt-2 text-center">
-                Lengkapi bobot, reps, dan sets setiap gerakan.
-              </p>
-            )}
           </div>
         </form>
 

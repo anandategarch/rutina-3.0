@@ -27,6 +27,7 @@ import { rutinaApi } from "@/lib/rutina/api";
 import { invalidateAfterMutation } from "@/lib/rutina/queries";
 import { cn } from "@/lib/utils";
 import ConfirmDiscard from "@/components/rutina/sheets/confirm-discard";
+import { FieldError, SaveErrorBanner } from "@/components/rutina/sheets/field-error";
 import { SaveButton, useSaveFlow } from "@/components/rutina/save-button";
 import type { Habit } from "@/types/rutina";
 
@@ -127,6 +128,7 @@ export default function AddHabitSheet({
       setForm(DEFAULT_FORM);
       setInitialForm(DEFAULT_FORM);
     }
+    setErrors({});
     // Deps sengaja hanya [open, habitId]: refetch latar bisa mengganti referensi objek
     // `habit` dan menimpa editan yang sedang berjalan (lihat komentar prefill di atas).
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -134,6 +136,25 @@ export default function AddHabitSheet({
 
   const set = <K extends keyof HabitFormState>(key: K, value: HabitFormState[K]) =>
     setForm((f) => ({ ...f, [key]: value }));
+
+  // ===== Validasi inline (temuan audit UX: pesan di bawah field, bukan toast) =====
+  const [errors, setErrors] = React.useState<Partial<Record<"name" | "days" | "unitTarget" | "unitStep", string>>>({});
+  const clearError = (f: "name" | "days" | "unitTarget" | "unitStep") =>
+    setErrors((prev) => (prev[f] ? { ...prev, [f]: undefined } : prev));
+
+  /** Validasi angka saat blur — hanya menuduh bila isinya jelas tidak valid. */
+  const numberBlur = (field: "unitTarget" | "unitStep", value: string, label: string) => () => {
+    if (value.trim() === "") {
+      clearError(field);
+      return;
+    }
+    const n = Number(value);
+    if (!Number.isFinite(n) || n <= 0) {
+      setErrors((prev) => ({ ...prev, [field]: `${label} harus lebih dari 0` }));
+    } else {
+      clearError(field);
+    }
+  };
 
   /** Enter pada input teks → fokus ke input berikutnya (rantai ketik mobile, tanpa submit). */
   const enterFocusNext = (nextId: string) => (ev: React.KeyboardEvent<HTMLInputElement>) => {
@@ -152,7 +173,8 @@ export default function AddHabitSheet({
       invalidateAfterMutation(qc, ["habits"]);
       complete();
     },
-    onError: (e: Error) => toast.error(e.message),
+    // Temuan audit UX: gagal simpan kini tampil sebagai banner persisten di
+    // footer (SaveErrorBanner), bukan toast yang menghilang dalam 8 detik.
   });
 
   // ===== Dirty-guard: jangan buang input yang sudah diketik diam-diam =====
@@ -203,14 +225,35 @@ export default function AddHabitSheet({
     ev?.preventDefault();
     // audit 3-b#7: guard dobel-submit (onClick + Enter/submit bersamaan)
     if (mutation.isPending) return;
+    // Temuan audit UX: kumpul semua kesalahan → tampil inline → fokus yang pertama.
+    const errs: Partial<Record<"name" | "days" | "unitTarget" | "unitStep", string>> = {};
     if (!form.name.trim()) {
-      toast.error("Nama kebiasaan wajib diisi");
-      return;
+      errs.name = "Nama kebiasaan wajib diisi";
     }
     if (form.scheduleType === "custom" && form.days.length === 0) {
-      toast.error("Pilih minimal satu hari");
+      errs.days = "Pilih minimal satu hari";
+    }
+    if (form.measured) {
+      if (form.unitTarget.trim() !== "" && (!(Number(form.unitTarget) > 0) || !Number.isFinite(Number(form.unitTarget)))) {
+        errs.unitTarget = "Target/hari harus lebih dari 0";
+      }
+      if (form.unitStep.trim() !== "" && (!(Number(form.unitStep) > 0) || !Number.isFinite(Number(form.unitStep)))) {
+        errs.unitStep = "Langkah harus lebih dari 0";
+      }
+    }
+    if (Object.keys(errs).length > 0) {
+      setErrors(errs);
+      const firstId = errs.name
+        ? "habit-name"
+        : errs.days
+          ? "habit-days"
+          : errs.unitTarget
+            ? "habit-target"
+            : "habit-step";
+      document.getElementById(firstId)?.focus();
       return;
     }
+    setErrors({});
 
     const measuredOn = form.measured;
     mutation.mutate({
@@ -255,12 +298,18 @@ export default function AddHabitSheet({
               <Input
                 id="habit-name"
                 value={form.name}
-                onChange={(e) => set("name", e.target.value)}
+                onChange={(e) => {
+                  set("name", e.target.value);
+                  clearError("name");
+                }}
                 placeholder="Contoh: Minum 8 gelas air"
                 className="h-11 rounded-xl"
                 enterKeyHint="next"
+                aria-invalid={!!errors.name || undefined}
+                aria-describedby={errors.name ? "habit-name-error" : undefined}
                 onKeyDown={enterFocusNext(form.measured ? "habit-unit" : "habit-reminder")}
               />
+              <FieldError id="habit-name-error" message={errors.name} />
             </div>
 
             {/* ===== Kategori ===== */}
@@ -379,7 +428,10 @@ export default function AddHabitSheet({
                       <button
                         key={d.d}
                         type="button"
-                        onClick={() => toggleDay(d.d)}
+                        onClick={() => {
+                          toggleDay(d.d);
+                          clearError("days");
+                        }}
                         aria-pressed={active}
                         className={cn(
                           "press min-h-[44px] min-w-[44px] flex-1 rounded-xl text-xs font-bold border transition-colors",
@@ -394,6 +446,7 @@ export default function AddHabitSheet({
                   })}
                 </div>
               )}
+              <FieldError id="habit-days-error" message={errors.days} />
             </div>
 
             {/* ===== Waktu ===== */}
@@ -456,11 +509,18 @@ export default function AddHabitSheet({
                       step="any"
                       inputMode="decimal"
                       value={form.unitTarget}
-                      onChange={(e) => set("unitTarget", e.target.value)}
+                      onChange={(e) => {
+                        set("unitTarget", e.target.value);
+                        clearError("unitTarget");
+                      }}
+                      onBlur={numberBlur("unitTarget", form.unitTarget, "Target/hari")}
+                      aria-invalid={!!errors.unitTarget || undefined}
+                      aria-describedby={errors.unitTarget ? "habit-target-error" : undefined}
                       className="h-10 rounded-lg tabular"
                       enterKeyHint="next"
                       onKeyDown={enterFocusNext("habit-step")}
                     />
+                    <FieldError id="habit-target-error" message={errors.unitTarget} />
                   </div>
                   <div>
                     <label htmlFor="habit-step" className="text-xs font-semibold text-muted-foreground mb-1 block">
@@ -473,10 +533,17 @@ export default function AddHabitSheet({
                       step="any"
                       inputMode="decimal"
                       value={form.unitStep}
-                      onChange={(e) => set("unitStep", e.target.value)}
+                      onChange={(e) => {
+                        set("unitStep", e.target.value);
+                        clearError("unitStep");
+                      }}
+                      onBlur={numberBlur("unitStep", form.unitStep, "Langkah")}
+                      aria-invalid={!!errors.unitStep || undefined}
+                      aria-describedby={errors.unitStep ? "habit-step-error" : undefined}
                       className="h-10 rounded-lg tabular"
                       enterKeyHint="done"
                     />
+                    <FieldError id="habit-step-error" message={errors.unitStep} />
                   </div>
                 </div>
               )}
@@ -518,6 +585,12 @@ export default function AddHabitSheet({
 
           {/* ===== Submit (footer sticky di luar area scroll) ===== */}
           <div className="border-t border-border/60 bg-background p-4 pb-[max(1.5rem,env(safe-area-inset-bottom,0px))]">
+            {/* Gagal simpan tetap terlihat sampai percobaan berikutnya (audit UX). */}
+            <SaveErrorBanner
+              error={mutation.error}
+              fallback="Gagal menyimpan kebiasaan"
+              onRetry={() => handleSubmit()}
+            />
             <SaveButton
               state={saved ? "success" : mutation.isPending ? "saving" : "idle"}
               label={isEdit ? "Simpan Perubahan" : "Simpan Kebiasaan"}

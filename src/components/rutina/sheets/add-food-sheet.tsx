@@ -17,6 +17,7 @@ import { rutinaApi } from "@/lib/rutina/api";
 import { todayStr, formatNumber } from "@/lib/rutina/format";
 import { invalidateAfterMutation } from "@/lib/rutina/queries";
 import ConfirmDiscard from "@/components/rutina/sheets/confirm-discard";
+import { FieldError, SaveErrorBanner } from "@/components/rutina/sheets/field-error";
 import { SaveButton, useSaveFlow } from "@/components/rutina/save-button";
 import type { FoodItem } from "@/types/rutina";
 
@@ -103,9 +104,7 @@ export default function AddFoodSheet({ open, onClose }: { open: boolean; onClose
       toast.success("Asupan tersimpan");
       complete();
     },
-    onError: (err: Error) => {
-      toast.error(err.message || "Gagal menyimpan asupan");
-    },
+    // Gagal simpan: banner persisten di footer (audit UX), bukan toast.
   });
 
   // ===== Dirty-guard: jangan buang input yang sudah diketik diam-diam =====
@@ -135,7 +134,28 @@ export default function AddFoodSheet({ open, onClose }: { open: boolean; onClose
   };
 
   const calNum = Number(calories);
-  const canSubmit = selected !== null && calories !== "" && Number.isFinite(calNum) && calNum >= 0 && !mutation.isPending;
+
+  // ===== Validasi inline (temuan audit UX: pesan di bawah field, bukan toast) =====
+  const [errors, setErrors] = React.useState<{ item?: string; calories?: string }>({});
+
+  /** Kalori divalidasi saat blur — hanya bila isinya jelas tidak valid. */
+  const handleCaloriesBlur = () => {
+    if (calories.trim() === "") {
+      setErrors((prev) => ({ ...prev, calories: undefined }));
+      return;
+    }
+    const n = Number(calories);
+    if (!Number.isFinite(n) || n < 0) {
+      setErrors((prev) => ({ ...prev, calories: "Kalori tidak boleh negatif" }));
+    } else {
+      setErrors((prev) => ({ ...prev, calories: undefined }));
+    }
+  };
+
+  // Reset pesan error saat sheet dibuka ulang.
+  React.useEffect(() => {
+    if (open) setErrors({});
+  }, [open]);
 
   /** Enter pada input → fokus ke input berikutnya (rantai ketik mobile, tanpa submit). */
   const enterFocusNext = (nextId: string) => (ev: React.KeyboardEvent<HTMLInputElement>) => {
@@ -150,7 +170,23 @@ export default function AddFoodSheet({ open, onClose }: { open: boolean; onClose
     ev?.preventDefault();
     // audit 3-b#7: guard dobel-submit (onClick + Enter/submit bersamaan)
     if (mutation.isPending) return;
-    if (!canSubmit || !selected) return;
+    // Temuan audit UX: pengguna boleh mencoba dulu — kesalahan dijelaskan inline.
+    const errs: { item?: string; calories?: string } = {};
+    if (!selected) {
+      errs.item = "Pilih makanan dari daftar pencarian dulu";
+    }
+    if (calories.trim() === "") {
+      errs.calories = "Kalori wajib diisi";
+    } else if (!Number.isFinite(calNum) || calNum < 0) {
+      errs.calories = "Kalori tidak boleh negatif";
+    }
+    if (Object.keys(errs).length > 0) {
+      setErrors(errs);
+      document.getElementById(errs.item ? "food-search" : "food-calories")?.focus();
+      return;
+    }
+    setErrors({});
+    if (!selected) return;
     mutation.mutate({
       name: selected.name,
       meal,
@@ -182,12 +218,19 @@ export default function AddFoodSheet({ open, onClose }: { open: boolean; onClose
               <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
               <Input
                 type="search"
+                id="food-search"
                 placeholder="Cari makanan (mis. Nasi Ayam)"
                 value={query}
-                onChange={(e) => setQuery(e.target.value)}
+                onChange={(e) => {
+                  setQuery(e.target.value);
+                  if (errors.item) setErrors((prev) => ({ ...prev, item: undefined }));
+                }}
+                aria-invalid={!!errors.item || undefined}
+                aria-describedby={errors.item ? "food-item-error" : undefined}
                 className="h-11 pl-9"
                 aria-label="Cari makanan"
               />
+              <FieldError id="food-item-error" message={errors.item} />
             </div>
 
             <div className="max-h-[46svh] overflow-y-auto scroll-thin rounded-xl border border-border/60 divide-y divide-border/60">
@@ -311,11 +354,18 @@ export default function AddFoodSheet({ open, onClose }: { open: boolean; onClose
                   inputMode="numeric"
                   min={0}
                   value={calories}
-                  onChange={(e) => setCalories(e.target.value)}
+                  onChange={(e) => {
+                    setCalories(e.target.value);
+                    setErrors((prev) => ({ ...prev, calories: undefined }));
+                  }}
+                  onBlur={handleCaloriesBlur}
+                  aria-invalid={!!errors.calories || undefined}
+                  aria-describedby={errors.calories ? "food-calories-error" : undefined}
                   className="h-11 tabular"
                   enterKeyHint="next"
                   onKeyDown={enterFocusNext("food-protein")}
                 />
+                <FieldError id="food-calories-error" message={errors.calories} />
               </div>
 
               <div>
@@ -376,6 +426,12 @@ export default function AddFoodSheet({ open, onClose }: { open: boolean; onClose
             </div>
 
             <div className="border-t border-border/60 bg-background p-4 pb-[max(1.5rem,env(safe-area-inset-bottom,0px))]">
+              {/* Gagal simpan tetap terlihat sampai percobaan berikutnya (audit UX). */}
+              <SaveErrorBanner
+                error={mutation.error}
+                fallback="Gagal menyimpan asupan"
+                onRetry={() => handleSubmit()}
+              />
               <SaveButton
                 state={saved ? "success" : mutation.isPending ? "saving" : "idle"}
                 label={`Simpan ${MEAL_LABEL[meal] ?? "Asupan"}`}
@@ -384,7 +440,6 @@ export default function AddFoodSheet({ open, onClose }: { open: boolean; onClose
                   e.preventDefault();
                   handleSubmit();
                 }}
-                disabled={!canSubmit}
                 className="h-12 min-h-[44px] bg-studio text-white"
               />
             </div>
