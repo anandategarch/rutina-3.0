@@ -616,18 +616,30 @@ export default function HomeScreen() {
               <p className="sr-only">
                 Stempel streak: {STREAK_STAMPS.filter((m) => d.streak.current >= m).length} dari {STREAK_STAMPS.length} tercapai.
               </p>
+              {/* Kelompok kata nowrap: pemenggalan di tile sempit jatuh di
+                  pemisah "·", bukan menyisakan kata yatim (pola §4d). */}
               <p className="text-[11px] text-muted-foreground mt-0.5 leading-snug tabular">
                 {(() => {
                   const next = STREAK_STAMPS.find((m) => d.streak.current < m);
-                  return next
-                    ? `menuju stempel ${next} hari · ${next - d.streak.current} lagi`
-                    : "semua stempel streak tercapai";
+                  return next ? (
+                    <>
+                      <span className="whitespace-nowrap">menuju stempel {next} hari</span>
+                      {" · "}
+                      <span className="whitespace-nowrap">{next - d.streak.current} lagi</span>
+                    </>
+                  ) : (
+                    "semua stempel streak tercapai"
+                  );
                 })()}
               </p>
               {statsQuery.data && (
                 <div className="mt-1.5">
                   <Sparkline data={streakSpark} height={22} strokeWidth={2} />
-                  <p className="text-[11px] text-muted-foreground mt-0.5 leading-snug">misi per hari · 7 hari</p>
+                  <p className="text-[11px] text-muted-foreground mt-0.5 leading-snug">
+                    <span className="whitespace-nowrap">misi per hari</span>
+                    {" · "}
+                    <span className="whitespace-nowrap">7 hari</span>
+                  </p>
                 </div>
               )}
               {statsQuery.isError && (
@@ -701,7 +713,11 @@ export default function HomeScreen() {
               {statsQuery.data && saldoSpark.length >= 2 && (
                 <div className="min-w-[120px] max-w-[230px] flex-1 basis-32">
                   <Sparkline data={saldoSpark} height={26} strokeWidth={2} color={CLAY} showDot={false} />
-                  <p className="text-[11px] text-muted-foreground mt-0.5 leading-snug">pengeluaran harian · 14 hari</p>
+                  <p className="text-[11px] text-muted-foreground mt-0.5 leading-snug">
+                    <span className="whitespace-nowrap">pengeluaran harian</span>
+                    {" · "}
+                    <span className="whitespace-nowrap">14 hari</span>
+                  </p>
                 </div>
               )}
             </div>
