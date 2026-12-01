@@ -141,7 +141,7 @@ export default function AddFoodSheet({ open, onClose }: { open: boolean; onClose
   const calNum = Number(calories);
 
   // ===== Validasi inline (temuan audit UX: pesan di bawah field, bukan toast) =====
-  const [errors, setErrors] = React.useState<{ item?: string; calories?: string }>({});
+  const [errors, setErrors] = React.useState<{ item?: string; calories?: string; macro?: string; date?: string }>({});
 
   /** Kalori divalidasi saat blur — hanya bila isinya jelas tidak valid. */
   const handleCaloriesBlur = () => {
@@ -155,6 +155,18 @@ export default function AddFoodSheet({ open, onClose }: { open: boolean; onClose
     } else {
       setErrors((prev) => ({ ...prev, calories: undefined }));
     }
+  };
+
+  /** Makro (gram) negatif/NaN tidak lagi dibisukan — divalidasi saat blur
+   *  seperti kalori (audit visual 3.0 P2: nilai tak valid jangan hilang
+   *  diam-diam dari payload). */
+  const macroBlurHandler = (field: "protein" | "carbs" | "fat") => () => {
+    const raw = field === "protein" ? protein : field === "carbs" ? carbs : fat;
+    if (raw.trim() === "" || Number.isFinite(Number(raw)) && Number(raw) >= 0) {
+      setErrors((prev) => ({ ...prev, macro: undefined }));
+      return;
+    }
+    setErrors((prev) => ({ ...prev, macro: "Makro tidak boleh negatif" }));
   };
 
   // Reset pesan error saat sheet dibuka ulang.
@@ -176,18 +188,29 @@ export default function AddFoodSheet({ open, onClose }: { open: boolean; onClose
     // audit 3-b#7: guard dobel-submit (onClick + Enter/submit bersamaan)
     if (mutation.isPending) return;
     // Temuan audit UX: pengguna boleh mencoba dulu — kesalahan dijelaskan inline.
-    const errs: { item?: string; calories?: string } = {};
+    const errs: { item?: string; calories?: string; macro?: string; date?: string } = {};
     if (!selected) {
       errs.item = "Pilih makanan dari daftar pencarian dulu";
+    }
+    // Tanggal kosong (field date dibersihkan) tidak boleh terkirim sebagai ""
+    // (audit visual 3.0 P2 — guard yang sama dengan add-workout-sheet).
+    if (date.trim() === "") {
+      errs.date = "Tanggal wajib diisi";
     }
     if (calories.trim() === "") {
       errs.calories = "Kalori wajib diisi";
     } else if (!Number.isFinite(calNum) || calNum < 0) {
       errs.calories = "Kalori tidak boleh negatif";
     }
+    for (const raw of [protein, carbs, fat]) {
+      if (raw.trim() !== "" && (!Number.isFinite(Number(raw)) || Number(raw) < 0)) {
+        errs.macro = "Makro tidak boleh negatif";
+        break;
+      }
+    }
     if (Object.keys(errs).length > 0) {
       setErrors(errs);
-      document.getElementById(errs.item ? "food-search" : "food-calories")?.focus();
+      document.getElementById(errs.item ? "food-search" : errs.date ? "food-date" : errs.macro ? "food-protein" : "food-calories")?.focus();
       return;
     }
     setErrors({});
@@ -330,7 +353,19 @@ export default function AddFoodSheet({ open, onClose }: { open: boolean; onClose
                   <label htmlFor="food-date" className="text-xs font-semibold text-muted-foreground">
                     Tanggal
                   </label>
-                  <Input id="food-date" type="date" value={date} onChange={(e) => setDate(e.target.value)} className="h-11" />
+                  <Input
+                    id="food-date"
+                    type="date"
+                    value={date}
+                    onChange={(e) => {
+                      setDate(e.target.value);
+                      setErrors((prev) => ({ ...prev, date: undefined }));
+                    }}
+                    aria-invalid={!!errors.date || undefined}
+                    aria-describedby={errors.date ? "food-date-error" : undefined}
+                    className="h-11"
+                  />
+                  <FieldError id="food-date-error" message={errors.date} />
                 </div>
               </div>
 
@@ -386,7 +421,13 @@ export default function AddFoodSheet({ open, onClose }: { open: boolean; onClose
                       step="any"
                       placeholder="30"
                       value={protein}
-                      onChange={(e) => setProtein(e.target.value)}
+                      onChange={(e) => {
+                        setProtein(e.target.value);
+                        setErrors((prev) => ({ ...prev, macro: undefined }));
+                      }}
+                      onBlur={macroBlurHandler("protein")}
+                      aria-invalid={!!errors.macro || undefined}
+                      aria-describedby={errors.macro ? "food-macro-error" : undefined}
                       className="h-10 tabular"
                       aria-label="Protein gram"
                       enterKeyHint="next"
@@ -403,7 +444,13 @@ export default function AddFoodSheet({ open, onClose }: { open: boolean; onClose
                       step="any"
                       placeholder="50"
                       value={carbs}
-                      onChange={(e) => setCarbs(e.target.value)}
+                      onChange={(e) => {
+                        setCarbs(e.target.value);
+                        setErrors((prev) => ({ ...prev, macro: undefined }));
+                      }}
+                      onBlur={macroBlurHandler("carbs")}
+                      aria-invalid={!!errors.macro || undefined}
+                      aria-describedby={errors.macro ? "food-macro-error" : undefined}
                       className="h-10 tabular"
                       aria-label="Karbohidrat gram"
                       enterKeyHint="next"
@@ -420,13 +467,20 @@ export default function AddFoodSheet({ open, onClose }: { open: boolean; onClose
                       step="any"
                       placeholder="15"
                       value={fat}
-                      onChange={(e) => setFat(e.target.value)}
+                      onChange={(e) => {
+                        setFat(e.target.value);
+                        setErrors((prev) => ({ ...prev, macro: undefined }));
+                      }}
+                      onBlur={macroBlurHandler("fat")}
+                      aria-invalid={!!errors.macro || undefined}
+                      aria-describedby={errors.macro ? "food-macro-error" : undefined}
                       className="h-10 tabular"
                       aria-label="Lemak gram"
                       enterKeyHint="done"
                     />
                   </div>
                 </div>
+                <FieldError id="food-macro-error" message={errors.macro} />
               </div>
             </div>
 

@@ -81,7 +81,6 @@ import {
   formatDuration,
   formatPace,
   formatDayMonth,
-  parseDateStr,
   rangeDays,
   weekStart,
 } from "@/lib/rutina/format";
@@ -203,7 +202,7 @@ export default function FitnessScreen() {
             {/* Radius konsentris: trigger aktif = rounded-xl(18px) − p-1(4px)
                 = 14px via .r-inner (sebelumnya hardcode rounded-xl 18px →
                 celah diagonal menggembung 4px melebihi sisi lurus). */}
-            <TabsList className="w-full grid grid-cols-3 h-[52px] rounded-xl bg-secondary p-1 [--r-gap:0.25rem]">
+            <TabsList aria-label="Bagian Bugar" className="w-full grid grid-cols-3 h-[52px] rounded-xl bg-secondary p-1 [--r-gap:0.25rem]">
               <TabsTrigger
                 value="latihan"
                 className="press r-inner text-sm font-bold data-[state=active]:bg-card data-[state=active]:text-studio-deep data-[state=active]:shadow-soft min-h-[44px]"
@@ -269,12 +268,13 @@ export default function FitnessScreen() {
           <NutritionTab workouts={workouts} />
         </TabsContent>
         <TabsContent value="tubuh" className="px-4 pt-4 pb-6 space-y-4">
-          {/* Check-in = pencatatan utama tab Tubuh (mood/energi/nyeri/stres/
-              tidur); nada gold mengikuti identitas modul check-in. */}
+          {/* Check-in = pencatatan utama tab Tubuh; CTA pakai STUDIO — gold
+              hanya untuk milestone/rekor (§4c.1, selaras Coach yang sudah
+              dipindah dari gold). log-checkin-sheet juga menyimpan studio. */}
           <Button
             type="button"
             onClick={() => setQuickAction("checkin")}
-            className="press h-12 w-full rounded-xl bg-gold text-base font-bold text-white hover:bg-gold/90 min-h-[48px]"
+            className="press h-12 w-full rounded-xl bg-studio text-base font-bold text-white hover:bg-studio-deep min-h-[48px]"
           >
             <HeartPulse className="h-5 w-5" /> Isi Check-in Harian
           </Button>
@@ -344,7 +344,9 @@ function WeeklyDailyCharts({ workouts }: { workouts: Workout[] }) {
             </p>
             <p className="mt-0.5 mb-1 text-sm font-bold tabular">
               {formatNumber(c.values[6] ?? 0, c.digits)}
-              <span className="ml-1 text-[11px] font-semibold text-muted-foreground">{c.unit}</span>
+              {/* Kualifikasi "hari ini": angka headline adalah hari terakhir,
+                  bukan total 7 hari — cegah salah baca (audit visual 3.0 P2). */}
+              <span className="ml-1 text-[11px] font-semibold text-muted-foreground">{c.unit} · hari ini</span>
             </p>
             {/* labelEvery=2: kartu 2-kolom hanya ±130px — label 3 huruf per sel
                 7-kolom (±18px) menjadi "S…" yang membingungkan; tampilkan tiap
@@ -570,6 +572,13 @@ function WorkoutTab({
               <p className="text-xs text-muted-foreground mt-1">
                 Berdasarkan check-in {todayCheckin ? "hari ini" : formatDateID(refCheckin.date)}
               </p>
+              {/* Kejujuran data: kolom kosong dipakai nilai tengah — nyatakan
+                  eksplisit agar skor tidak terkesan hasil pengukuran penuh. */}
+              {(refCheckin.sleepHours == null || refCheckin.soreness == null || refCheckin.stress == null || refCheckin.energy == null) && (
+                <p className="text-[11px] text-muted-foreground mt-1 leading-snug">
+                  Skor memakai nilai tengah untuk kolom yang belum diisi.
+                </p>
+              )}
             </div>
           </div>
         ) : (
@@ -624,7 +633,7 @@ function WorkoutTab({
           )}
           {varietyWarning && (
             <li className="flex items-start gap-2 rounded-xl bg-gold-soft p-2.5">
-              <Shuffle className="h-4 w-4 text-gold shrink-0 mt-0.5" />
+              <Shuffle className="h-4 w-4 text-gold-deep shrink-0 mt-0.5" />
               <span className="text-sm text-foreground leading-snug">
                 Sudah <span className="font-bold tabular">{cardioWeekCount} sesi kardio</span> pekan ini. Beri variasi
                 gerakan atau recovery aktif agar Adaptasi tetap optimal.
@@ -644,7 +653,7 @@ function WorkoutTab({
         {!todayCheckin && (
           <Button
             onClick={() => openQuickAction("checkin")}
-            className="press mt-3 w-full h-11 rounded-xl bg-gold text-white font-bold hover:bg-gold/90 min-h-[44px]"
+            className="press mt-3 w-full h-11 rounded-xl bg-studio text-white font-bold hover:bg-studio-deep min-h-[44px]"
           >
             <HeartPulse className="h-4 w-4" /> Isi check-in
           </Button>
@@ -698,7 +707,9 @@ function E1rmCard({ workouts }: { workouts: Workout[] }) {
       .map((r) => ({ ...r, history: history.get(r.name) ?? [] }));
   }, [workouts]);
 
-  const rankTone = ["text-gold", "text-muted-foreground", "text-gold-deep"];
+  // Rank 1 = gold-deep (bukan text-gold): di atas bg-secondary emas murni
+  // hanya 4.1:1 light / 2.6:1 dark (audit visual 3.0 P1).
+  const rankTone = ["text-gold-deep", "text-muted-foreground", "text-gold-deep"];
 
   return (
     <SectionCard title="Kalkulator e1RM" tone="studio" icon={<Trophy className="h-4 w-4 text-studio-deep" />}>
@@ -1151,14 +1162,14 @@ function PersonalRecords({ workouts }: { workouts: Workout[] }) {
     <SectionCard
       title="Rekor Pribadi"
       tone="gold"
-      icon={<Trophy className="h-4 w-4 text-gold" />}
+      icon={<Trophy className="h-4 w-4 text-gold-deep" />}
       action={<span className="text-xs text-muted-foreground font-semibold">sepanjang riwayat</span>}
     >
       <div className="grid grid-cols-2 gap-2.5">
         {tiles.map((t) => (
           <div key={t.label} className="rounded-xl border border-dashed border-gold/40 bg-gold-soft/60 p-3">
             <div className="flex items-center gap-1.5 mb-1">
-              <Trophy className="h-3.5 w-3.5 text-gold" />
+              <Trophy className="h-3.5 w-3.5 text-gold-deep" />
               <span className="text-xs font-bold uppercase tracking-wide text-gold-deep">{t.label}</span>
             </div>
             <p className="text-lg font-extrabold tabular text-foreground leading-none">{t.value}</p>
@@ -1193,7 +1204,7 @@ function TrendSection({ workouts }: { workouts: Workout[] }) {
         }
       }
       weeks.push({
-        label: String(parseDateStr(start).getDate()),
+        label: formatDayMonth(start),
         Sesi: inWeek.length,
         Menit: Math.round(inWeek.reduce((a, w) => a + w.durationMin, 0)),
         Tonase: Math.round(tonnage),
@@ -1224,6 +1235,9 @@ function TrendSection({ workouts }: { workouts: Workout[] }) {
           />
         </div>
       </div>
+      <p className="mt-1 text-[11px] text-muted-foreground">
+        Label batang = Senin awal pekan.
+      </p>
       <div className="mt-3 space-y-3 border-t border-border/60 pt-3">
         <TrendSparkRow title="Tonase beban per pekan" unit="kg" data={data.map((d) => d.Tonase)} />
         <TrendSparkRow
@@ -1445,16 +1459,8 @@ function NutritionTab({ workouts = [] }: { workouts?: Workout[] }) {
 
       {/* Neraca kalori */}
       <SectionCard title="Neraca Kalori 7 Hari" tone="studio" icon={<Activity className="h-4 w-4 text-studio-deep" />}>
-        <MiniBars data={balance7} height={72} color={SAGE} altColor={CLAY} showAlt altLabel="Keluar (latihan)" highlightIndex={6} />
-        <div className="mt-2 flex items-center justify-center gap-4">
-          <span className="flex items-center gap-1.5 text-xs text-muted-foreground">
-            <span className="h-2.5 w-2.5 rounded-full" style={{ background: SAGE }} /> Masuk (makan)
-          </span>
-          <span className="flex items-center gap-1.5 text-xs text-muted-foreground">
-            <span className="h-2.5 w-2.5 rounded-full" style={{ background: CLAY }} /> Keluar (latihan)
-          </span>
-        </div>
-        <p className="mt-1 text-center text-xs text-muted-foreground">
+        <MiniBars data={balance7} height={72} color={SAGE} altColor={CLAY} showAlt label="Masuk (makan)" altLabel="Keluar (latihan)" highlightIndex={6} />
+        <p className="mt-2 text-center text-xs text-muted-foreground">
           Kalori keluar dihitung dari sesi latihan yang mencatat kalori.
         </p>
       </SectionCard>
@@ -1863,7 +1869,9 @@ function BodyTab({
       pct: goals.weeklyMinutes > 0 ? Math.min(100, Math.round((weekMinutes / goals.weeklyMinutes) * 100)) : 0,
       sub: `sasaran ${formatDuration(goals.weeklyMinutes)}`,
       icon: <Timer className="h-3.5 w-3.5" />,
-      tone: "garden" as const,
+      // tone studio — seluruh tile Tubuh satu keluarga (tanpa tinta garden
+      // lintas modul, audit visual 3.0 P2).
+      tone: "studio" as const,
     },
     {
       label: "Hidrasi",
@@ -1871,7 +1879,8 @@ function BodyTab({
       pct: goals.dailyHydration > 0 ? Math.min(100, Math.round((glasses / goals.dailyHydration) * 100)) : 0,
       sub: "gelas hari ini",
       icon: <Droplets className="h-3.5 w-3.5" />,
-      tone: "vault" as const,
+      // Hidrasi kembali ke studio (§4c.1: vault = milik Keuangan).
+      tone: "studio" as const,
     },
   ];
 
@@ -1883,7 +1892,19 @@ function BodyTab({
           <div className="mb-3 flex items-end gap-2">
             <span className="text-3xl font-bold tabular leading-none">{formatNumber(latestWeight.weightKg, 1)}</span>
             <span className="pb-0.5 text-sm font-semibold text-muted-foreground">kg</span>
-            {weightDelta !== null && <DeltaBadge delta={weightDelta} suffix=" kg" className="mb-0.5" />}
+            {weightDelta !== null && (
+              <DeltaBadge
+                delta={weightDelta}
+                suffix=" kg"
+                className="mb-0.5"
+                /* Sadar sasaran & non-judgmental (art direction Tubuh):
+                   tanpa sasaran berat, arah kenaikan TIDAK dihukum hijau/merah
+                   (badge netral). Dengan sasaran, warna mengikuti arah menuju
+                   sasaran — di atas sasaran, turun = baik (invert). */
+                neutral={goals.weightGoalKg == null}
+                invert={goals.weightGoalKg != null && latestWeight.weightKg > goals.weightGoalKg}
+              />
+            )}
             <span className="ml-auto pb-0.5 text-xs text-muted-foreground">{formatDateID(latestWeight.date)}</span>
           </div>
         ) : (
@@ -2029,12 +2050,14 @@ function BodyTab({
       {/* Check-in */}
       <SectionCard
         title="Check-in"
-        tone="gold"
-        icon={<HeartPulse className="h-4 w-4 text-gold" />}
+        tone="studio"
+        icon={<HeartPulse className="h-4 w-4 text-studio-deep" />}
       >
         {todayCheckin ? (
           <>
-            <div className="grid grid-cols-4 gap-2">
+            {/* grid-cols-2 di viewport sempit — label "ENERGI" (uppercase +
+                tracking) butuh ±48px, kolom 320px hanya ±38px (audit 320px). */}
+            <div className="grid grid-cols-2 min-[360px]:grid-cols-4 gap-2">
               {(
                 [
                   { icon: Smile, label: "Mood", value: todayCheckin.mood, tone: "bg-studio-soft text-studio-deep", labelTone: "text-studio-deep" },

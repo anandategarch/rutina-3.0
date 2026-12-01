@@ -735,18 +735,22 @@ export function MetricBar({
 export function DeltaBadge({
   delta,
   invert = false,
+  neutral = false,
   suffix,
   className,
 }: {
   delta: number;
   invert?: boolean;
+  /** Paksa tone netral (tanpa hijau/merah) — untuk metrik tanpa sasaran yang
+   *  jelas: arah kenaikan bukan penilaian baik/buruk (bahasa non-judgmental). */
+  neutral?: boolean;
   suffix?: string;
   className?: string;
 }) {
   const flat = Math.abs(delta) < 0.005;
   const up = delta > 0;
   const good = invert ? !up : up;
-  const color = flat ? "text-muted-foreground bg-secondary" : good ? "text-primary bg-[color-mix(in_srgb,var(--primary)_12%,transparent)]" : "text-clay bg-clay-soft";
+  const color = flat || neutral ? "text-muted-foreground bg-secondary" : good ? "text-primary bg-[color-mix(in_srgb,var(--primary)_12%,transparent)]" : "text-clay bg-clay-soft";
   return (
     <span
       className={cn(

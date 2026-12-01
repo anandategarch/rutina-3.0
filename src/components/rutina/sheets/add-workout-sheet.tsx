@@ -188,7 +188,7 @@ export default function AddWorkoutSheet({ open, onClose }: { open: boolean; onCl
   const pace = isCardio && durNum > 0 && distNum > 0 ? durNum / distNum : null;
 
   // ===== Validasi inline (temuan audit UX: pesan di bawah field, bukan toast) =====
-  const [errors, setErrors] = React.useState<Partial<Record<"type" | "duration" | "date" | "items" | "calories", string>>>({});
+  const [errors, setErrors] = React.useState<Partial<Record<"type" | "duration" | "date" | "items" | "calories" | "distance", string>>>({});
   const clearError = (f: "type" | "duration" | "date" | "items" | "calories") =>
     setErrors((prev) => (prev[f] ? { ...prev, [f]: undefined } : prev));
 
@@ -234,7 +234,7 @@ export default function AddWorkoutSheet({ open, onClose }: { open: boolean; onCl
     if (mutation.isPending) return;
     // Temuan audit UX: pengguna boleh mencoba dulu — semua kesalahan dijelaskan
     // inline di bawah field terkait, lalu fokus pindah ke yang pertama.
-    const errs: Partial<Record<"type" | "duration" | "date" | "items" | "calories", string>> = {};
+    const errs: Partial<Record<"type" | "duration" | "date" | "items" | "calories" | "distance", string>> = {};
     if (type === null) {
       errs.type = "Pilih jenis latihan dulu";
     }
@@ -250,6 +250,10 @@ export default function AddWorkoutSheet({ open, onClose }: { open: boolean; onCl
     if (calories.trim() !== "" && (!Number.isFinite(Number(calories)) || Number(calories) < 0)) {
       errs.calories = "Kalori tidak boleh negatif";
     }
+    // Jarak negatif tidak lagi dibisukan dari payload (audit visual 3.0 P2)
+    if (isCardio && distance.trim() !== "" && (!Number.isFinite(distNum) || distNum < 0)) {
+      errs.distance = "Jarak tidak boleh negatif";
+    }
     if (Object.keys(errs).length > 0) {
       setErrors(errs);
       const firstId = errs.type
@@ -258,9 +262,11 @@ export default function AddWorkoutSheet({ open, onClose }: { open: boolean; onCl
           ? "wo-date"
           : errs.duration
             ? "wo-duration"
-            : errs.calories
-              ? "wo-calories"
-              : "wo-strength";
+            : errs.distance
+              ? "wo-distance"
+              : errs.calories
+                ? "wo-calories"
+                : "wo-strength";
       document.getElementById(firstId)?.focus();
       return;
     }
@@ -391,11 +397,17 @@ export default function AddWorkoutSheet({ open, onClose }: { open: boolean; onCl
                   min={0}
                   placeholder="5.0"
                   value={distance}
-                  onChange={(e) => setDistance(e.target.value)}
+                  onChange={(e) => {
+                    setDistance(e.target.value);
+                    setErrors((prev) => ({ ...prev, distance: undefined }));
+                  }}
+                  aria-invalid={!!errors.distance || undefined}
+                  aria-describedby={errors.distance ? "wo-distance-error" : undefined}
                   className="h-11 tabular"
                   enterKeyHint="next"
                   onKeyDown={enterFocusNext("wo-calories")}
                 />
+                <FieldError id="wo-distance-error" message={errors.distance} />
                 {pace !== null && pace > 0 && (
                   <p className="flex items-center gap-1.5 text-xs text-muted-foreground">
                     <Clock3 className="h-3.5 w-3.5" />
@@ -443,6 +455,7 @@ export default function AddWorkoutSheet({ open, onClose }: { open: boolean; onCl
                   <Input
                     type="search"
                     placeholder="Cari gerakan (mis. Bench Press)"
+                    aria-label="Cari gerakan"
                     value={exSearch}
                     onChange={(e) => setExSearch(e.target.value)}
                     className="h-10 pl-9 bg-card"
@@ -543,9 +556,13 @@ export default function AddWorkoutSheet({ open, onClose }: { open: boolean; onCl
                           </button>
                         </div>
                         <div className="grid grid-cols-3 gap-2">
+                          {/* htmlFor/id + aria-describedby: input beban wajib punya
+                              nama aksesibel — alur logging kekuatan inti (WCAG
+                              3.3.2/4.1.2, audit visual 3.0 P0). */}
                           <div>
-                            <label className="text-xs font-semibold text-muted-foreground block mb-1">kg</label>
+                            <label htmlFor={`wo-kg-${idx}`} className="text-xs font-semibold text-muted-foreground block mb-1">kg</label>
                             <Input
+                              id={`wo-kg-${idx}`}
                               type="number"
                               inputMode="decimal"
                               min={0}
@@ -553,30 +570,38 @@ export default function AddWorkoutSheet({ open, onClose }: { open: boolean; onCl
                               placeholder="60"
                               value={it.weight}
                               onChange={(e) => updateItem(idx, { weight: e.target.value })}
+                              aria-invalid={!!errors.items || undefined}
+                              aria-describedby={errors.items ? "wo-items-error" : undefined}
                               className="h-10 tabular"
                             />
                           </div>
                           <div>
-                            <label className="text-xs font-semibold text-muted-foreground block mb-1">reps</label>
+                            <label htmlFor={`wo-reps-${idx}`} className="text-xs font-semibold text-muted-foreground block mb-1">reps</label>
                             <Input
+                              id={`wo-reps-${idx}`}
                               type="number"
                               inputMode="numeric"
                               min={1}
                               placeholder="8"
                               value={it.reps}
                               onChange={(e) => updateItem(idx, { reps: e.target.value })}
+                              aria-invalid={!!errors.items || undefined}
+                              aria-describedby={errors.items ? "wo-items-error" : undefined}
                               className="h-10 tabular"
                             />
                           </div>
                           <div>
-                            <label className="text-xs font-semibold text-muted-foreground block mb-1">sets</label>
+                            <label htmlFor={`wo-sets-${idx}`} className="text-xs font-semibold text-muted-foreground block mb-1">sets</label>
                             <Input
+                              id={`wo-sets-${idx}`}
                               type="number"
                               inputMode="numeric"
                               min={1}
                               placeholder="3"
                               value={it.sets}
                               onChange={(e) => updateItem(idx, { sets: e.target.value })}
+                              aria-invalid={!!errors.items || undefined}
+                              aria-describedby={errors.items ? "wo-items-error" : undefined}
                               className="h-10 tabular"
                             />
                           </div>
