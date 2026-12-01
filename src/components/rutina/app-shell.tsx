@@ -264,6 +264,7 @@ function QuickActionSheets() {
   const quickAction = useRutinaStore((s) => s.quickAction);
   const journalPrefill = useRutinaStore((s) => s.journalPrefill);
   const transactionPrefill = useRutinaStore((s) => s.transactionPrefill);
+  const transactionEdit = useRutinaStore((s) => s.transactionEdit);
   const setQuickAction = useRutinaStore((s) => s.setQuickAction);
   const close = () => setQuickAction(null);
   // Prefill (mis. prompt refleksi) dibuang saat sheet ditutup agar
@@ -273,7 +274,8 @@ function QuickActionSheets() {
     close();
   };
   const closeTransaction = () => {
-    useRutinaStore.setState({ transactionPrefill: null });
+    // Mode ubah dan prefill sama-sama dibuang agar bukaan berikutnya mulai bersih.
+    useRutinaStore.setState({ transactionPrefill: null, transactionEdit: null });
     close();
   };
   // Sheet dimuat (chunk di-fetch) hanya pada penggunaan pertama; setelah itu
@@ -294,6 +296,7 @@ function QuickActionSheets() {
           open={quickAction === "transaction"}
           onClose={closeTransaction}
           prefill={transactionPrefill ?? undefined}
+          editTx={transactionEdit}
         />
       )}
       {used.has("workout") && <AddWorkoutSheet open={quickAction === "workout"} onClose={close} />}

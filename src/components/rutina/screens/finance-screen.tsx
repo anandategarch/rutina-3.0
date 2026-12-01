@@ -460,10 +460,13 @@ const TxRow = React.memo(function TxRow({
   t,
   deletePending,
   onDelete,
+  onEdit,
 }: {
   t: Transaction;
   deletePending: boolean;
   onDelete: (id: string) => void;
+  /** audit P2: koreksi transaksi langsung dari daftar (tanpa hapus-buat ulang). */
+  onEdit: (t: Transaction) => void;
 }) {
   const Icon = CATEGORY_ICON[t.category] ?? CircleDollarSign;
   const isIncome = t.type === "income";
@@ -513,6 +516,13 @@ const TxRow = React.memo(function TxRow({
         {isIncome ? "+" : isTransfer ? "" : "−"}
         {formatRupiah(t.amount, { compact: true })}
       </span>
+      <button
+        onClick={() => onEdit(t)}
+        className="press flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-muted-foreground hover:bg-secondary"
+        aria-label={`Ubah transaksi ${t.note ?? t.category}`}
+      >
+        <Pencil className="h-4 w-4" />
+      </button>
       <AlertDialog>
         <AlertDialogTrigger asChild>
           <button
@@ -762,6 +772,10 @@ export default function FinanceScreen() {
   // Referensi stabil untuk TxRow yang di-memo (mutate React Query v5 identik antar render)
   const mutateDeleteTx = deleteTx.mutate;
   const onDeleteTx = React.useCallback((id: string) => mutateDeleteTx(id), [mutateDeleteTx]);
+
+  // audit P2: edit transaksi dari daftar — buka sheet yang sama dalam mode ubah.
+  const editTransaction = useRutinaStore((s) => s.editTransaction);
+  const onEditTx = React.useCallback((t: Transaction) => editTransaction(t), [editTransaction]);
 
   const editBudgetSave = useSaveFlow(() => setEditBudget(null));
   const updateBudget = useMutation({
@@ -1998,7 +2012,7 @@ export default function FinanceScreen() {
                           exit={{ opacity: 0, height: 0, overflow: "hidden" }}
                           transition={{ duration: 0.22, ease: [0.2, 0.8, 0.2, 1] }}
                         >
-                          <TxRow t={t} deletePending={deleteTx.isPending} onDelete={onDeleteTx} />
+                          <TxRow t={t} deletePending={deleteTx.isPending} onDelete={onDeleteTx} onEdit={onEditTx} />
                         </motion.div>
                       ))}
                     </AnimatePresence>

@@ -2,13 +2,13 @@
 
 import * as React from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { Loader2, Plus, Banknote, Landmark, Smartphone, ArrowLeftRight, WifiOff, Tag, X } from "lucide-react";
+import { Loader2, Plus, Banknote, Landmark, Smartphone, ArrowLeftRight, WifiOff, Tag, X, Pencil } from "lucide-react";
 import { toast } from "@/lib/rutina/notify";
 import { rutinaApi } from "@/lib/rutina/api";
 import { invalidateAfterMutation } from "@/lib/rutina/queries";
 import { todayStr } from "@/lib/rutina/format";
-import type { FinanceCategory } from "@/types/rutina";
-import { AmountInput } from "@/components/rutina/amount-input";
+import type { FinanceCategory, Transaction } from "@/types/rutina";
+import { AmountInput, amountDigits } from "@/components/rutina/amount-input";
 import { SaveButton, useSaveFlow } from "@/components/rutina/save-button";
 import { Drawer, DrawerContent, DrawerHeader, DrawerTitle, DrawerDescription } from "@/components/ui/drawer";
 import { Label } from "@/components/ui/label";
@@ -62,12 +62,21 @@ export default function AddTransactionSheet({
   open,
   onClose,
   prefill,
+  editTx,
 }: {
   open: boolean;
   onClose: () => void;
   /** Prefill dari kartu Hari Bolong (Catat Mundur): tanggal hari bolong + catatan. */
   prefill?: { date?: string; note?: string };
+  /**
+   * audit P2: MODE UBAH — transaksi yang dikoreksi. Saat terisi, form diisi
+   * dari nilai transaksi dan simpan menjadi PATCH, bukan POST. Satu sheet,
+   * dua peran: koreksi nominal/kategori/dompet/tanggal/catatan tanpa
+   * hapus-buat ulang (saldo dompet derived, menyesuaikan otomatis).
+   */
+  editTx?: Transaction | null;
 }) {
+  const isEdit = !!editTx;
   const qc = useQueryClient();
   const qWallets = useQuery({
     queryKey: ["wallets"],
@@ -131,27 +140,39 @@ export default function AddTransactionSheet({
     createCat.mutate({ name, type: type === "income" ? "income" : "expense" });
   };
 
-  // Reset form setiap kali sheet dibuka; prefill Catat Mundur (tanggal hari
+  // Reset form setiap kali sheet dibuka. MODE UBAH: isi dari transaksi
+  // terpilih; MODE BUAT: form bersih + prefill Catat Mundur (tanggal hari
   // bolong) dihormati bila valid & tidak di masa depan — validasi ganda di
   // klien sejalan dengan tolak-tanggal-masa-depan di server.
   React.useEffect(() => {
     if (!open) return;
-    setType("expense");
-    setAmountRaw("");
-    setCategory("");
-    setWalletId("");
-    setToWalletId("");
-    setDate(
-      prefill?.date && prefill.date <= todayStr() ? prefill.date : todayStr()
-    );
-    setNote(prefill?.note ? prefill.note : "");
-    setRecurring("none");
+    if (editTx) {
+      setType(editTx.type);
+      setAmountRaw(amountDigits(String(editTx.amount)));
+      setCategory(editTx.type === "transfer" ? "lainnya" : editTx.category);
+      setWalletId(editTx.walletId);
+      setToWalletId(editTx.toWalletId ?? "");
+      setDate(editTx.date <= todayStr() ? editTx.date : todayStr());
+      setNote(editTx.note ?? "");
+      setRecurring(editTx.recurring);
+    } else {
+      setType("expense");
+      setAmountRaw("");
+      setCategory("");
+      setWalletId("");
+      setToWalletId("");
+      setDate(
+        prefill?.date && prefill.date <= todayStr() ? prefill.date : todayStr()
+      );
+      setNote(prefill?.note ? prefill.note : "");
+      setRecurring("none");
+    }
     setNewCatOpen(false);
     setNewCatName("");
     // Kategori dibiarkan kosong oleh reset; efek sinkron di bawah yang mengisi
     // default (kategori pertama arus "keluar") — urutan efek PENTING: reset
     // dulu, baru sinkron, agar default tidak tertimpa kembali jadi "".
-  }, [open, prefill?.date, prefill?.note]);
+  }, [open, editTx, prefill?.date, prefill?.note]);
 
   // Sinkron pilihan kategori dengan daftar murni-DB: isi kategori pertama
   // saat sheet dibuka / daftar termuat, dan bersihkan pilihan yang tak lagi
@@ -168,12 +189,14 @@ export default function AddTransactionSheet({
     );
   }, [open, categoryOptions]);
 
-  // Default dompet saat data wallets tersedia
+  // Default dompet saat data wallets tersedia. MODE UBAH lewati: dompet sudah
+  // diisi dari transaksi — efek default justru akan menimpa pilihan yang
+  // disimpan (mis. transfer ke dompet pertama abjad ikut tergeser).
   React.useEffect(() => {
-    if (!open || wallets.length === 0) return;
+    if (!open || editTx || wallets.length === 0) return;
     setWalletId((cur) => (cur && wallets.some((w) => w.id === cur) ? cur : wallets[0].id));
     setToWalletId((cur) => (cur && cur !== wallets[0]?.id && wallets.some((w) => w.id === cur) ? cur : wallets.find((w) => w.id !== wallets[0]?.id)?.id ?? ""));
-  }, [open, wallets]);
+  }, [open, editTx, wallets]);
 
   const pickSourceWallet = (v: string) => {
     setWalletId(v);
@@ -201,10 +224,11 @@ export default function AddTransactionSheet({
   const submitLockRef = React.useRef(false);
   // Animasi simpan: sukses ditahan ±1,1 dtk (centang tergambar) lalu lembar menutup sendiri.
   const { saved, complete } = useSaveFlow(onClose);
-  const createTx = useMutation({
-    mutationFn: (body: Record<string, unknown>) => rutinaApi.createTransaction(body),
+  const saveTx = useMutation({
+    mutationFn: (body: Record<string, unknown>) =>
+      editTx ? rutinaApi.updateTransaction(editTx.id, body) : rutinaApi.createTransaction(body),
     onSuccess: () => {
-      toast.success("Transaksi tersimpan");
+      toast.success(isEdit ? "Perubahan tersimpan" : "Transaksi tersimpan");
       invalidateFinance();
       complete();
     },
@@ -215,20 +239,30 @@ export default function AddTransactionSheet({
   });
 
   // ===== Dirty-guard: jangan buang input yang sudah diketik diam-diam =====
-  // Dompet sumber/tujuan diisi otomatis oleh efek default, jadi dibandingkan dengan
-  // nilai default tersebut — bukan string kosong — agar sheet yang belum disentuh
-  // tidak pernah dianggap kotor.
+  // MODE UBAH: baseline = nilai asli transaksi (apa pun yang berubah → konfirmasi
+  // buang). MODE BUAT: dompet sumber/tujuan diisi otomatis oleh efek default,
+  // jadi dibandingkan dengan nilai default tersebut — bukan string kosong — agar
+  // sheet yang belum disentuh tidak pernah dianggap kotor.
+  const editAmountRaw = editTx ? amountDigits(String(editTx.amount)) : "";
   const defaultWalletId = wallets[0]?.id ?? "";
   const defaultToWalletId = wallets.find((w) => w.id !== defaultWalletId)?.id ?? "";
   const defaultCategory = type === "transfer" ? "lainnya" : (categoryOptions[0] ?? "");
-  const dirty =
-    type !== "expense" ||
-    amountRaw !== "" ||
-    category !== defaultCategory ||
-    note !== "" ||
-    recurring !== "none" ||
-    date !== todayStr() ||
-    (wallets.length > 0 && (walletId !== defaultWalletId || toWalletId !== defaultToWalletId));
+  const dirty = editTx
+    ? type !== editTx.type ||
+      amountRaw !== editAmountRaw ||
+      category !== (editTx.type === "transfer" ? "lainnya" : editTx.category) ||
+      walletId !== editTx.walletId ||
+      toWalletId !== (editTx.toWalletId ?? "") ||
+      date !== editTx.date ||
+      note !== (editTx.note ?? "") ||
+      recurring !== editTx.recurring
+    : type !== "expense" ||
+      amountRaw !== "" ||
+      category !== defaultCategory ||
+      note !== "" ||
+      recurring !== "none" ||
+      date !== todayStr() ||
+      (wallets.length > 0 && (walletId !== defaultWalletId || toWalletId !== defaultToWalletId));
   const [confirmDiscard, setConfirmDiscard] = React.useState(false);
   const handleOpenChange = (o: boolean) => {
     if (!o) {
@@ -237,7 +271,7 @@ export default function AddTransactionSheet({
         onClose();
         return;
       }
-      if (dirty && !createTx.isPending) {
+      if (dirty && !saveTx.isPending) {
         setConfirmDiscard(true);
         return;
       }
@@ -254,7 +288,7 @@ export default function AddTransactionSheet({
     ev?.preventDefault();
     // audit 3-b#7: guard dobel-submit (onClick + Enter/submit bersamaan) —
     // kini sinkron lewat ref (lihat catatan submitLockRef di atas).
-    if (submitLockRef.current || createTx.isPending) return;
+    if (submitLockRef.current || saveTx.isPending) return;
     submitLockRef.current = true;
     const unlock = () => {
       submitLockRef.current = false;
@@ -297,7 +331,7 @@ export default function AddTransactionSheet({
       toast.error("Tanggal wajib diisi");
       return;
     }
-    createTx.mutate({
+    saveTx.mutate({
       type,
       amount,
       category: type === "transfer" ? "lainnya" : category,
@@ -313,8 +347,12 @@ export default function AddTransactionSheet({
     <Drawer open={open} onOpenChange={handleOpenChange}>
       <DrawerContent className="max-h-[92svh]">
         <DrawerHeader className="pb-2">
-          <DrawerTitle>Catat Transaksi</DrawerTitle>
-          <DrawerDescription>Pencatatan masuk, keluar, atau transfer antar dompet.</DrawerDescription>
+          <DrawerTitle>{isEdit ? "Ubah Transaksi" : "Catat Transaksi"}</DrawerTitle>
+          <DrawerDescription>
+            {isEdit
+              ? "Perbarui nominal, kategori, dompet, tanggal, atau catatan — saldo dompet menyesuaikan otomatis."
+              : "Pencatatan masuk, keluar, atau transfer antar dompet."}
+          </DrawerDescription>
         </DrawerHeader>
         <form onSubmit={handleSubmit} className="flex flex-col min-h-0">
           <div className="space-y-4 overflow-y-auto scroll-thin px-4 pb-4">
@@ -563,9 +601,9 @@ export default function AddTransactionSheet({
               </div>
             )}
             <SaveButton
-              state={saved ? "success" : createTx.isPending ? "saving" : "idle"}
-              label="Simpan Transaksi"
-              icon={<Plus className="h-4 w-4" />}
+              state={saved ? "success" : saveTx.isPending ? "saving" : "idle"}
+              label={isEdit ? "Simpan Perubahan" : "Simpan Transaksi"}
+              icon={isEdit ? <Pencil className="h-4 w-4" /> : <Plus className="h-4 w-4" />}
               onClick={(e) => {
                 e.preventDefault();
                 handleSubmit();
