@@ -616,10 +616,13 @@ export function TrendLine({
           </span>
         ))}
       </div>
-      <div className="flex justify-between mt-0.5">
-        <span className="text-xs text-muted-foreground tabular">{formatValue(min)}</span>
-        <span className="text-xs text-muted-foreground tabular">{formatValue(max)}</span>
-      </div>
+      {/* Skala vertikal = SATU label jelas di tengah. Sebelumnya min/max
+          dipisah justify-between dan jatuh persis di bawah label tanggal
+          pertama/terakhir sehingga terbaca sebagai nilai hari tersebut
+          (temuan audit Des 2026: "3 Nov = 70,1 kg" padahal sebaliknya). */}
+      <p className="mt-0.5 text-center text-xs text-muted-foreground tabular" aria-hidden="true">
+        {min === max ? `Skala ${formatValue(min)}` : `Skala ${formatValue(min)}–${formatValue(max)}`}
+      </p>
     </div>
   );
 }

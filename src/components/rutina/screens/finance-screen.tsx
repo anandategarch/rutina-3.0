@@ -1430,7 +1430,7 @@ export default function FinanceScreen() {
             sub="Pemasukan bulan ini"
             icon={<TrendingUp className="h-3.5 w-3.5" />}
             tone="vault"
-            valueClassName="text-lg"
+            valueClassName="text-base sm:text-lg"
             chart={<MiniBars data={last7IncomeBars} height={26} showLabels={false} color={SAGE} highlightIndex={6} />}
           />
           <StatTile
@@ -1439,7 +1439,7 @@ export default function FinanceScreen() {
             sub="Pengeluaran bulan ini"
             icon={<TrendingDown className="h-3.5 w-3.5" />}
             tone="vault"
-            valueClassName="text-lg"
+            valueClassName="text-base sm:text-lg"
             chart={<MiniBars data={last7ExpenseBars} height={26} showLabels={false} color={CLAY} highlightIndex={6} />}
           />
           <StatTile
@@ -1448,7 +1448,7 @@ export default function FinanceScreen() {
             sub="Masuk − Keluar"
             icon={<Scale className="h-3.5 w-3.5" />}
             tone="vault"
-            valueClassName="text-lg"
+            valueClassName="text-base sm:text-lg"
             chart={<MiniBars data={last7NetBars} height={26} showLabels={false} color={SAGE_DEEP} highlightIndex={6} />}
           />
         </div>

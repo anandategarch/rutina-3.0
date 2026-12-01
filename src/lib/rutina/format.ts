@@ -124,20 +124,27 @@ export function greeting(): string {
 }
 
 export function formatRupiah(n: number, opts?: { compact?: boolean }): string {
-  if (!Number.isFinite(n)) return "Rp 0";
+  // Dua perlindungan titik lipat (kartu sempit memaksa lipat — keputusan
+  // StatTile: lipat, bukan potong "…"):
+  // 1. NBSP antara "Rp" dan angka → nilai tidak pernah terpisah dari Rp.
+  // 2. WORD JOINER (U+2060) setelah tanda minus → CSS tidak boleh melipat
+  //    tepat setelah hyphen (dulu "-Rp" jatuh sendirian di baris pertama
+  //    pada grid 3 kolom 320px — temuan audit visual Des 2026). Hasil:
+  //    "-Rp 254 / rb", bukan "- / Rp 254 / rb".
+  if (!Number.isFinite(n)) return "Rp\u00A00";
   const neg = n < 0;
   const abs = Math.abs(n);
   // Ambang 999.500 mencegah "Rp 1000 rb" / "Rp 1000,0 jt" pada nilai di bawah batas bulat
   if (opts?.compact && abs >= 999_500) {
     const v = abs / 1_000_000;
-    return `${neg ? "-" : ""}Rp ${v.toFixed(v >= 10 ? 0 : 1).replace(".", ",")} jt`;
+    return `${neg ? "-\u2060" : ""}Rp\u00A0${v.toFixed(v >= 10 ? 0 : 1).replace(".", ",")} jt`;
   }
   if (opts?.compact && abs >= 1_000) {
     const v = abs / 1_000;
-    return `${neg ? "-" : ""}Rp ${v.toFixed(v >= 10 ? 0 : 1).replace(".", ",")} rb`;
+    return `${neg ? "-\u2060" : ""}Rp\u00A0${v.toFixed(v >= 10 ? 0 : 1).replace(".", ",")} rb`;
   }
   const s = Math.round(abs).toLocaleString("id-ID");
-  return `${neg ? "-" : ""}Rp ${s}`;
+  return `${neg ? "-\u2060" : ""}Rp\u00A0${s}`;
 }
 
 export function formatNumber(n: number, digits = 0): string {
