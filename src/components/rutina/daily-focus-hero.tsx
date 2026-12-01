@@ -2,17 +2,18 @@
 
 import * as React from "react";
 import { ChevronRight, MoonStar, NotebookText, Plus } from "lucide-react";
-import { RingStat } from "@/components/rutina/charts";
 import { IlloSproutMission } from "@/components/rutina/illustrations";
+import { LivingGarden, gardenStageOf, GARDEN_STAGE_LABELS } from "@/components/rutina/living-garden";
 import { habitColor, habitIcon } from "@/components/rutina/habit-icons";
 import { formatDayMonth } from "@/lib/rutina/format";
 import { cn } from "@/lib/utils";
 import type { Habit } from "@/types/rutina";
 
 /**
- * Daily Focus Hero — tile full-width (col-span-2) di puncak papan Bento Beranda.
- * Menggantikan tile ring 1 kolom × 3 baris: satu tempat untuk memahami kondisi
- * hari ini (progres misi, misi berikutnya, langkah lanjutan) dalam 2–3 detik.
+ * Daily Focus Hero — halaman pembuka jurnal pertumbuhan (Botanical Editorial).
+ * Tile full-width (col-span-2) di puncak papan Bento Beranda; satu tempat untuk
+ * memahami kondisi hari ini (progres misi, misi berikutnya, langkah lanjut)
+ * dalam 2–3 detik.
  *
  * State (turunan dari data aktual — TANPA angka palsu saat data belum ada):
  *   empty      → belum ada misi terjadwal (agenda kosong — TIDAK berarti
@@ -25,17 +26,17 @@ import type { Habit } from "@/types/rutina";
  *                tidak lagi menawarkan aksi "Tutup Hari" — hari selesai itu
  *                nyata, bukan tugas yang menggantung.
  *
- * Desain (Field Notes — Operate):
- *  - "Fokus Hari Ini" adalah HEADING, bukan eyebrow/kicker di atas heading
- *    (craft floor: ban absolut). Stempel tanggal kecil di kanan = anotasi
- *    editorial, bukan label hirarki.
- *  - Ring memakai RingStat existing (garden); ilustrasi line-art hanya untuk
- *    state empty (memahami konteks, bukan dekorasi).
- *  - CTA per state mengarah ke alur yang SUDAH ada: sheet tambah kebiasaan,
- *    scroll ke Agenda Hari Ini, scroll ke ritual Tutup Hari, atau layar Jurnal.
- *  - Momen dekoratif Beranda tetap tunggal (selotip washi di kartu agenda) —
- *    hero tidak menambah animasi; entrance memakai .rise-in yang di-guard
- *    prefers-reduced-motion.
+ * Komposisi editorial (docs/DESIGN.md §4b/§4c):
+ *  - Tanaman LivingGarden = elemen visual utama SEKALIGUS indikator progres
+ *    (garis tanah terisi sejauh rasio; tahap tanaman mengikuti data). Semantik
+ *    progres dibawa role="progressbar" + teks nyata — svg aria-hidden.
+ *  - "Fokus Hari Ini" adalah HEADING, bukan eyebrow/kicker (craft floor).
+ *    Stempel tanggal pendek di kanan = anotasi editorial.
+ *  - Angka editorial (done/total) memakai skala figur hero (text-fluid-stat,
+ *    tabular, Nunito) hanya saat ada progres; anotasi Caveat menemani tanaman
+ *    sebagai aksen personal (duplikatif dari message → aria-hidden).
+ *  - CTA per state tetap satu tujuan yang jelas; chip misi berikutnya mengekspansi
+ *    daftar lalu scroll + fokus ke baris misi (temuan PR#4-C).
  */
 
 export interface NextMissionInfo {
@@ -83,6 +84,8 @@ export function DailyFocusHero({
   const dayClosePending = dayCloseAvailable && !dayCloseClosed;
 
   const remaining = Math.max(0, total - done);
+  const ratio = total > 0 ? Math.min(1, Math.max(0, done / total)) : 0;
+  const stage = gardenStageOf(done, total);
 
   const message =
     state === "empty"
@@ -106,9 +109,24 @@ export function DailyFocusHero({
               ? "Lanjutkan ritual Tutup Hari sebelum beristirahat."
               : "Hari ini tuntas. Catat refleksimu di Jurnal.";
 
-  // Ikon misi berikutnya via React.createElement (pola yang sama dengan
-  // AgendaRow di home-screen) — komponen ikon dipetakan dari katalog, bukan
-  // didefinisikan saat render (react-hooks/static-components).
+  // Figur editorial besar hanya saat ada progres — angka "0" besar tidak
+  // menambah informasi di atas pesan "Hari baru" (idol: koran = angka + kalimat).
+  const showFigure = state === "in-progress" || state === "completed";
+
+  //Anotasi tangan (Caveat) menemani tanaman — selaras tahap data nyata.
+  //Duplikatif dari message (angka sama) → aria-hidden agar SR tidak membaca dobel.
+  const annotation =
+    state === "idle"
+      ? "hari baru, benih menunggu"
+      : state === "in-progress"
+        ? `${done} misi sudah tertanam`
+        : state === "completed"
+          ? "tamanmu mekar hari ini"
+          : null;
+
+  // Ikon misi berikutnya via React.createElement (pola AgendaRow di
+  // home-screen) — komponen ikon dipetakan dari katalog, bukan didefinisikan
+  // saat render (react-hooks/static-components).
   const nextColor = nextMission ? habitColor(nextMission.habit.color) : null;
   const nextIconEl =
     nextMission && nextColor
@@ -121,7 +139,7 @@ export function DailyFocusHero({
   return (
     <section
       aria-label="Fokus hari ini"
-      className="rise-in col-span-2 bento-tile bg-card rounded-xl border border-border/70 shadow-soft p-4 flex flex-col gap-3"
+      className="rise-in col-span-2 bento-tile bg-card rounded-xl border border-border/70 shadow-soft p-4 flex flex-col gap-3 relative overflow-hidden"
     >
       {/* Kepala tile: heading nyata + stempel tanggal editorial (format pendek;
           tanggal lengkap tetap di header sapaan tepat di atasnya). */}
@@ -142,26 +160,60 @@ export function DailyFocusHero({
         </span>
       </div>
 
-      <div className="flex items-center gap-3.5">
-        {state === "empty" ? (
-          <div className="shrink-0 w-[88px] grid place-items-center" aria-hidden="true">
-            <IlloSproutMission className="w-[88px] h-auto" />
-          </div>
-        ) : (
-          <RingStat
-            progress={total > 0 ? done / total : 0}
-            value={`${done}/${total}`}
-            caption="misi"
-            size={88}
-            stroke={9}
-            color="var(--garden)"
-          />
-        )}
+      <div className="flex items-center gap-4 sm:gap-5">
+        {/* Kolom tanaman — ilustrasi + indikator progres menyatu. Semantik
+            progressbar untuk screen reader; svg aria-hidden (makna dibawa
+            teks di kolom kanan + role di sini). */}
+        <div
+          className={cn(
+            "flex w-[104px] shrink-0 flex-col items-center sm:w-[116px]",
+            state === "empty" ? "gap-2" : "gap-1"
+          )}
+          {...(total > 0
+            ? {
+                role: "progressbar",
+                "aria-valuemin": 0,
+                "aria-valuemax": 100,
+                "aria-valuenow": Math.round(ratio * 100),
+                "aria-label": `Progres misi hari ini: ${done} dari ${total} selesai, tahap ${GARDEN_STAGE_LABELS[stage]}`,
+              }
+            : {})}
+        >
+          {state === "empty" ? (
+            <div className="grid w-full place-items-center" aria-hidden="true">
+              <IlloSproutMission className="w-[96px] h-auto" />
+            </div>
+          ) : (
+            <LivingGarden done={done} total={total} className="w-full" />
+          )}
+          {annotation && (
+            <p
+              aria-hidden="true"
+              className="font-script text-base leading-none text-garden-deep"
+            >
+              {annotation}
+            </p>
+          )}
+        </div>
 
         <div className="min-w-0 flex-1">
           {/* Pesan kontekstual — selalu berasal dari kondisi aktual payload. */}
           <p data-audit-full-label="hero-message" className="text-sm font-bold leading-snug break-words">{message}</p>
           <p data-audit-full-label="hero-submessage" className="text-xs text-muted-foreground mt-0.5 leading-snug break-words">{subMessage}</p>
+
+          {/* Figur editorial: done/total saat ada progres — skala figur hero
+              (Nunito, tabular), warna garden (kebiasaan/konsistensi §1a).
+              Angka yang sama sudah dibaca pada message → aria-hidden agar
+              screen reader tidak membacanya dua kali. */}
+          {showFigure && (
+            <p className="mt-1.5 flex items-baseline gap-1.5" aria-hidden="true">
+              <span className="text-fluid-stat font-extrabold tabular leading-none text-garden-deep">
+                {done}
+                <span className="text-sm font-bold text-muted-foreground">/{total}</span>
+              </span>
+              <span className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">misi</span>
+            </p>
+          )}
 
           {/* Misi berikutnya (state idle / in-progress): chip bisa diketuk →
               ekspansi daftar + langsung ke BARIS misi di Agenda Hari Ini
