@@ -21,6 +21,10 @@ import {
   MoonStar,
   BadgeCheck,
   AlertTriangle,
+  Sunrise,
+  Sun,
+  Clock,
+  Activity,
 } from "lucide-react";
 import { toast } from "@/lib/rutina/notify";
 import { useRutinaStore } from "@/store/rutina";
@@ -28,7 +32,6 @@ import { rutinaApi } from "@/lib/rutina/api";
 import {
   greeting,
   formatDateID,
-  formatDateIDLong,
   formatDayMonth,
   dayName,
   addDays,
@@ -38,7 +41,7 @@ import {
   weekStart,
 } from "@/lib/rutina/format";
 import { SectionCard, Pill, EmptyState, ShowAllToggle } from "@/components/rutina/primitives";
-import { DateStamp, SealCheck } from "@/components/rutina/editorial";
+import { DateStamp, SealCheck, ReceiptDoodle, LeafBookmark } from "@/components/rutina/editorial";
 import { LoadErrorState } from "@/components/rutina/load-error-state";
 import { DailyFocusHero } from "@/components/rutina/daily-focus-hero";
 import { invalidateAfterMutation } from "@/lib/rutina/queries";
@@ -73,6 +76,18 @@ const XP_PER_LEVEL = 500;
 // "Lihat semua (X)" — mission ring & hitungan selesai tetap pakai data penuh.
 const AGENDA_PREVIEW_TOTAL = 6;
 const AGENDA_PREVIEW_PER_GROUP = 3;
+
+// Stempel milestone streak (spec editorial C): mark progress nyata dari
+// d.streak.current — 3/7/14/30 hari. Semua angka berasal dari data.
+const STREAK_STAMPS = [3, 7, 14, 30] as const;
+
+// Ikon kelompok waktu agenda — timeline planner (Sunrise/Sun/MoonStar/Clock).
+const GROUP_ICON: Record<string, React.ElementType> = {
+  morning: Sunrise,
+  afternoon: Sun,
+  evening: MoonStar,
+  anytime: Clock,
+};
 
 export default function HomeScreen() {
   const qc = useQueryClient();
@@ -438,12 +453,58 @@ export default function HomeScreen() {
       )}
       {/* ===== Header ===== */}
       {/* Band header memakai tint teal (garden-soft) — disiplin tone:
-          gold HANYA untuk streak/XP/piala (docs/DESIGN.md §1a). */}
+          gold HANYA untuk streak/XP/piala (docs/DESIGN.md §1a). overflow-hidden:
+          ranting aksen menetes keluar tepi kanan TANPA memperlebar scroll
+          (temuan test text-clipping: -right-2 menambah scrollWidth 8px). */}
       {/* pt safe-area: konten tidak tertutup notch/status bar di PWA standalone */}
-      <div className="bg-garden-soft/30 px-4 pt-[max(1.5rem,env(safe-area-inset-top))] pb-4">
-        <div className="flex items-start justify-between">
+      <div className="bg-garden-soft/30 px-4 pt-[max(1.5rem,env(safe-area-inset-top))] pb-4 relative overflow-hidden">
+        {/* Aksen botanical band sapaan: ranting + daun samar meniti sisi kanan
+            (di belakang tombol). Dekoratif aria-hidden, pointer-events-none,
+            kontras teks tidak terganggu (garis tipis opasitas rendah). */}
+        <svg
+          viewBox="0 0 200 140"
+          fill="none"
+          aria-hidden="true"
+          className="pointer-events-none absolute -right-2 -top-3 h-[128px] w-[180px] opacity-60"
+        >
+          <path d="M10 128 C60 100, 120 70, 190 18" stroke="var(--garden)" strokeWidth="2" strokeLinecap="round" opacity="0.35" />
+          <path
+            d="M96 84 C88 70, 88 56, 96 44 C110 52, 112 70, 102 84 Z"
+            fill="var(--garden-soft)"
+            stroke="var(--garden)"
+            strokeWidth="1.8"
+            strokeLinejoin="round"
+            opacity="0.9"
+          />
+          <path
+            d="M136 62 C130 50, 132 38, 140 30 C152 38, 152 54, 144 64 Z"
+            fill="var(--garden-soft)"
+            stroke="var(--garden)"
+            strokeWidth="1.7"
+            strokeLinejoin="round"
+            opacity="0.75"
+          />
+          <path
+            d="M60 108 C52 98, 52 86, 60 78 C70 86, 70 100, 62 108 Z"
+            fill="var(--garden-soft)"
+            stroke="var(--garden)"
+            strokeWidth="1.7"
+            strokeLinejoin="round"
+            opacity="0.6"
+          />
+          <circle cx="190" cy="18" r="3" fill="var(--gold)" opacity="0.55" />
+        </svg>
+        <div className="relative flex items-start justify-between">
           <div className="min-w-0">
-            <p className="text-xs font-semibold text-muted-foreground">{formatDateIDLong(d.today, true)}</p>
+            {/* Lockup tanggal editorial: nama hari (display, tracking) +
+                tanggal pendek — hierarki tanggal lebih kuat, seperti kop
+                jurnal. Tanggal panjang tetap tersedia di stempel hero-date. */}
+            <p className="flex flex-wrap items-baseline gap-x-1.5">
+              <span className="font-display text-sm font-extrabold uppercase tracking-wide text-garden-deep">
+                {dayName(d.today)}
+              </span>
+              <span className="text-xs font-semibold text-muted-foreground tabular">{formatDateID(d.today)}</span>
+            </p>
             {/* #2 tipografi fluid clamp(): sapaan tumbuh mulus 22→26px
                 mengikuti lebar viewport, min/rem menjaga aksesibilitas. */}
             <h1 className="text-fluid-display font-bold mt-0.5 line-clamp-2 break-words">
@@ -529,6 +590,40 @@ export default function HomeScreen() {
               <p className="text-fluid-stat font-extrabold tabular">
                 {d.streak.current} <span className="text-xs font-bold text-muted-foreground">hari</span>
               </p>
+              {/* Stempel milestone streak (data nyata d.streak.current — 3/7/14/30
+                  hari): mark editorial ala koleksi piala; tercapai = gold + centang,
+                  menunggu = netral dashed. Ringkasan untuk SR di baris teks. */}
+              <div className="mt-1.5 flex items-center gap-1.5" aria-hidden="true">
+                {STREAK_STAMPS.map((m) => (
+                  <span
+                    key={m}
+                    title={d.streak.current >= m ? `stempel ${m} hari tercapai` : `stempel ${m} hari`}
+                    className={cn(
+                      "grid h-[18px] w-[18px] place-items-center rounded-full border",
+                      d.streak.current >= m
+                        ? "border-gold/70 bg-gold-soft text-gold-deep"
+                        : "border-dashed border-border/90"
+                    )}
+                  >
+                    {d.streak.current >= m ? (
+                      <Check className="h-2.5 w-2.5" strokeWidth={3.5} />
+                    ) : (
+                      <span className="h-1 w-1 rounded-full bg-border" />
+                    )}
+                  </span>
+                ))}
+              </div>
+              <p className="sr-only">
+                Stempel streak: {STREAK_STAMPS.filter((m) => d.streak.current >= m).length} dari {STREAK_STAMPS.length} tercapai.
+              </p>
+              <p className="text-[11px] text-muted-foreground mt-0.5 leading-snug tabular">
+                {(() => {
+                  const next = STREAK_STAMPS.find((m) => d.streak.current < m);
+                  return next
+                    ? `menuju stempel ${next} hari · ${next - d.streak.current} lagi`
+                    : "semua stempel streak tercapai";
+                })()}
+              </p>
               {statsQuery.data && (
                 <div className="mt-1.5">
                   <Sparkline data={streakSpark} height={22} strokeWidth={2} />
@@ -569,12 +664,15 @@ export default function HomeScreen() {
               Layout horizontal full-span: angka di kiri (figur hero tabular),
               sparkline pengeluaran di kanan — dua figur uang + grafik muat
               berdampingan tanpa membuat tile tinggi; flex-wrap menjaga
-              viewport sempit (sparkline turun baris alih-alih terdorong). */}
+              viewport sempit (sparkline turun baris alih-alih terdorong).
+              Sentuhan ledger: kuitansi kecil di pojok + garis total putus-putus
+              di bawah saldo (aksen satu, ReceiptDoodle aria-hidden). */}
           <button
             onClick={() => setPage("finance")}
             aria-label="Buka keuangan"
-            className="press bento-tile col-span-2 bg-card rounded-xl border border-border/70 shadow-soft p-3.5 text-left"
+            className="press bento-tile col-span-2 bg-card rounded-xl border border-border/70 shadow-soft p-3.5 text-left relative overflow-hidden"
           >
+            <ReceiptDoodle className="pointer-events-none absolute right-3 top-2 h-12 w-auto opacity-70" />
             <div className="flex flex-wrap items-end justify-between gap-x-5 gap-y-2">
               <div className="min-w-0 flex-1 basis-44">
                 <div className="flex items-center gap-1.5 min-w-0">
@@ -590,7 +688,8 @@ export default function HomeScreen() {
                   <p className="text-fluid-stat font-extrabold tabular leading-none break-words">
                     {statsQuery.data ? formatRupiah(statsQuery.data.finance.netBalance, { compact: true }) : "—"}
                   </p>
-                  <p className="text-[11px] text-muted-foreground mt-1 break-words leading-snug tabular">
+                  {/* Baris kuitansi: garis total putus-putus (ledger) lalu rincian. */}
+                  <p className="text-[11px] text-muted-foreground mt-1.5 pt-1.5 border-t border-dashed border-border/90 break-words leading-snug tabular">
                     keluar{" "}
                     <span className="font-bold text-clay-deep">
                       {statsQuery.data ? formatRupiah(statsQuery.data.finance.expense30d, { compact: true }) : "—"}
@@ -655,17 +754,27 @@ export default function HomeScreen() {
               {agendaPreviewGroups.map((g) => {
                 const items = g.items;
                 if (!items?.length) return null;
+                const GroupIcon = GROUP_ICON[g.key] ?? Clock;
                 return (
                   <div key={g.key}>
-                    <p className="text-xs font-bold uppercase tracking-wide text-muted-foreground mb-2">
-                      {g.label}
-                    </p>
-                    {/* motion rule stagger-rows (ux #7): rise-in tiap baris agenda.
-                        Collapsed ≤3 baris per kelompok (kuota 6 total) → di bawah
-                        cap 8 anak; baris ke-9+ saat "Lihat semua" render instan
-                        (nth-child(n+9)). Baris lama yang tetap ter-mount (key
-                        habit.id stabil) tidak mengulang animasi. */}
-                    <div className="space-y-2 stagger-rows">
+                    {/* Kepala kelompok ala planner: ikon waktu dalam medali +
+                        label + garis putus-putus ke kanan (timeline editorial). */}
+                    <div className="mb-2 flex items-center gap-2">
+                      <span
+                        className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-garden-soft text-garden-deep"
+                        aria-hidden="true"
+                      >
+                        <GroupIcon className="h-3.5 w-3.5" />
+                      </span>
+                      <p className="shrink-0 text-xs font-bold uppercase tracking-wide text-muted-foreground">{g.label}</p>
+                      <span className="h-px min-w-4 flex-1 border-t border-dashed border-border/80" aria-hidden="true" />
+                    </div>
+                    {/* Rel timeline: garis putus-putus menghubungkan baris misi
+                        ke ikon kelompok — seperti halaman agenda planner.
+                        ml-[11px] menyelaraskan rel ke pusat medali ikon (12px).
+                        stagger-rows (ux #7) pindah ke rel — baris tetap anak
+                        langsung container animasi (cap 8 anak tetap berlaku). */}
+                    <div className="ml-[11px] border-l border-dashed border-border/80 pl-3 space-y-2 stagger-rows">
                       {items.map((a) => {
                         const dayLog = dayLogOf(a);
                         return (
@@ -704,13 +813,23 @@ export default function HomeScreen() {
 
       {/* ===== Intensitas misi (rolling 7 hari) ===== */}
       {/* Pemilih tanggal (strip kalender) dihapus — permintaan produk: Beranda
-          fokus "hari ini"; riwayat per kebiasaan tetap ada di tab Kebiasaan. */}
+          fokus "hari ini"; riwayat per kebiasaan tetap ada di tab Kebiasaan.
+          Presentasi baru: kartu section penuh + legenda skala (makna warna
+          sel tetap sama — kosong = secondary, terisi = garden makin pekat). */}
       <div className="px-4 mt-4">
         {statsQuery.data && (
-          <div>
-            <p className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground mb-1">
-              Intensitas misi · 7 hari terakhir
-            </p>
+          <SectionCard
+            title="Intensitas Misi"
+            tone="garden"
+            icon={<Activity className="h-4 w-4 text-garden-deep" />}
+            /* Sublabel jendela data (bukan DateStamp — disiplin "satu stempel
+               tanggal per layar" dijaga tes visual-system untuk Rekap Pekan). */
+            action={
+              <span className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground tabular">
+                7 hari terakhir
+              </span>
+            }
+          >
             <HeatGrid
               columns={7}
               className="gap-1"
@@ -720,7 +839,18 @@ export default function HomeScreen() {
                 label: `${formatDateID(ds, true)}: ${activityByDate.get(ds) ?? 0} misi`,
               }))}
             />
-          </div>
+            {/* Legenda skala — selaras HeatGrid (kosong = secondary penuh,
+                terisi = garden opasitas 0.25→1.0 mengikuti intensitas). */}
+            <div className="mt-2.5 flex flex-wrap items-center gap-2">
+              <div className="flex items-center gap-1" aria-hidden="true">
+                <span className="h-2.5 w-2.5 rounded-[4px] bg-secondary" />
+                <span className="h-2.5 w-2.5 rounded-[4px] bg-primary opacity-25" />
+                <span className="h-2.5 w-2.5 rounded-[4px] bg-primary opacity-60" />
+                <span className="h-2.5 w-2.5 rounded-[4px] bg-primary" />
+              </div>
+              <p className="text-[11px] text-muted-foreground leading-snug">kosong → penuh · misi per hari</p>
+            </div>
+          </SectionCard>
         )}
       </div>
 
@@ -829,8 +959,11 @@ export default function HomeScreen() {
                 </p>
                 {/* Expressive Field Notes: segel "hari ditutup" — milestone
                     nyata dari dayClose.closed (bukan ornamen tanpa kondisi).
-                    Dekoratif: makna dibawa teks di sebelahnya. */}
-                <SealCheck className="ml-auto" />
+                    Dekoratif: makna dibawa teks di sebelahnya; stamp-in =
+                    animasi stempel sekali saat muncul (guard reduced-motion). */}
+                <span className="stamp-in ml-auto inline-flex shrink-0">
+                  <SealCheck />
+                </span>
               </div>
             ) : (
               <p className="mt-3 px-1 text-xs text-muted-foreground">
@@ -933,7 +1066,10 @@ export default function HomeScreen() {
         <div className="px-4 mt-4">
           <div className="relative rounded-xl bg-writer-soft border border-writer/15 p-4 overflow-hidden">
             <QuoteIcon className="absolute -top-2 -right-2 h-16 w-16 text-writer/10" />
-            <p className="text-xs font-bold uppercase tracking-widest text-writer-deep/85 mb-1">
+            {/* Bookmark daun menandai halaman refleksi (keluarga visual Jurnal,
+                aksen kecil aria-hidden — tidak bersaing dengan teks kutipan). */}
+            <LeafBookmark className="absolute left-3 top-1.5 h-8 w-auto -rotate-2" />
+            <p className="text-xs font-bold uppercase tracking-widest text-writer-deep/85 mb-1 pl-5">
               Refleksi hari ini
             </p>
             <p className="break-words font-script text-xl leading-snug text-writer-deep">
@@ -1187,9 +1323,18 @@ function HomeSkeleton() {
         <div className="h-3 w-40 rounded bg-secondary skeleton-shimmer" />
         <div className="mt-2 h-7 w-2/3 rounded-xl bg-secondary skeleton-shimmer" />
         <div className="mt-4 grid grid-cols-2 gap-2.5">
-          <div className="col-span-2 h-28 rounded-xl bg-secondary skeleton-shimmer" />
-          <div className="h-24 rounded-xl bg-secondary skeleton-shimmer" />
-          <div className="h-24 rounded-xl bg-secondary skeleton-shimmer" />
+          {/* Hero lebih tinggi: kolom tanaman + kolom pesan (mirror layout
+              hero baru — anti layout-shift saat konten tiba). */}
+          <div className="col-span-2 flex h-44 items-center gap-4 rounded-xl bg-secondary skeleton-shimmer p-4">
+            <div className="h-24 w-[104px] shrink-0 rounded-lg bg-secondary/70 skeleton-shimmer" />
+            <div className="flex-1 space-y-2">
+              <div className="h-4 w-3/4 rounded bg-secondary/70 skeleton-shimmer" />
+              <div className="h-3 w-1/2 rounded bg-secondary/70 skeleton-shimmer" />
+              <div className="h-9 w-2/3 rounded-lg bg-secondary/70 skeleton-shimmer" />
+            </div>
+          </div>
+          <div className="h-32 rounded-xl bg-secondary skeleton-shimmer" />
+          <div className="h-32 rounded-xl bg-secondary skeleton-shimmer" />
           <div className="col-span-2 h-20 rounded-xl bg-secondary skeleton-shimmer" />
         </div>
       </div>

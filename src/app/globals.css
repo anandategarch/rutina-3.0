@@ -651,6 +651,21 @@
    dan memakai ease-out (decelerate), bukan kurva spring overshoot. */
 .check-pop { animation: check-pop var(--motion-base) var(--ease-out); }
 
+/* Stempel masuk — sekali saat milestone muncul (mis. segel Tutup Hari):
+   rotasi kecil + scale turun dari 1.1 ke 1, seperti cap ditekan ke kertas.
+   Elemen dibungkus span agar rotasi internal SealCheck tidak ditimpa. */
+@keyframes stamp-in {
+  from {
+    opacity: 0;
+    transform: rotate(4deg) scale(1.1);
+  }
+  to {
+    opacity: 1;
+    transform: rotate(0deg) scale(1);
+  }
+}
+.stamp-in { animation: stamp-in var(--motion-base) var(--ease-out) both; }
+
 /* Stagger entrance utk list pendek (maks 8 anak; baris baru yang muncul
    lewat "Lihat semua" tampil langsung tanpa animasi) */
 /* Anchored-recipes glide (framer layout): fill HARUS backwards, bukan both —
@@ -701,6 +716,7 @@
   /* Final state untuk utilitas motion baru (ux #9/#99): tanpa animasi,
      skeleton tampil sebagai track statis --secondary */
   .check-pop { animation: none !important; }
+  .stamp-in { animation: none !important; }
   .stagger-rows > * { animation: none !important; }
   .skeleton-shimmer { animation: none !important; background: var(--secondary); }
   /* Clamp global (ux-guidelines #9 reduced motion): transisi inline pada
