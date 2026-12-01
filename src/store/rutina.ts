@@ -14,6 +14,28 @@ export type QuickAction =
   | "checkin"
   | null;
 
+/** Tab aktif layar Bugar (audit P3: bertahan saat berpindah modul). */
+export type FitnessTab = "latihan" | "asupan" | "tubuh";
+
+/** Filter arus kas di layar Keuangan (audit P3: bertahan saat berpindah modul). */
+export type FinanceTxFilter = "all" | "income" | "expense" | "transfer";
+
+export interface FinanceView {
+  year: number;
+  /** 0-based (Januari = 0) — selaras Date.getMonth(). */
+  monthIdx: number;
+  typeFilter: FinanceTxFilter;
+  /** Teks pencarian mentah — debounce tetap lokal di layar. */
+  search: string;
+}
+
+export interface JournalView {
+  search: string;
+  folder: string;
+  mood: string | null;
+  pinned: boolean;
+}
+
 /** Prefill opsional untuk sheet jurnal (mis. prompt refleksi harian). */
 export interface JournalPrefillPayload {
   title?: string;
@@ -63,6 +85,15 @@ interface RutinaState {
   openTransactionSheet: (prefill?: TransactionPrefillPayload) => void;
   /** Buka sheet transaksi dalam MODE UBAH dengan nilai awal dari transaksi terpilih. */
   editTransaction: (tx: Transaction) => void;
+  /** Tab aktif layar Bugar — bertahan saat berpindah modul (audit P3). */
+  fitnessTab: FitnessTab;
+  setFitnessTab: (t: FitnessTab) => void;
+  /** Filter Mutasi Transaksi (bulan/tipe/pencarian) — bertahan saat berpindah modul. */
+  financeView: FinanceView;
+  setFinanceView: (patch: Partial<FinanceView>) => void;
+  /** Filter daftar jurnal (pencarian/folder/mood/pinned) — bertahan saat berpindah modul. */
+  journalView: JournalView;
+  setJournalView: (patch: Partial<JournalView>) => void;
 }
 
 export const useRutinaStore = create<RutinaState>((set) => ({
@@ -88,4 +119,20 @@ export const useRutinaStore = create<RutinaState>((set) => ({
     }),
   editTransaction: (tx) =>
     set({ transactionEdit: tx, transactionPrefill: null, quickAction: "transaction", hubOpen: false }),
+  // ===== UI state lintas-modul (audit P3: "pertahankan tab/filter saat
+  // berpindah modul") — hidup di memori sesi; kembali ke layar menemukan
+  // keadaan terakhir tanpa localStorage. =====
+  fitnessTab: "latihan",
+  setFitnessTab: (t) => set({ fitnessTab: t }),
+  financeView: {
+    year: new Date().getFullYear(),
+    monthIdx: new Date().getMonth(),
+    typeFilter: "all",
+    search: "",
+  },
+  setFinanceView: (patch) =>
+    set({ financeView: { ...useRutinaStore.getState().financeView, ...patch } }),
+  journalView: { search: "", folder: "Semua", mood: null, pinned: false },
+  setJournalView: (patch) =>
+    set({ journalView: { ...useRutinaStore.getState().journalView, ...patch } }),
 }));

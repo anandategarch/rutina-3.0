@@ -711,13 +711,22 @@ export default function FinanceScreen() {
   const [gDeadline, setGDeadline] = React.useState("");
 
   // ---- Mutasi states ----
-  // audit D-M8: tahun/bulan acuan dari tanggal WIB (todayStr), bukan new Date()
-  // lokal — perangkat non-WIB dekat tengah malam tanggal 1 menampilkan bulan salah.
-  const [viewYear, setViewYear] = React.useState(() => Number(todayStr().slice(0, 4)));
-  const [viewMonthIdx, setViewMonthIdx] = React.useState(() => Number(todayStr().slice(5, 7)) - 1); // 0-based
-  const [typeFilter, setTypeFilter] = React.useState<"all" | "income" | "expense" | "transfer">("all");
-  const [searchInput, setSearchInput] = React.useState("");
-  const [search, setSearch] = React.useState("");
+  // audit P3 ("pertahankan filter pencarian dan bulan"): tahun/bulan/tipe/
+  // pencarian hidup di store global — sebelumnya useState lokal yang selalu
+  // reset setiap kali layar Keuangan di-unmount (berpindah modul). Nilai awal
+  // tetap dari tanggal WIB (todayStr, audit D-M8: perangkat non-WIB dekat
+  // tengah malam tanggal 1 menampilkan bulan salah).
+  const financeView = useRutinaStore((s) => s.financeView);
+  const setFinanceView = useRutinaStore((s) => s.setFinanceView);
+  const viewYear = financeView.year;
+  const viewMonthIdx = financeView.monthIdx; // 0-based
+  const typeFilter = financeView.typeFilter;
+  const searchInput = financeView.search;
+
+  // Debounce tetap lokal: nilai input disimpan ke store; hasil debounce
+  // di-seed dari nilai tersimpan saat kembali ke layar supaya daftar tidak
+  // "kedip" tanpa filter selama 300ms pertama.
+  const [search, setSearch] = React.useState(() => searchInput.trim().toLowerCase());
 
   React.useEffect(() => {
     const t = setTimeout(() => setSearch(searchInput.trim().toLowerCase()), 300);
@@ -734,8 +743,7 @@ export default function FinanceScreen() {
 
   const shiftMonth = (delta: number) => {
     const d = new Date(viewYear, viewMonthIdx + delta, 1);
-    setViewYear(d.getFullYear());
-    setViewMonthIdx(d.getMonth());
+    setFinanceView({ year: d.getFullYear(), monthIdx: d.getMonth() });
   };
 
   // ---- Mutations ----
@@ -1917,7 +1925,7 @@ export default function FinanceScreen() {
               ).map((f) => (
                 <button
                   key={f.key}
-                  onClick={() => setTypeFilter(f.key)}
+                  onClick={() => setFinanceView({ typeFilter: f.key })}
                   className={cn(
                     "press min-h-[44px] shrink-0 rounded-full px-4 text-xs font-bold",
                     typeFilter === f.key ? "bg-vault text-white" : "bg-secondary text-muted-foreground"
@@ -1939,7 +1947,7 @@ export default function FinanceScreen() {
             <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
             <Input
               value={searchInput}
-              onChange={(e) => setSearchInput(e.target.value)}
+              onChange={(e) => setFinanceView({ search: e.target.value })}
               placeholder="Cari catatan atau kategori..."
               className="min-h-[44px] rounded-xl pl-10"
               aria-label="Cari transaksi"

@@ -203,15 +203,22 @@ export default function JournalScreen() {
   const entries: JournalEntry[] = React.useMemo(() => data?.entries ?? [], [data]);
 
   // ===== Filter & pencarian (debounce) =====
-  const [search, setSearch] = React.useState("");
-  const [debounced, setDebounced] = React.useState("");
+  // audit P3 ("pertahankan filter pencarian dan bulan"): pencarian/folder/
+  // mood/pinned hidup di store global — sebelumnya useState lokal yang selalu
+  // reset saat layar Jurnal ditutup lalu dibuka lagi. Debounce tetap lokal,
+  // hasilnya di-seed dari nilai tersimpan agar daftar tidak kedip tanpa
+  // filter selama 300ms pertama setelah kembali.
+  const journalView = useRutinaStore((s) => s.journalView);
+  const setJournalView = useRutinaStore((s) => s.setJournalView);
+  const search = journalView.search;
+  const folder = journalView.folder;
+  const moodFilter = journalView.mood;
+  const pinnedOnly = journalView.pinned;
+  const [debounced, setDebounced] = React.useState(() => search.trim().toLowerCase());
   React.useEffect(() => {
     const t = setTimeout(() => setDebounced(search.trim().toLowerCase()), 300);
     return () => clearTimeout(t);
   }, [search]);
-  const [folder, setFolder] = React.useState("Semua");
-  const [moodFilter, setMoodFilter] = React.useState<string | null>(null);
-  const [pinnedOnly, setPinnedOnly] = React.useState(false);
 
   const filtered = React.useMemo(
     () =>
@@ -413,7 +420,7 @@ export default function JournalScreen() {
             <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground pointer-events-none" />
             <Input
               value={search}
-              onChange={(e) => setSearch(e.target.value)}
+              onChange={(e) => setJournalView({ search: e.target.value })}
               placeholder="Cari judul atau isi catatan"
               aria-label="Cari catatan"
               className="pl-10 bg-card h-11"
@@ -424,7 +431,7 @@ export default function JournalScreen() {
             {["Semua", ...FOLDERS].map((f) => (
               <button
                 key={f}
-                onClick={() => setFolder(f)}
+                onClick={() => setJournalView({ folder: f })}
                 aria-pressed={folder === f}
                 className={cn(
                   "press shrink-0 rounded-full px-4 min-h-[44px] text-xs font-bold border transition-colors",
@@ -445,7 +452,7 @@ export default function JournalScreen() {
               return (
                 <button
                   key={m.key}
-                  onClick={() => setMoodFilter(active ? null : m.key)}
+                  onClick={() => setJournalView({ mood: active ? null : m.key })}
                   aria-pressed={active}
                   aria-label={`Filter mood ${m.label}`}
                   className={cn(
@@ -460,7 +467,7 @@ export default function JournalScreen() {
               );
             })}
             <button
-              onClick={() => setPinnedOnly(!pinnedOnly)}
+              onClick={() => setJournalView({ pinned: !pinnedOnly })}
               aria-pressed={pinnedOnly}
               className={cn(
                 "press inline-flex items-center gap-1.5 rounded-full px-4 min-h-[44px] text-xs font-bold border transition-colors ml-auto",
@@ -759,10 +766,7 @@ export default function JournalScreen() {
                 action={
                   <button
                     onClick={() => {
-                      setSearch("");
-                      setFolder("Semua");
-                      setMoodFilter(null);
-                      setPinnedOnly(false);
+                      setJournalView({ search: "", folder: "Semua", mood: null, pinned: false });
                     }}
                     className="press bg-writer-deep text-white text-sm font-bold rounded-xl px-4 py-2.5 min-h-[44px] inline-flex items-center justify-center"
                   >

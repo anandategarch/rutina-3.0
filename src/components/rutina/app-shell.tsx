@@ -95,6 +95,32 @@ const HASH_PAGE: Record<string, RutinaPage> = {
   "#profil": "profile",
 };
 
+// ===== audit P3: posisi gulir per layar (scroll memory) =====
+// Semua tab berbagi satu wadah gulir — tanpa memori, posisi tergantung
+// (wadah menggulir terjepit saat konten tab baru lebih pendek, lalu TIDAK
+// kembali saat konten panjangnya pulih). Posisi dicatat pada setiap kejadian
+// gulir dan dipulihkan saat halaman berganti; percobaan berulang menunggu
+// konten (lazy-load chunk + data) memanjang sebelum nilai diterapkan.
+const scrollMemory = new Map<string, number>();
+
+/** Pulihkan scrollTop dengan percobaan berulang (maks ±2 dtk): konten baru
+ *  bisa lebih pendek dulu — terapkan begitu tingginya cukup, atau di
+ *  percobaan terakhir apa adanya. */
+function restoreScroll(el: HTMLElement, target: number): () => void {
+  let tries = 0;
+  let timer: number | undefined;
+  const attempt = () => {
+    if (el.scrollHeight - el.clientHeight >= target - 4 || tries > 40) {
+      el.scrollTop = target;
+      return;
+    }
+    tries++;
+    timer = window.setTimeout(attempt, 50);
+  };
+  timer = window.setTimeout(attempt, 0);
+  return () => window.clearTimeout(timer);
+}
+
 const TABS: { key: MainTab; label: string; icon: React.ElementType }[] = [
   { key: "home", label: "Beranda", icon: Home },
   { key: "fitness", label: "Bugar", icon: Dumbbell },
@@ -325,26 +351,45 @@ function ThemeChromeSync() {
   return null;
 }
 
+function OverlayPage({ page, children }: { page: RutinaPage; children: React.ReactNode }) {
+  const ref = React.useRef<HTMLDivElement>(null);
+  // audit P3: halaman overlay (Jurnal/Statistik/Profil) punya wadah gulir
+  // sendiri yang di-unmount saat ditutup — pulihkan posisi terakhir saat
+  // dibuka kembali; percobaan berulang menunggu chunk layar & data termuat.
+  React.useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    return restoreScroll(el, scrollMemory.get(`overlay:${page}`) ?? 0);
+  }, [page]);
+  return (
+    <motion.div
+      ref={ref}
+      initial={{ y: "100%" }}
+      animate={{ y: 0 }}
+      exit={{ y: "100%" }}
+      transition={{ type: "spring", damping: 30, stiffness: 300 }}
+      onScroll={() => {
+        const el = ref.current;
+        if (el) scrollMemory.set(`overlay:${page}`, el.scrollTop);
+      }}
+      className="absolute inset-0 z-[45] bg-background paper-grid overflow-y-auto overscroll-contain pb-[env(safe-area-inset-bottom,0px)]"
+    >
+      <div className="mx-auto w-full max-w-[512px]">{children}</div>
+    </motion.div>
+  );
+}
+
 function OverlayPages() {
   const page = useRutinaStore((s) => s.page);
   const isOverlay = page === "journal" || page === "stats" || page === "profile";
   return (
     <AnimatePresence>
       {isOverlay && (
-        <motion.div
-          key={page}
-          initial={{ y: "100%" }}
-          animate={{ y: 0 }}
-          exit={{ y: "100%" }}
-          transition={{ type: "spring", damping: 30, stiffness: 300 }}
-          className="absolute inset-0 z-[45] bg-background paper-grid overflow-y-auto overscroll-contain pb-[env(safe-area-inset-bottom,0px)]"
-        >
-          <div className="mx-auto w-full max-w-[512px]">
-            {page === "journal" && <JournalScreen />}
-            {page === "stats" && <StatsScreen />}
-            {page === "profile" && <ProfileScreen />}
-          </div>
-        </motion.div>
+        <OverlayPage key={page} page={page}>
+          {page === "journal" && <JournalScreen />}
+          {page === "stats" && <StatsScreen />}
+          {page === "profile" && <ProfileScreen />}
+        </OverlayPage>
       )}
     </AnimatePresence>
   );
@@ -481,6 +526,20 @@ export function RutinaApp() {
   // ===== Sinkronisasi halaman ↔ history (back/forward & deep link #jurnal dll.) =====
   const page = useRutinaStore((s) => s.page);
   const setPage = useRutinaStore((s) => s.setPage);
+  // ===== audit P3: wadah gulir utama — catat posisi per halaman =====
+  const mainScrollRef = React.useRef<HTMLDivElement>(null);
+  const recordMainScroll = React.useCallback(() => {
+    const el = mainScrollRef.current;
+    if (el) scrollMemory.set(page, el.scrollTop);
+  }, [page]);
+  // Pulihkan posisi gulir halaman tujuan (juga mereset ke atas untuk halaman
+  // yang belum pernah dikunjungi — tanpa ini, wadah tetap tergulir dalam
+  // saat berpindah ke konten yang lebih pendek).
+  React.useEffect(() => {
+    const el = mainScrollRef.current;
+    if (!el) return;
+    return restoreScroll(el, scrollMemory.get(page) ?? 0);
+  }, [page]);
   // audit D-L8: sheet pencarian lazy sama seperti sheet lain — chunk-nya baru
   // di-fetch pada penggunaan pertama, bukan menumpuk beban startup.
   const searchOpen = useRutinaStore((s) => s.searchOpen);
@@ -610,7 +669,11 @@ export function RutinaApp() {
         {/* Full-bleed app shell — fills the viewport edge-to-edge at every screen size.
             Content is centered with a max-width column so wide screens stay readable. */}
         <div className="relative h-dvh w-full bg-background paper-grid flex flex-col overflow-hidden">
-          <div className="flex-1 min-h-0 flex flex-col overflow-y-auto overflow-x-hidden overscroll-contain scroll-thin mx-auto w-full max-w-[512px]">
+          <div
+            ref={mainScrollRef}
+            onScroll={recordMainScroll}
+            className="flex-1 min-h-0 flex flex-col overflow-y-auto overflow-x-hidden overscroll-contain scroll-thin mx-auto w-full max-w-[512px]"
+          >
             <MainContent />
           </div>
           <BottomNav />

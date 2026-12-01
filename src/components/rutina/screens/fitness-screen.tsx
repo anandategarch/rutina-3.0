@@ -85,7 +85,7 @@ import {
   rangeDays,
   weekStart,
 } from "@/lib/rutina/format";
-import { useRutinaStore } from "@/store/rutina";
+import { useRutinaStore, type FitnessTab } from "@/store/rutina";
 import type { Workout, StrengthItem, FoodEntry, CheckIn, BodyMetric } from "@/types/rutina";
 
 // ============ Meta & helpers ============
@@ -143,6 +143,13 @@ export default function FitnessScreen() {
   const workoutsQuery = useQuery({ queryKey: ["workouts"], queryFn: rutinaApi.workouts });
   const checkinsQuery = useQuery({ queryKey: ["checkins"], queryFn: rutinaApi.checkins });
 
+  // audit P3 ("pertahankan tab Bugar saat berpindah modul"): tab aktif hidup di
+  // store global — layar Bugar di-unmount saat berpindah modul, nilai Tabs
+  // defaultValue lama selalu reset ke "latihan". Dengan sumber di Zustand,
+  // kembali ke modul Bugar menemukan tab terakhir yang dipilih pengguna.
+  const fitnessTab = useRutinaStore((s) => s.fitnessTab);
+  const setFitnessTab = useRutinaStore((s) => s.setFitnessTab);
+
   const workouts = workoutsQuery.data?.workouts ?? [];
   const checkins = checkinsQuery.data?.checkins ?? [];
 
@@ -185,7 +192,8 @@ export default function FitnessScreen() {
 
   return (
     <div className="flex flex-col min-h-full">
-      <Tabs defaultValue="latihan" className="flex flex-col">
+      {/* controlled Tabs: nilai dari store agar tab bertahan antar mount */}
+      <Tabs value={fitnessTab} onValueChange={(v) => setFitnessTab(v as FitnessTab)} className="flex flex-col">
         {/* Header + strip tab dalam satu wrapper sticky: offset tidak bergantung tinggi header */}
         <div className="sticky top-0 z-30 bg-background/95 backdrop-blur-md">
           <ScreenHeader title="Bugar" subtitle="Latihan, asupan & tubuh dalam satu layar" tone="studio" />
