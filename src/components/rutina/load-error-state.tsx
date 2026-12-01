@@ -105,16 +105,27 @@ export function LoadErrorState({
           ? "bg-studio"
           : tone === "writer"
             ? "bg-writer-deep"
-            : "bg-primary";
+            : /* Fallback bg-garden, bukan bg-primary: di dark --primary menjadi
+                 terang (#91b59b) sehingga teks putih gagal kontras; solid garden
+                 aman di kedua tema (audit visual 3.0 P1). */
+              "bg-garden";
 
   const isExhausted = attempt >= AUTO_RETRY_DELAYS_MS.length;
 
   return (
-    <div className="flex flex-col items-center text-center py-8 px-4" role="alert">
-      <div className="h-14 w-14 rounded-xl bg-secondary flex items-center justify-center text-muted-foreground mb-3 shadow-soft">
-        <WifiOff className="h-6 w-6" aria-hidden="true" />
+    <div className="flex flex-col items-center text-center py-8 px-4">
+      <div
+        className="h-14 w-14 rounded-xl bg-secondary flex items-center justify-center text-muted-foreground mb-3 shadow-soft"
+        aria-hidden="true"
+      >
+        <WifiOff className="h-6 w-6" />
       </div>
-      <p className="font-semibold text-foreground text-sm">{title}</p>
+      {/* role=alert di judul saja — penghitung auto-retry di bawah punya
+          aria-live sendiri; dua live region menumpuk menyebabkan pengumuman
+          ganda di screen reader (audit visual 3.0 P2). */}
+      <p className="font-semibold text-foreground text-sm" role="alert">
+        {title}
+      </p>
       <p className="text-sm text-muted-foreground mt-1 max-w-[260px] leading-relaxed">
         {isExhausted
           ? "Percobaan otomatis sudah habis. Periksa koneksi internetmu lalu coba lagi."

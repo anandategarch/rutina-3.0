@@ -426,6 +426,43 @@
 }
 
 /* ============================================================
+   Latar SOLID -deep di dark (WCAG 1.4.3) — pasangan dari remap di atas.
+   Token -deep dibalik jadi pastel TERANG di dark (peran aslinya: teks di
+   atas soft gelap), sehingga bg-*-deep + teks putih hanya ~1.6:1 (gagal).
+   Latar solid (garden/studio/vault/writer/clay/gold) tetap gelap dan aman
+   dengan teks putih di kedua tema (4.9:1+) — satu aturan memperbaiki tombol
+   "Coba Lagi", FAB Jurnal, chip folder aktif, dan seluruh hover:bg-*-deep
+   tanpa menyentuh text-*-deep maupun varian alpha (bg-*-deep/80).
+   ============================================================ */
+.dark .bg-garden-deep {
+  background-color: var(--garden);
+}
+.dark .bg-studio-deep {
+  background-color: var(--studio);
+}
+.dark .bg-vault-deep {
+  background-color: var(--vault);
+}
+.dark .bg-writer-deep {
+  background-color: var(--writer);
+}
+.dark .bg-clay-deep {
+  background-color: var(--clay);
+}
+.dark .bg-gold-deep {
+  background-color: var(--gold);
+}
+.dark .hover\:bg-studio-deep:hover {
+  background-color: var(--studio);
+}
+.dark .hover\:bg-vault-deep:hover {
+  background-color: var(--vault);
+}
+.dark .hover\:bg-garden-deep:hover {
+  background-color: var(--garden);
+}
+
+/* ============================================================
    Bento grid tiles — ui-ux-pro-max-skill style #39 "Bento Box Grid"
    (active): modular cards, asymmetric grid, varied sizes (1x1, 2x1,
    2x2 / row-span). Spec tokens: gap 10–16px, radius 16–24px

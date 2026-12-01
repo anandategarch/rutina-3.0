@@ -5,7 +5,8 @@ export default function NotFound() {
   // #1 grid place-items-center: centering dua sumbu tanpa hack margin.
   return (
     <main className="min-h-dvh w-full bg-background grid place-items-center p-6">
-      <div className="w-full max-w-sm rounded-3xl border border-border/70 bg-card p-6 text-center shadow-clay">
+      {/* rounded-xl (18px) — radius kartu 14–18px, bukan rounded-3xl (audit radius). */}
+      <div className="w-full max-w-sm rounded-xl border border-border/70 bg-card p-6 text-center shadow-clay">
         <span className="mx-auto h-12 w-12 rounded-2xl bg-secondary text-muted-foreground flex items-center justify-center">
           <Compass className="h-6 w-6" />
         </span>

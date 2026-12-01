@@ -331,10 +331,15 @@ function ThemeChromeSync() {
   const { resolvedTheme } = useTheme();
   React.useEffect(() => {
     if (!resolvedTheme) return; // belum ter-hidrasi — biarkan meta media-query bekerja
-    const color = resolvedTheme === "dark" ? "#171D19" : "#F4F3EE";
+    // Nilai dibaca dari token --background (sumber kebenaran globals.css) —
+    // bukan hex duplikat, agar bila paper/ink token berubah chrome ikut
+    // otomatis (audit visual 3.0 P1: token truth tidak diduplikasi).
+    const color = getComputedStyle(document.documentElement)
+      .getPropertyValue("--background")
+      .trim();
+    if (!color) return;
     document.querySelectorAll('meta[name="theme-color"]').forEach((meta) => {
       // Lepas atribut media agar tag ini yang menang di semua skema OS
-      // (nilai token terverifikasi di globals.css --background & manifest.json).
       meta.removeAttribute("media");
       meta.setAttribute("content", color);
     });
