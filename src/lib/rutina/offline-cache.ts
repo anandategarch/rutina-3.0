@@ -1,5 +1,7 @@
 "use client";
 
+import type { QueryClient } from "@tanstack/react-query";
+
 /**
  * Offline-first cache layer untuk Rutina.
  *
@@ -70,13 +72,29 @@ function safeSet(key: string, value: string): void {
 }
 
 /**
- * Muat snapshot query tersimpan ke dalam QueryClient (dipanggil SEKALI saat
- * QueryClient dibuat, sebelum render pertama — sehingga data tersedia pada
- * paint pertama tanpa menunggu jaringan).
+ * Muat snapshot query tersimpan ke dalam QueryClient (dipanggil sekali saat
+ * QueryClient siap — data tersedia pada paint pertama tanpa menunggu jaringan).
+ *
+ * Audit visual Des 2026 (temuan "saldo Rp 0 di Beranda"): restore lama memakai
+ * `setQueryData`, yang menstempel `dataUpdatedAt = Date.now()` — snapshot
+ * berumur jam ikut dianggap SEGAR selama staleTime (15 dtk), dan karena
+ * `refetchOnWindowFocus` mati, query sekunder yang baru enabled SETELAH home
+ * sukses (mis. `["stats"]`) tidak pernah mengambil data baru: pengguna melihat
+ * data sesi lama tanpa refresh sampai berpindah layar. Kini snapshot
+ * dihidrasi dengan `dataUpdatedAt` ASLI (`t` waktu tersimpan, pola yang sama
+ * dengan persist/hydrate resmi TanStack) sehingga data lama langsung dianggap
+ * stale — layar tetap paint instan dari snapshot, lalu refetch background
+ * menyegarkan angka saat pertama dipasang.
  */
-export function restoreOfflineCache(queryClient: {
-  setQueryData: (queryKey: readonly unknown[], data: unknown) => unknown;
-}): void {
+type RestorableQuery = {
+  setState: (state: {
+    data: unknown;
+    dataUpdatedAt: number;
+    status: "success";
+  }) => void;
+};
+
+export function restoreOfflineCache(queryClient: QueryClient): void {
   let keys: string[] = [];
   try {
     keys = Object.keys(window.localStorage);
@@ -88,11 +106,17 @@ export function restoreOfflineCache(queryClient: {
     try {
       const raw = safeGet(fullKey);
       if (!raw) continue;
-      const parsed = JSON.parse(raw) as { d?: unknown };
+      const parsed = JSON.parse(raw) as { d?: unknown; t?: unknown };
       if (parsed.d === undefined || parsed.d === null) continue;
       const queryKey = JSON.parse(fullKey.slice(PREFIX.length)) as readonly unknown[];
       if (!Array.isArray(queryKey) || typeof queryKey[0] !== "string") continue;
-      queryClient.setQueryData(queryKey, parsed.d);
+      // Hydrate dengan umur asli snapshot (bukan "sekarang") — lihat komentar
+      // di atas fungsi. `t` hilang/format lama → 0 = sangat tua → refetch.
+      const savedAt = typeof parsed.t === "number" && Number.isFinite(parsed.t) ? parsed.t : 0;
+      const query = queryClient
+        .getQueryCache()
+        .build(queryClient, { queryKey }) as RestorableQuery;
+      query.setState({ data: parsed.d, dataUpdatedAt: savedAt, status: "success" });
     } catch {
       // Entri rusak — buang agar tidak mengganggu berikutnya.
       try {
