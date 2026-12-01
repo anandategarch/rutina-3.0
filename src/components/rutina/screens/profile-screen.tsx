@@ -240,10 +240,12 @@ export default function ProfileScreen() {
   });
 
   // ===== Mode gelap =====
-  const { theme, setTheme } = useTheme();
+  // resolvedTheme (bukan theme): saat defaultTheme="system" dan perangkat
+  // gelap, seluruh UI gelap tetapi dulu switch menampilkan OFF (audit P1).
+  const { resolvedTheme, setTheme } = useTheme();
   const [mounted, setMounted] = React.useState(false);
   React.useEffect(() => setMounted(true), []);
-  const darkActive = mounted && theme === "dark";
+  const darkActive = mounted && resolvedTheme === "dark";
 
   return (
     <div className="flex flex-col min-h-full">
@@ -301,15 +303,17 @@ export default function ProfileScreen() {
                 <p className="text-xs text-muted-foreground mt-0.5">Penghuni Rutina 3.0</p>
                 <div className="mt-3 rounded-xl bg-garden-soft border border-garden/20 px-4 py-3">
                   <p className="text-xs font-bold uppercase tracking-widest text-garden-deep mb-1">Suara Identitas</p>
+                  {/* Suara kosong (server menerimanya) — tampilkan ajakan, bukan
+                      tanda kutip yatim “” (audit visual 3.0 P2). */}
                   <p className="break-words font-script text-lg leading-snug text-foreground">
-                    &ldquo;{profile.identityVoice}&rdquo;
+                    {profile.identityVoice ? `\u201C${profile.identityVoice}\u201D` : "Tulis suara identitasmu\u2026"}
                   </p>
                 </div>
               </div>
               <button
                 onClick={() => setEditOpen(true)}
                 aria-label="Edit profil"
-                className="press h-10 w-10 rounded-full bg-secondary flex items-center justify-center text-muted-foreground shrink-0"
+                className="press h-11 w-11 rounded-full bg-secondary flex items-center justify-center text-muted-foreground shrink-0"
               >
                 <Pencil className="h-4 w-4" />
               </button>
@@ -342,7 +346,14 @@ export default function ProfileScreen() {
                 </p>
                 <span className="text-xs text-muted-foreground tabular">{formatNumber(xp ?? 0)} XP total</span>
               </div>
-              <MetricBar value={levelProgress} max={1} height={10} />
+              {/* Skala 0–100 (bukan fraksi 0–1): aria-valuenow MetricBar
+                  dibulatkan — fraksi 0.42 terbaca "0%" oleh screen reader. */}
+              <MetricBar
+                value={Math.round(levelProgress * 100)}
+                max={100}
+                height={10}
+                label="Progres XP menuju Level berikutnya"
+              />
               <p className="text-xs text-muted-foreground">
                 {formatNumber(Math.max(0, xpToNext ?? 0))} XP lagi menuju Level {level + 1}
               </p>
@@ -371,7 +382,7 @@ export default function ProfileScreen() {
               <Switch
                 checked={darkActive}
                 onCheckedChange={(v) => setTheme(v ? "dark" : "light")}
-                aria-label="Aktifkan mode gelap"
+                aria-label="Mode gelap"
               />
             </Row>
             <Row icon={Languages} label="Bahasa" desc="Bahasa antarmuka aplikasi">
@@ -417,7 +428,7 @@ export default function ProfileScreen() {
                       key={i}
                       className={cn(
                         "h-2 flex-1 max-w-[22px] rounded-full transition-colors",
-                        i < profile.dailyMissionTarget ? "bg-sage" : "bg-secondary"
+                        i < profile.dailyMissionTarget ? "bg-garden" : "bg-secondary"
                       )}
                     />
                   ))}
@@ -430,7 +441,7 @@ export default function ProfileScreen() {
         {/* ===== Check-in ===== */}
         <SectionCard title="Check-in" icon={<SettingsIcon icon={HeartPulse} />}>
           <div className="flex items-center gap-3">
-            <span className="h-10 w-10 rounded-xl bg-sage-soft text-sage-deep flex items-center justify-center shrink-0">
+            <span className="h-10 w-10 rounded-xl bg-garden-soft text-garden-deep flex items-center justify-center shrink-0">
               <HeartPulse className="h-5 w-5" />
             </span>
             <div className="min-w-0 flex-1">
@@ -439,7 +450,7 @@ export default function ProfileScreen() {
             </div>
             <button
               onClick={() => openQuickAction("checkin")}
-              className="press rounded-xl bg-sage text-white text-xs font-bold px-4 min-h-[44px] shrink-0"
+              className="press rounded-xl bg-garden text-white text-xs font-bold px-4 min-h-[44px] shrink-0"
             >
               Isi
             </button>
@@ -828,7 +839,9 @@ function ActionRow({
         "press w-full flex items-center gap-3 rounded-xl bg-secondary/50 p-3 text-left min-h-[64px] disabled:opacity-60"
       )}
     >
-      <span className="h-9 w-9 rounded-xl bg-vault-soft flex items-center justify-center text-vault-deep shrink-0">
+      {/* Chip netral (secondary) — vault = milik Keuangan; backup bukan uang
+          (§1a, audit visual 3.0 P2). Tint baris tetap konvensi §4c.1. */}
+      <span className="h-9 w-9 rounded-xl bg-secondary flex items-center justify-center text-muted-foreground shrink-0">
         {busy ? <Loader2 className="h-5 w-5 animate-spin" /> : <Icon className="h-5 w-5" />}
       </span>
       <span className="min-w-0 flex-1">
