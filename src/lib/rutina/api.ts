@@ -165,6 +165,10 @@ export const rutinaApi = {
   transactions: () => api.get<{ transactions: Transaction[] }>("/api/transactions"),
   createTransaction: (body: Record<string, unknown>) =>
     api.post<{ transaction: Transaction }>("/api/transactions", body),
+  // audit P2: koreksi transaksi tanpa hapus-buat ulang — saldo dompet dihitung
+  // ulang otomatis dari arus kas (balance derived), jadi PATCH cukup satu panggilan.
+  updateTransaction: (id: string, body: Record<string, unknown>) =>
+    api.patch<{ transaction: Transaction }>(`/api/transactions/${id}`, body),
   deleteTransaction: (id: string) => api.delete<{ ok: boolean }>(`/api/transactions/${id}`),
   budgets: () => api.get<{ budgets: Budget[] }>("/api/budgets"),
   createBudget: (body: Record<string, unknown>) => api.post<{ budget: Budget }>("/api/budgets", body),
