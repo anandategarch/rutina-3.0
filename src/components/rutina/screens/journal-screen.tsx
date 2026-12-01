@@ -14,6 +14,7 @@ import {
   Trash2,
   FolderOpen,
   Sparkles,
+  X,
   type LucideIcon,
 } from "lucide-react";
 import { toast } from "@/lib/rutina/notify";
@@ -426,8 +427,17 @@ export default function JournalScreen() {
               onChange={(e) => setJournalView({ search: e.target.value })}
               placeholder="Cari judul atau isi catatan"
               aria-label="Cari catatan"
-              className="pl-10 bg-card h-11"
+              className="pl-10 pr-10 bg-card h-11"
             />
+            {search !== "" && (
+              <button
+                onClick={() => setJournalView({ search: "" })}
+                aria-label="Bersihkan pencarian"
+                className="press absolute right-1.5 top-1/2 -translate-y-1/2 flex h-11 w-11 items-center justify-center rounded-full text-muted-foreground hover:bg-secondary"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            )}
           </div>
 
           <div className="flex gap-2 overflow-x-auto no-scrollbar -mx-1 px-1 pb-0.5">
@@ -475,7 +485,7 @@ export default function JournalScreen() {
               className={cn(
                 "press inline-flex items-center gap-1.5 rounded-full px-4 min-h-[44px] text-xs font-bold border transition-colors ml-auto",
                 pinnedOnly
-                  ? "bg-gold-soft border-gold/40 text-gold"
+                  ? "bg-gold-soft border-gold/40 text-gold-deep"
                   : "bg-card text-muted-foreground border-border/70"
               )}
             >
@@ -612,7 +622,7 @@ export default function JournalScreen() {
             </span>
           }
         >
-          <p className="text-xs text-muted-foreground mb-2">Intensitas hijau = jumlah kata yang ditulis hari itu</p>
+          <p className="text-xs text-muted-foreground mb-2">Makin pekat warnanya, makin banyak kata yang ditulis hari itu</p>
           <div className="grid grid-cols-7 gap-1 text-center">
             {["Sen", "Sel", "Rab", "Kam", "Jum", "Sab", "Min"].map((d) => (
               <span key={d} className="text-xs font-bold text-muted-foreground pb-1">
@@ -639,7 +649,10 @@ export default function JournalScreen() {
                   }`}
                   className={cn(
                     "flex flex-col items-center justify-center rounded-lg py-1.5 min-h-[40px] tabular",
-                    count > 0 ? "text-writer-deep font-bold" : "text-muted-foreground"
+                    /* text-foreground pada sel terisi: di campuran chart-2 64%
+                       teks writer-deep hanya 2.9:1 light / 1.7:1 dark (gagal AA);
+                       ink tokennya aman di kedua tema (audit visual 3.0 P1). */
+                    count > 0 ? "text-foreground font-bold" : "text-muted-foreground"
                   )}
                   style={{
                     background:
@@ -650,7 +663,7 @@ export default function JournalScreen() {
                 >
                   <span className="text-xs font-semibold leading-none">{d.slice(8)}</span>
                   {count > 0 && <span className="text-xs leading-none mt-0.5">{count}</span>}
-                  {isToday && <span className="h-1 w-1 rounded-full bg-sage-deep mt-1" />}
+                  {isToday && <span className="h-1 w-1 rounded-full bg-foreground mt-1" />}
                 </div>
               );
             })}
@@ -800,18 +813,24 @@ export default function JournalScreen() {
                     className="press w-full text-left rounded-xl bg-secondary/50 p-4 space-y-2 [content-visibility:auto] [contain-intrinsic-size:auto_112px]"
                   >
                     <div className="flex items-start gap-2">
-                      {e.pinned && <Pin className="h-4 w-4 text-writer-deep shrink-0 mt-0.5 fill-writer-soft" />}
+                      {/* Pin = penanda penting → keluarga gold, selaras chip
+                          filter Disematkan (LeafBookmark tetap aksen dekoratif). */}
+                      {e.pinned && <Pin className="h-4 w-4 text-gold-deep shrink-0 mt-0.5 fill-gold-soft" />}
                       <div className="min-w-0 flex-1">
-                        <p className="text-sm font-bold leading-snug break-words">{e.title || "Tanpa judul"}</p>
-                        <p className="text-xs text-muted-foreground line-clamp-2 mt-1 leading-relaxed">{e.content}</p>
+                        {/* span block, bukan <p>: <button> hanya menerima phrasing
+                            content — <p> di dalam <button> = HTML tidak valid. */}
+                        <span className="block text-sm font-bold leading-snug break-words">{e.title || "Tanpa judul"}</span>
+                        <span className="block text-xs text-muted-foreground line-clamp-2 mt-1 leading-relaxed">{e.content}</span>
                       </div>
                     </div>
                     <div className="flex items-center gap-2 flex-wrap">
                       <Pill tone={FOLDER_TONE[e.folder] ?? "stone"}>{e.folder}</Pill>
+                      {/* Mood sebagai anotasi tulisan tangan (Caveat) — art
+                          direction jurnal: mood = catatan pinggir, bukan chip. */}
                       {MoodIcon && moodMeta && (
-                        <span className="inline-flex items-center gap-1 text-xs font-semibold text-muted-foreground">
-                          <MoodIcon className="h-3.5 w-3.5 text-writer" />
-                          {moodMeta.label}
+                        <span className="inline-flex items-center gap-1">
+                          <MoodIcon className="h-3.5 w-3.5 text-writer" aria-hidden="true" />
+                          <span className="font-script text-lg leading-none text-writer-deep">{moodMeta.label}</span>
                         </span>
                       )}
                       <span className="ml-auto text-xs text-muted-foreground tabular">
@@ -974,10 +993,11 @@ function EntrySheet({ entry, onClose }: { entry: JournalEntry | null; onClose: (
                 id="edit-content"
                 value={content}
                 onChange={(e) => setContent(e.target.value)}
+                maxLength={5000}
                 className="min-h-40 resize-none"
               />
               <p className="text-xs text-muted-foreground tabular text-right">
-                {content.trim() ? content.trim().split(/\s+/).length : 0} kata
+                {content.trim() ? content.trim().split(/\s+/).length : 0} kata · {content.length}/5000
               </p>
             </div>
 
