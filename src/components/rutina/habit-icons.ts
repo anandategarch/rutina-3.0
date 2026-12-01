@@ -49,6 +49,35 @@ export function habitIcon(key: string | null | undefined): LucideIcon {
   return HABIT_ICONS[key] ?? Sprout;
 }
 
+/** Label Indonesia untuk aria tombol ikon — jangan umumkan kunci teknis
+ *  seperti "glass-water" ke screen reader (audit visual 3.0 P2). */
+export const HABIT_ICON_LABELS: Record<string, string> = {
+  "glass-water": "gelas air",
+  dumbbell: "dumbel",
+  "book-open": "buku terbuka",
+  "notebook-pen": "catatan",
+  "flower-2": "bunga",
+  "wallet-cards": "kartu dompet",
+  languages: "bahasa",
+  sparkles: "kilau",
+  phone: "telepon",
+  sprout: "tunas",
+  "heart-pulse": "detak jantung",
+  moon: "bulan",
+  footprints: "langkah kaki",
+  bike: "sepeda",
+  music: "musik",
+  "book-marked": "buku penanda",
+  brain: "otak",
+  droplets: "butir air",
+  utensils: "alat makan",
+};
+
+export function habitIconLabel(key: string | null | undefined): string {
+  if (!key) return "tunas";
+  return HABIT_ICON_LABELS[key] ?? "tunas";
+}
+
 // Warna kebiasaan → kelas tailwind (soft bg + deep text)
 export const HABIT_COLOR: Record<string, { soft: string; deep: string; solid: string }> = {
   emerald: { soft: "bg-garden-soft", deep: "text-garden-deep", solid: "bg-garden" },

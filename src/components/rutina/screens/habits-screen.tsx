@@ -6,6 +6,7 @@ import { AnimatePresence, motion } from "framer-motion";
 import {
   Sprout,
   Leaf,
+  ListChecks,
   TreePine,
   TreeDeciduous,
   Flower2,
@@ -590,6 +591,16 @@ export default function HabitsScreen() {
   const activeHabits = React.useMemo(() => habits.filter((h) => !h.archived), [habits]);
   const archivedHabits = React.useMemo(() => habits.filter((h) => h.archived), [habits]);
 
+  // ===== Hari Ini (art direction: tugas hari ini di atas analitik) =====
+  // Misi terjadwal HARI INI saja — checklist actionable. Baris memakai
+  // HabitCard + checkMutation yang sama dengan Perpustakaan, jadi check-in
+  // di kedua tempat selalu sinkron (satu sumber logika, bukan salinan).
+  const todayScheduled = React.useMemo(
+    () => activeHabits.filter((h) => isScheduled(h, today)),
+    [activeHabits, today]
+  );
+  const doneTodayCount = todayScheduled.filter((h) => isDoneLog(h, logOn(h, today))).length;
+
   // ===== Check cepat (optimistic) =====
   const checkMutation = useMutation({
     // audit D-M9: tanggal dihitung SAAT mutasi (bukan closure dari render) —
@@ -699,12 +710,17 @@ export default function HabitsScreen() {
   const milestonesDone = MILESTONES.filter((m) => streaks.current >= m).length;
 
   const doneThisWeek = React.useMemo(() => {
+    // Numerator & denominator HARUS dari himpunan sama: habit aktif × hari
+    // terjadwal. Dulu numerator menghitung SEMUA log done (termasuk habit
+    // arsip & hari tak terjadwal) → ring bisa menampilkan >100% setelah
+    // habit diarsipkan (audit visual 3.0 P1). Mirror last7Done di bawah.
     const ws = weekStart(today);
-    return habits.reduce(
-      (acc, h) => acc + (h.logs ?? []).filter((l) => l.status === "done" && l.date >= ws).length,
-      0
-    );
-  }, [habits, today]);
+    let n = 0;
+    for (const ds of rangeDays(ws, today)) {
+      n += activeHabits.filter((h) => isScheduled(h, ds) && isDoneLog(h, logOn(h, ds))).length;
+    }
+    return n;
+  }, [activeHabits, today]);
 
   const scheduledThisWeek = React.useMemo(() => {
     const ws = weekStart(today);
@@ -717,13 +733,17 @@ export default function HabitsScreen() {
 
   // ===== Tren 7 pekan =====
   const weeklyData: { label: string; value: number }[] = React.useMemo(() => {
-    const allLogs = habits.flatMap((h) => h.logs ?? []);
     const out: { label: string; value: number }[] = [];
     for (let i = 6; i >= 0; i--) {
       const ws = addDays(weekStart(today), -7 * i);
       const we = addDays(ws, 6);
       const days = rangeDays(ws, we).filter((d) => d <= today);
-      const done = allLogs.filter((l) => l.status === "done" && days.includes(l.date)).length;
+      // Selesai dihitung dari himpunan sama dengan jadwal (habit aktif ×
+      // hari terjadwal) — sinkron dengan doneThisWeek, tanpa >100%.
+      const done = days.reduce(
+        (acc, ds) => acc + activeHabits.filter((h) => isScheduled(h, ds) && isDoneLog(h, logOn(h, ds))).length,
+        0
+      );
       const scheduled = days.reduce(
         (acc, d) => acc + activeHabits.filter((h) => isScheduled(h, d)).length,
         0
@@ -734,7 +754,7 @@ export default function HabitsScreen() {
       });
     }
     return out;
-  }, [habits, activeHabits, today]);
+  }, [activeHabits, today]);
 
   // ===== Ritme 7 hari =====
   const last7Done = React.useMemo(
@@ -956,6 +976,44 @@ export default function HabitsScreen() {
         </SectionCard>
       </div>
 
+      {/* ===== Hari Ini: checklist misi terjadwal ===== */}
+      {/* Art direction Kebiasaan (Full Visual Transformation): tugas hari ini
+          SELALU di atas kartu analitik — layar ini jurnal kerja, bukan dashboard
+          metrik. Baris memakai HabitCard + checkMutation yang sama dengan
+          Perpustakaan, jadi check-in di kedua tempat selalu sinkron. */}
+      {todayScheduled.length > 0 && (
+        <div className="px-4 mt-4 rise-in rise-in-1">
+          <SectionCard
+            title="Hari Ini"
+            tone="garden"
+            icon={<ListChecks className="h-4 w-4 text-garden-deep" />}
+            action={
+              <span className="inline-flex items-center gap-1 rounded-full bg-garden-soft px-2.5 py-1 text-xs font-bold text-garden-deep tabular">
+                {doneTodayCount}/{todayScheduled.length} selesai
+              </span>
+            }
+          >
+            <div className="space-y-2">
+              {todayScheduled.map((h) => (
+                <HabitCard
+                  key={h.id}
+                  habit={h}
+                  today={today}
+                  checking={checkMutation.isPending && checkMutation.variables?.id === h.id}
+                  onOpen={() => setDetailId(h.id)}
+                  onCheck={() => checkMutation.mutate({ id: h.id })}
+                  onStep={() => {
+                    const log = logOn(h, today);
+                    const next = Math.min(h.unitTarget ?? 0, (log?.value ?? 0) + (h.unitStep || 1));
+                    checkMutation.mutate({ id: h.id, value: next });
+                  }}
+                />
+              ))}
+            </div>
+          </SectionCard>
+        </div>
+      )}
+
       {/* ===== Runtun visual: api + milestone ===== */}
       <div className="px-4 mt-4 rise-in rise-in-1">
         <SectionCard
@@ -1108,8 +1166,8 @@ export default function HabitsScreen() {
                         title={`${c.date} · ${MATRIX_STATE_LABEL[c.state]}`}
                         className={cn(
                           "h-4 flex-1 rounded-[3px]",
-                          c.state === "done" && "bg-garden",
-                          c.state === "missed" && "bg-clay/25",
+                          c.state === "done" && "bg-primary",
+                          c.state === "missed" && "bg-clay/25 dark:bg-clay/45",
                           c.state === "rest" && "border border-border bg-card",
                           c.state === "none" && "bg-secondary/80",
                           c.state === "pending" && "border border-dashed border-border bg-card",
@@ -1123,8 +1181,12 @@ export default function HabitsScreen() {
             ))}
           </div>
           <div className="mt-3 flex items-center gap-3 flex-wrap text-xs text-muted-foreground">
-            <LegendDot className="bg-garden" label="Selesai" />
-            <LegendDot className="bg-clay/25" label="Meleset" />
+            {/* bg-primary (bukan bg-garden): di dark --primary menjadi hijau
+                terang sehingga sel tetap terbaca di atas card gelap (audit
+                kontras dark — sel "Selesai" 1.9:1 dulu). Meleset dinaikkan
+                alpha di dark agar tampak, bukan menghilang. */}
+            <LegendDot className="bg-primary" label="Selesai" />
+            <LegendDot className="bg-clay/25 dark:bg-clay/45" label="Meleset" />
             <LegendDot className="border border-border bg-card" label="Jeda" />
             <LegendDot className="bg-secondary/80" label="Tanpa jadwal" />
             <LegendDot className="border border-dashed border-border bg-card" label="Belum dicatat" />
@@ -1227,8 +1289,10 @@ export default function HabitsScreen() {
               <>
                 {/* ux-guidelines #84: saat tertutup, maksimal 8 habit teratas */}
                 {/* Anchored-recipes #11/#19 (glide): arsip/pulihkan kebiasaan
-                    membuat kartu meluncur tertutup & baris lain naik mulus;
-                    overflow:hidden + marginTop hanya saat exit. */}
+                    membuat kartu meluncur tertutup & baris lain naik mulus.
+                    Exit transform-only (scaleY+opacity) — dulu height:0
+                    (animasi layout-prop) yang tetap berjalan di reduced motion;
+                    FLIP `layout` menjaga baris lain naik mulus. */}
                 <AnimatePresence initial={false}>
                   {(showAllHabits ? visibleHabits : visibleHabits.slice(0, 8)).map((h) => (
                     <motion.div
@@ -1236,7 +1300,8 @@ export default function HabitsScreen() {
                       layout
                       initial={{ opacity: 0, y: -8 }}
                       animate={{ opacity: 1, y: 0 }}
-                      exit={{ opacity: 0, height: 0, marginTop: 0, overflow: "hidden" }}
+                      exit={{ opacity: 0, scaleY: 0.92, transition: { duration: 0.2, ease: [0.2, 0.8, 0.2, 1] } }}
+                      style={{ transformOrigin: "top" }}
                       transition={{ duration: 0.24, ease: [0.2, 0.8, 0.2, 1] }}
                     >
                       <HabitCard
@@ -1413,9 +1478,12 @@ function HabitCard({
             <span className="block break-words leading-snug text-sm font-bold">{habit.name}</span>
             <span className="mt-1 flex items-center gap-1.5 flex-wrap">
               <Pill tone={catMeta.tone}>{catMeta.label}</Pill>
-              {/* Rumah Kaca aktif pekan ini — pelindung streak terlihat sekilas */}
+              {/* Rumah Kaca aktif pekan ini — pelindung streak terlihat sekilas.
+                  Rumah Kaca = perawatan/taman → keluarga garden, bukan gold
+                  (gold khusus milestone — diselaraskan dengan drawer yang
+                  sudah memakai baris garden-soft). */}
               {shieldsUsedThisWeek(habit, today) > 0 && (
-                <Pill tone="gold">
+                <Pill tone="garden">
                   <ShieldCheck className="h-3 w-3" aria-hidden="true" />
                   Rumah Kaca
                 </Pill>
@@ -1509,7 +1577,7 @@ function HabitCard({
 
       {wp.scheduled > 0 && (
         <div className="mt-2.5">
-          <MetricBar value={wp.done} max={wp.scheduled} height={3} />
+          <MetricBar value={wp.done} max={wp.scheduled} height={3} label={`Progres pekanan ${habit.name}`} />
         </div>
       )}
     </div>
@@ -1631,7 +1699,17 @@ function HabitDetailDrawer({
   const statDays = rangeDays(addDays(today, -27), today);
   const statLogs = (habit.logs ?? []).filter((l) => l.date >= addDays(today, -27));
   const statDone = statLogs.filter((l) => isDoneLog(habit, l)).length;
-  const statMissed = statLogs.filter((l) => l.status === "missed").length;
+  // "Meleset" diturunkan dari jadwal (hari lampau terjadwal tanpa log done,
+  // selain jeda) — sama seperti sel kalender & missedLast7. Dulu filter
+  // status=="missed" yang tidak pernah ditulis server → selalu 0x
+  // (audit visual 3.0 P1).
+  const statMissed = statDays.filter(
+    (ds) =>
+      ds < today &&
+      isScheduled(habit, ds) &&
+      !isDoneLog(habit, logOn(habit, ds)) &&
+      logOn(habit, ds)?.status !== "rest"
+  ).length;
   const statRest = statLogs.filter((l) => l.status === "rest").length;
   const statScheduled = statDays.filter((ds) => isScheduled(habit, ds)).length;
   const statRate = statScheduled > 0 ? Math.min(100, Math.round((statDone / statScheduled) * 100)) : 0;
@@ -2003,13 +2081,15 @@ function HabitDetailDrawer({
               parsial: server menghapus seluruh log bila dipanggil tanpa value */}
           {!doneToday && !habit.archived && !(isMeasured && (log?.value ?? 0) > 0) && (
             <div className="space-y-1.5">
+              {/* Tombol aksi utama → Garden (satu-satunya warna aksi primer).
+                  Gold hanya milestone di kartu runtun di layar. */}
               <button
                 onClick={() => {
                   setPopCheck((p) => p + 1); // check sukses → pop (motion rule check-pop)
                   onCheck(habit.id, undefined, `${habit.name} tercatat (aturan 2 menit)`);
                 }}
                 disabled={checking}
-                className="press w-full h-11 rounded-xl bg-gold text-white text-sm font-bold flex items-center justify-center gap-2 disabled:opacity-60"
+                className="press w-full h-11 rounded-xl bg-garden text-white text-sm font-bold flex items-center justify-center gap-2 disabled:opacity-60"
               >
                 {checking ? (
                   <Loader2 className="h-4 w-4 animate-spin" />

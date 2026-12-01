@@ -23,7 +23,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { HABIT_CATEGORY_META, TIME_OF_DAY_META } from "@/components/rutina/primitives";
-import { HABIT_ICONS, habitIcon } from "@/components/rutina/habit-icons";
+import { HABIT_ICONS, habitIcon, habitColor, habitIconLabel } from "@/components/rutina/habit-icons";
 import { rutinaApi } from "@/lib/rutina/api";
 import { invalidateAfterMutation } from "@/lib/rutina/queries";
 import { cn } from "@/lib/utils";
@@ -277,7 +277,12 @@ export default function AddHabitSheet({
     });
   };
 
-  const iconPreview = React.createElement(habitIcon(form.icon), { className: "h-4 w-4 text-white" });
+  // Pratinjau mengikuti render kartu sesungguhnya: latar soft + ikon deep
+  // (habitColor) — dulu ikon putih di atas swatch terang ("Abu") jadi tak
+  // terlihat dan menyesatkan (audit visual 3.0 P2).
+  const iconPreview = React.createElement(habitIcon(form.icon), {
+    className: cn("h-4 w-4", habitColor(form.color).deep),
+  });
 
   return (
     <Drawer open={open} onOpenChange={handleOpenChange}>
@@ -350,7 +355,7 @@ export default function AddHabitSheet({
                       key={key}
                       type="button"
                       onClick={() => set("icon", key)}
-                      aria-label={`Ikon ${key}`}
+                      aria-label={`Ikon ${habitIconLabel(key)}`}
                       aria-pressed={active}
                       className={cn(
                         "press h-11 rounded-xl flex items-center justify-center border transition-colors",
@@ -391,7 +396,7 @@ export default function AddHabitSheet({
                   );
                 })}
                 <span className="ml-auto flex items-center gap-2 rounded-xl bg-secondary px-3 py-2">
-                  <span className={cn("h-8 w-8 rounded-lg flex items-center justify-center", COLOR_SWATCHES.find((c) => c.key === form.color)?.bg)}>
+                  <span className={cn("h-8 w-8 rounded-lg flex items-center justify-center", habitColor(form.color).soft)}>
                     {iconPreview}
                   </span>
                   <span className="text-xs font-semibold text-muted-foreground">Pratinjau</span>

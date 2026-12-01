@@ -56,10 +56,10 @@ const SCALES: {
   },
 ];
 
-/** Warna nilai check-in mengikuti semantik: baik = sage, netral = abu, buruk = clay. */
+/** Warna nilai check-in mengikuti semantik: baik = garden, netral = abu, buruk = clay. */
 function checkinValueTone(highIsGood: boolean, value: number): string {
   const score = highIsGood ? value : 6 - value; // normalisasi: makin tinggi makin baik
-  if (score >= 4) return "bg-sage-soft text-sage-deep";
+  if (score >= 4) return "bg-garden-soft text-garden-deep";
   if (score === 3) return "bg-secondary text-muted-foreground";
   return "bg-clay-soft text-clay";
 }
@@ -69,8 +69,8 @@ const MOOD_FACES: { icon: React.ElementType; activeClass: string }[] = [
   { icon: Angry, activeClass: "bg-clay-soft text-clay border-clay/50" },
   { icon: Frown, activeClass: "bg-clay-soft/70 text-clay-deep border-clay/30" },
   { icon: Meh, activeClass: "bg-secondary text-muted-foreground border-border" },
-  { icon: Smile, activeClass: "bg-sage-soft text-sage-deep border-sage/40" },
-  { icon: Laugh, activeClass: "bg-sage text-white border-sage shadow-soft" },
+  { icon: Smile, activeClass: "bg-garden-soft text-garden-deep border-garden/40" },
+  { icon: Laugh, activeClass: "bg-garden text-white border-garden shadow-soft" },
 ];
 
 const SLEEP_PRESETS = [5, 6, 7, 8, 9, 10];
@@ -274,7 +274,7 @@ export default function LogCheckInSheet({ open, onClose }: { open: boolean; onCl
                 return (
                   <div key={scale.key} className="rounded-xl border border-border/70 bg-card p-3">
                     <div className="flex items-center gap-2 mb-2.5">
-                      <span className="h-8 w-8 rounded-xl flex items-center justify-center shrink-0 bg-sage-soft text-sage-deep">
+                      <span className="h-8 w-8 rounded-xl flex items-center justify-center shrink-0 bg-garden-soft text-garden-deep">
                         <Icon className="h-4 w-4" />
                       </span>
                       <div className="min-w-0 flex-1">
@@ -323,6 +323,9 @@ export default function LogCheckInSheet({ open, onClose }: { open: boolean; onCl
                         {[1, 2, 3, 4, 5].map((n) => {
                           const filled = value !== null && value >= n;
                           const active = value === n;
+                          // Baterai energi pakai keluarga garden — bukan gold
+                          // (gold = milestone saja; skala semantik lembar ini
+                          // baik=garden/netral=abu/buruk=clay).
                           return (
                             <button
                               key={n}
@@ -335,7 +338,7 @@ export default function LogCheckInSheet({ open, onClose }: { open: boolean; onCl
                               aria-label={`Energi: ${scale.labels[n - 1]} (${n})`}
                               className={cn(
                                 "press flex-1 rounded-lg border flex items-center justify-center transition-all",
-                                active ? "border-gold bg-gold text-white shadow-soft" : filled ? "border-gold/50 bg-gold-soft text-gold-deep" : "border-border/70 bg-background text-muted-foreground"
+                                active ? "border-garden bg-garden text-white shadow-soft" : filled ? "border-garden/50 bg-garden-soft text-garden-deep" : "border-border/70 bg-background text-muted-foreground"
                               )}
                               style={{ height: Math.max(44, 26 + n * 5) }}
                             >
@@ -398,7 +401,7 @@ export default function LogCheckInSheet({ open, onClose }: { open: boolean; onCl
                       aria-label={`Set tidur ${n} jam`}
                       className={cn(
                         "press flex min-h-[44px] flex-1 min-w-[44px] items-center justify-center gap-1 rounded-xl border text-xs font-bold tabular",
-                        n === 8 && !active && "border-dashed border-sage/50 text-sage-deep bg-sage-soft/40",
+                        n === 8 && !active && "border-dashed border-garden/50 text-garden-deep bg-garden-soft/40",
                         active
                           ? "bg-studio text-white border-studio shadow-soft"
                           : n === 8
