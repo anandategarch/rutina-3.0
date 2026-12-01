@@ -2,7 +2,7 @@
 
 import * as React from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { Loader2, Plus, Banknote, Landmark, Smartphone, ArrowLeftRight, WifiOff, Tag, X, Pencil } from "lucide-react";
+import { Loader2, Plus, Banknote, Landmark, Smartphone, ArrowLeftRight, WifiOff, Tag, X, Pencil, Wallet as WalletIcon } from "lucide-react";
 import { toast } from "@/lib/rutina/notify";
 import { rutinaApi } from "@/lib/rutina/api";
 import { invalidateAfterMutation } from "@/lib/rutina/queries";
@@ -38,6 +38,12 @@ const WALLET_TYPE_ICON: Record<string, React.ElementType> = {
   ewallet: Smartphone,
 };
 
+const NEW_WALLET_TYPES: { value: string; label: string }[] = [
+  { value: "cash", label: "Tunai" },
+  { value: "bank", label: "Rekening bank" },
+  { value: "ewallet", label: "Dompet digital" },
+];
+
 function catLabel(c: string) {
   return c.charAt(0).toUpperCase() + c.slice(1);
 }
@@ -52,6 +58,39 @@ const SEGMENT: { key: TxType; label: string }[] = [
   { key: "expense", label: "Keluar" },
   { key: "transfer", label: "Transfer" },
 ];
+
+// ===== audit P3: last-used kategori & dompet =====
+// Nilai terakhir yang DISIMPAN pengguna (bukan sekadar dipilih) diingat di
+// localStorage — pencatatan beruntun (mis. beberapa belanja berturut-turut)
+// tidak perlu memilih ulang kategori/dompet yang sama dari awal.
+interface TxLast {
+  /** Kategori terakhir per arus kas ("expense"/"income"). */
+  c?: { expense?: string; income?: string };
+  /** Dompet sumber terakhir. */
+  w?: string;
+  /** Dompet tujuan terakhir (transfer). */
+  tw?: string;
+}
+const TX_LAST_KEY = "rutina:tx-last";
+
+function readTxLast(): TxLast {
+  try {
+    const raw = localStorage.getItem(TX_LAST_KEY);
+    if (!raw) return {};
+    const v = JSON.parse(raw) as TxLast;
+    return v && typeof v === "object" ? v : {};
+  } catch {
+    return {};
+  }
+}
+
+function writeTxLast(next: TxLast) {
+  try {
+    localStorage.setItem(TX_LAST_KEY, JSON.stringify(next));
+  } catch {
+    /* localStorage penuh/di-blok — fitur memori opsional, diam saja */
+  }
+}
 
 const SEGMENT_STYLE: Record<TxType, string> = {
   income: "bg-garden text-white",
@@ -109,11 +148,56 @@ export default function AddTransactionSheet({
   const [note, setNote] = React.useState("");
   const [recurring, setRecurring] = React.useState("none");
 
+  // audit P3 ("last-used category dan wallet"): seed dari nilai tersimpan —
+  // dipasang saat sheet dibuka (mode buat), dipakai efek sinkron & baseline
+  // dirty agar lembar yang belum disentuh tidak dianggap kotor.
+  const [lastSeeds, setLastSeeds] = React.useState<TxLast>({});
+
   // ===== Validasi inline (temuan audit UX: bukan toast — pesan di bawah field) =====
   type TxField = "amount" | "category" | "wallet" | "toWallet" | "date";
   const [errors, setErrors] = React.useState<Partial<Record<TxField, string>>>({});
   const clearError = (f: TxField) =>
     setErrors((prev) => (prev[f] ? { ...prev, [f]: undefined } : prev));
+
+  // ===== audit P3: CTA Buat Dompet di dalam form transaksi =====
+  // Tanpa dompet, form macet di select kosong + galat submit — kini pengguna
+  // bisa membuat dompet pertama tanpa keluar ke layar Keuangan.
+  const noWallets =
+    wallets.length === 0 && !qWallets.isLoading && !qWallets.isError && !qWallets.isFetching;
+  const [newWalletOpen, setNewWalletOpen] = React.useState(false);
+  const [nwName, setNwName] = React.useState("");
+  const [nwType, setNwType] = React.useState("cash");
+  const [nwInit, setNwInit] = React.useState("");
+  const [nwError, setNwError] = React.useState<string | undefined>(undefined);
+  const createWalletInline = useMutation({
+    mutationFn: () =>
+      rutinaApi.createWallet({
+        name: nwName.trim(),
+        type: nwType,
+        initialBalance: Number(nwInit || 0),
+      }),
+    onSuccess: (res) => {
+      toast.success("Dompet dibuat");
+      qc.invalidateQueries({ queryKey: ["wallets"] });
+      setWalletId(res.wallet.id);
+      setNewWalletOpen(false);
+      setNwName("");
+      setNwType("cash");
+      setNwInit("");
+      setNwError(undefined);
+      clearError("wallet");
+    },
+    onError: (e: Error) => setNwError(e.message),
+  });
+  const submitNewWallet = () => {
+    const name = nwName.trim().slice(0, 60);
+    if (!name) {
+      setNwError("Nama dompet wajib diisi");
+      return;
+    }
+    setNwError(undefined);
+    createWalletInline.mutate();
+  };
 
   // Kategori pilihan: MURNI database (tanpa yang diarsipkan), urut A-Z
   // (orderBy name asc dari /api/fin-categories).
@@ -154,6 +238,7 @@ export default function AddTransactionSheet({
   React.useEffect(() => {
     if (!open) return;
     if (editTx) {
+      setLastSeeds({});
       setType(editTx.type);
       setAmountRaw(amountDigits(String(editTx.amount)));
       setCategory(editTx.type === "transfer" ? "lainnya" : editTx.category);
@@ -163,11 +248,16 @@ export default function AddTransactionSheet({
       setNote(editTx.note ?? "");
       setRecurring(editTx.recurring);
     } else {
+      // audit P3: seed last-used — kategori/dompet terakhir yang DISIMPAN
+      // mengisi form baru; validasi keberadaan tetap di efek sinkron di
+      // bawah (dompet terhapus / kategori diarsipkan jatuh ke default).
+      const last = readTxLast();
+      setLastSeeds(last);
       setType("expense");
       setAmountRaw("");
-      setCategory("");
-      setWalletId("");
-      setToWalletId("");
+      setCategory(last.c?.expense ?? "");
+      setWalletId(last.w ?? "");
+      setToWalletId(last.tw ?? "");
       setDate(
         prefill?.date && prefill.date <= todayStr() ? prefill.date : todayStr()
       );
@@ -177,6 +267,11 @@ export default function AddTransactionSheet({
     setNewCatOpen(false);
     setNewCatName("");
     setErrors({});
+    setNewWalletOpen(false);
+    setNwName("");
+    setNwType("cash");
+    setNwInit("");
+    setNwError(undefined);
     // Kategori dibiarkan kosong oleh reset; efek sinkron di bawah yang mengisi
     // default (kategori pertama arus "keluar") — urutan efek PENTING: reset
     // dulu, baru sinkron, agar default tidak tertimpa kembali jadi "".
@@ -185,26 +280,35 @@ export default function AddTransactionSheet({
   // Sinkron pilihan kategori dengan daftar murni-DB: isi kategori pertama
   // saat sheet dibuka / daftar termuat, dan bersihkan pilihan yang tak lagi
   // valid (mis. ganti arus kas, kategori dihapus). Diletakkan SETELAH efek
-  // reset di atas supaya default terpasang paling akhir.
+  // reset di atas supaya default terpasang paling akhir. Default kini
+  // menghormati last-used per arus kas (audit P3).
   React.useEffect(() => {
     if (!open) return;
-    setCategory((cur) =>
-      categoryOptions.length === 0
-        ? ""
-        : categoryOptions.includes(cur)
-          ? cur
-          : categoryOptions[0]
-    );
-  }, [open, categoryOptions]);
+    setCategory((cur) => {
+      if (categoryOptions.length === 0) return "";
+      if (categoryOptions.includes(cur)) return cur;
+      const seed = type === "transfer" ? undefined : lastSeeds.c?.[type];
+      if (seed && categoryOptions.includes(seed)) return seed;
+      return categoryOptions[0];
+    });
+  }, [open, categoryOptions, lastSeeds, type]);
 
   // Default dompet saat data wallets tersedia. MODE UBAH lewati: dompet sudah
   // diisi dari transaksi — efek default justru akan menimpa pilihan yang
-  // disimpan (mis. transfer ke dompet pertama abjad ikut tergeser).
+  // disimpan (mis. transfer ke dompet pertama abjad ikut tergeser). Seed
+  // last-used dipakai bila dompetnya masih ada (audit P3).
   React.useEffect(() => {
     if (!open || editTx || wallets.length === 0) return;
     setWalletId((cur) => (cur && wallets.some((w) => w.id === cur) ? cur : wallets[0].id));
-    setToWalletId((cur) => (cur && cur !== wallets[0]?.id && wallets.some((w) => w.id === cur) ? cur : wallets.find((w) => w.id !== wallets[0]?.id)?.id ?? ""));
-  }, [open, editTx, wallets]);
+    // Referensi dompet tujuan = dompet SUMBER saat ini (bukan wallets[0]):
+    // transfer selalu berakhir dengan tujuan ≠ sumber tanpa perlu menunggu
+    // pengguna menyentuh kedua select.
+    setToWalletId((cur) =>
+      cur && cur !== walletId && wallets.some((w) => w.id === cur)
+        ? cur
+        : (wallets.find((w) => w.id !== walletId)?.id ?? "")
+    );
+  }, [open, editTx, wallets, walletId]);
 
   const pickSourceWallet = (v: string) => {
     setWalletId(v);
@@ -237,6 +341,17 @@ export default function AddTransactionSheet({
       editTx ? rutinaApi.updateTransaction(editTx.id, body) : rutinaApi.createTransaction(body),
     onSuccess: () => {
       toast.success(isEdit ? "Perubahan tersimpan" : "Transaksi tersimpan");
+      // audit P3: catat kategori/dompet yang barusan DISIMPAN sebagai
+      // last-used (khusus mode buat — mengubah transaksi lama tidak
+      // menggeser default untuk entri baru).
+      if (!editTx) {
+        const prev = readTxLast();
+        writeTxLast({
+          c: type === "transfer" ? prev.c : { ...prev.c, [type]: category },
+          w: walletId,
+          tw: type === "transfer" ? toWalletId : prev.tw,
+        });
+      }
       invalidateFinance();
       complete();
     },
@@ -252,9 +367,26 @@ export default function AddTransactionSheet({
   // jadi dibandingkan dengan nilai default tersebut — bukan string kosong — agar
   // sheet yang belum disentuh tidak pernah dianggap kotor.
   const editAmountRaw = editTx ? amountDigits(String(editTx.amount)) : "";
-  const defaultWalletId = wallets[0]?.id ?? "";
-  const defaultToWalletId = wallets.find((w) => w.id !== defaultWalletId)?.id ?? "";
-  const defaultCategory = type === "transfer" ? "lainnya" : (categoryOptions[0] ?? "");
+  // Baseline dirty mengikuti default BARU (audit P3): bila lembar terbuka
+  // dengan seed last-used, nilai seed itulah "belum disentuh" — bukan
+  // wallets[0]/kategori pertama, agar sheet yang baru dibuka tidak langsung
+  // dianggap kotor dan menghalangi penutupan.
+  const seedWallet =
+    lastSeeds.w && wallets.some((w) => w.id === lastSeeds.w) ? lastSeeds.w : undefined;
+  const defaultWalletId = seedWallet ?? wallets[0]?.id ?? "";
+  const seedToWallet =
+    lastSeeds.tw && lastSeeds.tw !== defaultWalletId && wallets.some((w) => w.id === lastSeeds.tw)
+      ? lastSeeds.tw
+      : undefined;
+  const defaultToWalletId =
+    seedToWallet ?? wallets.find((w) => w.id !== defaultWalletId)?.id ?? "";
+  const seedCategory = type === "transfer" ? undefined : lastSeeds.c?.[type];
+  const defaultCategory =
+    type === "transfer"
+      ? "lainnya"
+      : seedCategory && categoryOptions.includes(seedCategory)
+        ? seedCategory
+        : (categoryOptions[0] ?? "");
   const dirty = editTx
     ? type !== editTx.type ||
       amountRaw !== editAmountRaw ||
@@ -314,7 +446,7 @@ export default function AddTransactionSheet({
     if (!wallets.length) {
       errs.wallet = qWallets.isLoading
         ? "Dompet belum termuat — coba sebentar lagi"
-        : "Tambahkan dompet terlebih dahulu";
+        : "Belum ada dompet — buat dulu lewat tombol Buat Dompet";
     }
     if (amount <= 0) {
       errs.amount =
@@ -530,36 +662,133 @@ export default function AddTransactionSheet({
             {/* Dompet sumber */}
             <div className="space-y-1.5">
               <Label htmlFor="tx-wallet">{type === "transfer" ? "Dompet Sumber" : "Dompet"}</Label>
-              <Select
-                value={walletId}
-                onValueChange={(v) => {
-                  pickSourceWallet(v);
-                  clearError("wallet");
-                }}
-              >
-                <SelectTrigger
-                  id="tx-wallet"
-                  className="w-full min-h-[44px]"
-                  aria-invalid={!!errors.wallet || undefined}
-                  aria-describedby={errors.wallet ? "tx-wallet-error" : undefined}
-                >
-                  <SelectValue placeholder="Pilih dompet" />
-                </SelectTrigger>
-                <SelectContent>
-                  {wallets.map((w) => {
-                    const Icon = WALLET_TYPE_ICON[w.type] ?? Banknote;
-                    return (
-                      <SelectItem key={w.id} value={w.id}>
-                        <span className="flex min-w-0 items-center gap-2">
-                          <Icon className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
-                          {/* Audit teks 2026-12: nama dompet membungkus di dropdown. */}
-                          <span className="break-words leading-snug">{w.name}</span>
-                        </span>
-                      </SelectItem>
-                    );
-                  })}
-                </SelectContent>
-              </Select>
+              {noWallets ? (
+                /* audit P3 ("CTA Buat Dompet di form transaksi"): tanpa dompet,
+                   dulu pengguna mentok di select kosong + galat submit tanpa
+                   jalan keluar — kini dompet pertama bisa dibuat di tempat. */
+                <div className="rounded-xl border-2 border-dashed border-vault/40 bg-vault-soft/40 p-4">
+                  <div className="flex items-center gap-2.5">
+                    <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-vault-soft text-vault-deep">
+                      <WalletIcon className="h-4.5 w-4.5" />
+                    </span>
+                    <div className="min-w-0">
+                      <p className="text-sm font-bold">Belum ada dompet</p>
+                      <p className="text-xs leading-snug text-muted-foreground">
+                        Transaksi butuh dompet — buat pertamamu di sini.
+                      </p>
+                    </div>
+                  </div>
+                  {newWalletOpen ? (
+                    <div className="mt-3 space-y-2">
+                      <Input
+                        value={nwName}
+                        onChange={(e) => {
+                          setNwName(e.target.value);
+                          setNwError(undefined);
+                        }}
+                        placeholder="Nama dompet (cth. Dompet Utama)"
+                        maxLength={60}
+                        aria-label="Nama dompet baru"
+                        className="min-h-[44px]"
+                      />
+                      <div className="grid grid-cols-2 gap-2">
+                        <Select value={nwType} onValueChange={setNwType}>
+                          <SelectTrigger aria-label="Tipe dompet baru" className="min-h-[44px]">
+                            <SelectValue />
+                          </SelectTrigger>
+                          <SelectContent>
+                            {NEW_WALLET_TYPES.map((t) => (
+                              <SelectItem key={t.value} value={t.value}>
+                                {t.label}
+                              </SelectItem>
+                            ))}
+                          </SelectContent>
+                        </Select>
+                        <div className="flex h-11 items-center gap-1.5 rounded-xl border border-input bg-card px-3">
+                          <span className="text-sm font-bold text-muted-foreground">Rp</span>
+                          <AmountInput
+                            value={nwInit}
+                            onValueChange={setNwInit}
+                            placeholder="Saldo awal (ops.)"
+                            aria-label="Saldo awal dompet baru"
+                            className="w-full bg-transparent text-sm font-bold tabular outline-none placeholder:text-muted-foreground"
+                          />
+                        </div>
+                      </div>
+                      <FieldError message={nwError} />
+                      <div className="flex gap-2">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setNewWalletOpen(false);
+                            setNwName("");
+                            setNwInit("");
+                            setNwError(undefined);
+                          }}
+                          className="press min-h-[44px] flex-1 rounded-xl border border-border/70 text-sm font-bold text-muted-foreground"
+                        >
+                          Batal
+                        </button>
+                        <button
+                          type="button"
+                          onClick={submitNewWallet}
+                          disabled={createWalletInline.isPending}
+                          className="press min-h-[44px] flex flex-1 items-center justify-center gap-1.5 rounded-xl bg-vault text-sm font-bold text-white disabled:opacity-60"
+                        >
+                          {createWalletInline.isPending ? (
+                            <Loader2 className="h-4 w-4 animate-spin" />
+                          ) : (
+                            <Plus className="h-4 w-4" />
+                          )}
+                          Buat Dompet
+                        </button>
+                      </div>
+                    </div>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => setNewWalletOpen(true)}
+                      className="press mt-3 flex min-h-[48px] w-full items-center justify-center gap-1.5 rounded-xl bg-vault text-sm font-bold text-white"
+                    >
+                      <Plus className="h-4 w-4" />
+                      Buat Dompet
+                    </button>
+                  )}
+                </div>
+              ) : (
+                <>
+                  <Select
+                    value={walletId}
+                    onValueChange={(v) => {
+                      pickSourceWallet(v);
+                      clearError("wallet");
+                    }}
+                  >
+                    <SelectTrigger
+                      id="tx-wallet"
+                      className="w-full min-h-[44px]"
+                      aria-invalid={!!errors.wallet || undefined}
+                      aria-describedby={errors.wallet ? "tx-wallet-error" : undefined}
+                    >
+                      <SelectValue placeholder="Pilih dompet" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {wallets.map((w) => {
+                        const Icon = WALLET_TYPE_ICON[w.type] ?? Banknote;
+                        return (
+                          <SelectItem key={w.id} value={w.id}>
+                            <span className="flex min-w-0 items-center gap-2">
+                              <Icon className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
+                              {/* Audit teks 2026-12: nama dompet membungkus di dropdown. */}
+                              <span className="break-words leading-snug">{w.name}</span>
+                            </span>
+                          </SelectItem>
+                        );
+                      })}
+                    </SelectContent>
+                  </Select>
+                </>
+              )}
               <FieldError id="tx-wallet-error" message={errors.wallet} />
             </div>
             {type === "transfer" && (
