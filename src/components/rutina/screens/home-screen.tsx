@@ -55,7 +55,6 @@ import {
   MiniBars,
   NEUTRAL,
   SAGE,
-  SAGE_DEEP,
   Sparkline,
 } from "@/components/rutina/charts";
 import type { HomePayload, Habit } from "@/types/rutina";
@@ -76,6 +75,22 @@ const XP_PER_LEVEL = 500;
 // "Lihat semua (X)" — mission ring & hitungan selesai tetap pakai data penuh.
 const AGENDA_PREVIEW_TOTAL = 6;
 const AGENDA_PREVIEW_PER_GROUP = 3;
+
+/**
+ * Predikat tunggal "misi selesai" — dipakai bersama oleh hitungan selesai
+ * hero, ring misi, dan baris agenda. Satu definisi agar ketiganya tidak
+ * bisa saling mendahului (mis. selisih perlakuan `unitTarget` null vs 0)
+ * — audit visual 3.0: konsistensi kejujuran data lintas tile.
+ */
+function isMissionDone(
+  habit: { unitTarget: number | null },
+  log: { status?: string; value?: number | null } | null
+): boolean {
+  return (
+    log?.status === "done" ||
+    (habit.unitTarget !== null && (log?.value ?? 0) >= (habit.unitTarget ?? Infinity))
+  );
+}
 
 // Stempel milestone streak (spec editorial C): mark progress nyata dari
 // d.streak.current — 3/7/14/30 hari. Semua angka berasal dari data.
@@ -346,10 +361,7 @@ export default function HomeScreen() {
   // Log milik hari ini (payload server menyertakan `log` untuk tanggal diminta)
   const dayLogOf = (a: (typeof agenda)[number]) =>
     a.habit.logs?.find((l) => l.date === d.today) ?? null;
-  const doneForSelected = agenda.filter((a) => {
-    const dayLog = dayLogOf(a);
-    return dayLog?.status === "done" || (a.habit.unitTarget && (dayLog?.value ?? 0) >= a.habit.unitTarget);
-  }).length;
+  const doneForSelected = agenda.filter((a) => isMissionDone(a.habit, dayLogOf(a))).length;
 
   const grouped: Record<string, typeof agenda> = { morning: [], afternoon: [], evening: [], anytime: [] };
   agenda.forEach((a) => grouped[a.habit.timeOfDay]?.push(a));
@@ -376,15 +388,23 @@ export default function HomeScreen() {
     .filter((group) => group.items.length > 0);
 
   const HighlightIcon = d.highlight ? HIGHLIGHT_ICON[d.highlight.icon] ?? Flame : Flame;
+  // Sorotan: emas penuh HANYA untuk momen rayakan (bonus/streak) — §1a gold
+  // = achievement/milestone SAJA. Anggaran (peringatan) & sasaran (tujuan)
+  // pakai kartu netral dengan aksen semantik masing-masing (clay = risiko,
+  // vault = uang) — kartu peringatan tak boleh terlihat seperti selebrasi,
+  // dan tak boleh menyaingi LivingGarden sebagai focal point.
+  const highlightCelebrate = d.highlight?.kind === "bonus" || d.highlight?.kind === "streak";
+  const highlightChip = highlightCelebrate
+    ? "bg-white/20 text-white"
+    : d.highlight?.kind === "budget"
+      ? "bg-clay-soft text-clay-deep"
+      : "bg-vault-soft text-vault-deep";
 
   // Misi berikutnya untuk Daily Focus Hero: item agenda pertama (urutan
   // Pagi→Siang→Malam→Kapan saja) yang belum selesai menurut log hari ini.
   // Daftar agenda kecil (≤ belasan item) — pencarian linear per render murah;
   // useMemo tidak perlu (menghindari deps dayLogOf yang re-created tiap render).
-  const isNextMissionDone = (a: (typeof agenda)[number]) => {
-    const lg = dayLogOf(a);
-    return lg?.status === "done" || (a.habit.unitTarget !== null && (lg?.value ?? 0) >= a.habit.unitTarget);
-  };
+  const isNextMissionDone = (a: (typeof agenda)[number]) => isMissionDone(a.habit, dayLogOf(a));
   let nextMission: { habit: Habit; timeLabel: string } | null = null;
   for (const g of groupLabels) {
     const candidate = (grouped[g.key] ?? []).find((a) => !isNextMissionDone(a));
@@ -623,7 +643,11 @@ export default function HomeScreen() {
                   const next = STREAK_STAMPS.find((m) => d.streak.current < m);
                   return next ? (
                     <>
-                      <span className="whitespace-nowrap">menuju stempel {next} hari</span>
+                      {/* Dua kelompok nowrap pendek — satu nowrap panjang
+                          (\"menuju stempel N hari\" ±121px) luber keluar tile
+                          tersempit di 320px (audit visual 3.0 P2). */}
+                      <span className="whitespace-nowrap">menuju</span>{" "}
+                      <span className="whitespace-nowrap">stempel {next} hari</span>
                       {" · "}
                       <span className="whitespace-nowrap">{next - d.streak.current} lagi</span>
                     </>
@@ -655,7 +679,7 @@ export default function HomeScreen() {
           {/* Level — tile 1×1 interaktif */}
           <button
             onClick={() => setPage("stats")}
-            aria-label="Buka statistik level"
+            aria-label={`Level ${d.level} · ${d.xp.toLocaleString("id-ID")} XP — buka Statistik`}
             className="press bento-tile bg-card rounded-xl border border-border/70 shadow-soft p-3.5 text-left flex flex-col justify-between gap-2"
           >
             <p className="text-[11px] font-bold uppercase tracking-wide text-muted-foreground">
@@ -665,7 +689,7 @@ export default function HomeScreen() {
               <p className="text-fluid-stat font-extrabold tabular">
                 {d.xp.toLocaleString("id-ID")} <span className="text-xs font-bold text-muted-foreground">XP</span>
               </p>
-              <MetricBar value={d.levelProgress * 100} max={100} height={7} className="mt-2" />
+              <MetricBar value={d.levelProgress * 100} max={100} height={7} className="mt-2" label="Progres Level" />
               <p className="text-[11px] text-muted-foreground mt-1 tabular">
                 <span className="font-bold text-primary">{xpToNextLevel.toLocaleString("id-ID")} XP</span> ke Level{" "}
                 {d.level + 1}
@@ -681,7 +705,7 @@ export default function HomeScreen() {
               di bawah saldo (aksen satu, ReceiptDoodle aria-hidden). */}
           <button
             onClick={() => setPage("finance")}
-            aria-label="Buka keuangan"
+            aria-label={`Saldo ${statsQuery.data ? formatRupiah(statsQuery.data.finance.netBalance, { compact: true }) : "—"} — buka Keuangan`}
             className="press bento-tile col-span-2 bg-card rounded-xl border border-border/70 shadow-soft p-3.5 text-left relative overflow-hidden"
           >
             <ReceiptDoodle className="pointer-events-none absolute right-3 top-2 h-12 w-auto opacity-70" />
@@ -880,22 +904,39 @@ export default function HomeScreen() {
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.3, ease: [0.22, 1, 0.36, 1] }}
         >
-          <div className="relative overflow-hidden rounded-xl bg-gold text-white dark:text-gold-soft p-4 shadow-lift">
+          <div
+            className={cn(
+              "relative overflow-hidden rounded-xl p-4",
+              highlightCelebrate
+                ? "bg-gold text-white shadow-lift"
+                : "bg-card border border-border/70 shadow-soft"
+            )}
+          >
             <div className="flex items-start gap-3 relative">
-              <span className="h-10 w-10 rounded-xl bg-white/20 flex items-center justify-center shrink-0">
+              <span className={cn("h-10 w-10 rounded-xl flex items-center justify-center shrink-0", highlightChip)}>
                 <HighlightIcon className="h-5 w-5" />
               </span>
               <div className="min-w-0">
-                <p className="text-xs font-bold uppercase tracking-widest text-white/95 dark:text-gold-soft/80">Sorotan Hari Ini</p>
-                <p className="font-bold leading-snug mt-0.5 line-clamp-2 break-words">{d.highlight.title}</p>
-                <p className="text-xs text-white/95 dark:text-gold-soft/90 mt-1 leading-relaxed line-clamp-3">{d.highlight.description}</p>
+                {/* h2 — navigasi per-heading harus menemukan bagian ini juga
+                    (audit visual 3.0 P2: label jangan <p>). */}
+                <h2 className={cn("text-xs font-bold uppercase tracking-widest", highlightCelebrate ? "text-white/95" : "text-muted-foreground")}>
+                  Sorotan Hari Ini
+                </h2>
+                <p className={cn("font-bold leading-snug mt-0.5 line-clamp-2 break-words", !highlightCelebrate && "text-foreground")}>
+                  {d.highlight.title}
+                </p>
+                <p className={cn("text-xs mt-1 leading-relaxed line-clamp-3", highlightCelebrate ? "text-white/95" : "text-muted-foreground")}>
+                  {d.highlight.description}
+                </p>
               </div>
             </div>
             {d.highlight.kind === "budget" && topBudget && (
               // Radius konsentris: sudut bawah tile flush di dasar hero
               // (rounded-xl 18px, gap p-4 16px, tanpa border) → 18−16 = 2px;
               // sudut atas bebas (di tengah kartu, bukan di bawah arc host).
-              <div className="relative mt-3 rounded-xl r-inner-b [--r-outer:var(--radius-xl)] [--r-gap:calc(var(--spacing)*4)] bg-card p-3 shadow-soft">
+              // bg-secondary/60 (bukan bg-card): kartu induk sudah netral —
+              // panel dalam flat tanpa bayangan ganda.
+              <div className="relative mt-3 rounded-xl r-inner-b [--r-outer:var(--radius-xl)] [--r-gap:calc(var(--spacing)*4)] bg-secondary/60 p-3">
                 <div className="flex items-center justify-between gap-2">
                   {/* Nama kategori anggaran dinamis — membungkus alih-alih ellipsis;
                       persentase tetap kanan dan selalu terlihat. */}
@@ -906,7 +947,13 @@ export default function HomeScreen() {
                     {Math.round(((topBudget.spent ?? 0) / topBudget.monthlyLimit) * 100)}%
                   </span>
                 </div>
-                <MetricBar value={topBudget.spent ?? 0} max={topBudget.monthlyLimit} height={8} className="mt-2" />
+                <MetricBar
+                  value={topBudget.spent ?? 0}
+                  max={topBudget.monthlyLimit}
+                  height={8}
+                  className="mt-2"
+                  label={`Anggaran ${topBudget.category}`}
+                />
                 <p className="text-xs text-muted-foreground mt-1.5 tabular">
                   {formatRupiah(topBudget.spent ?? 0)} dari {formatRupiah(topBudget.monthlyLimit)} limit bulanan
                 </p>
@@ -1038,7 +1085,7 @@ export default function HomeScreen() {
                 <span className="text-xs font-bold text-studio-deep uppercase">Latihan</span>
                 {workoutDelta !== null && <DeltaBadge delta={workoutDelta} />}
               </div>
-              <p className="text-xl font-bold tabular text-studio-deep mt-1">{d.weekRecap.workouts} sesi</p>
+              <p className="text-fluid-stat font-extrabold tabular text-studio-deep mt-1">{d.weekRecap.workouts} <span className="text-sm">sesi</span></p>
               <p className="text-xs text-muted-foreground mt-0.5">minggu berjalan</p>
               {statsQuery.data && statsQuery.data.fitness.weeklyWorkouts.some((w) => w.sessions > 0) && (
                 <div className="mt-1.5">
@@ -1046,7 +1093,7 @@ export default function HomeScreen() {
                     data={statsQuery.data.fitness.weeklyWorkouts.map((w) => ({ label: w.label, value: w.sessions }))}
                     height={24}
                     showLabels={false}
-                    color={SAGE_DEEP}
+                    color="var(--chart-2)"
                     highlightIndex={statsQuery.data.fitness.weeklyWorkouts.length - 1}
                   />
                 </div>
@@ -1085,9 +1132,9 @@ export default function HomeScreen() {
             {/* Bookmark daun menandai halaman refleksi (keluarga visual Jurnal,
                 aksen kecil aria-hidden — tidak bersaing dengan teks kutipan). */}
             <LeafBookmark className="absolute left-3 top-1.5 h-8 w-auto -rotate-2" />
-            <p className="text-xs font-bold uppercase tracking-widest text-writer-deep/85 mb-1 pl-5">
+            <h2 className="text-xs font-bold uppercase tracking-widest text-writer-deep/85 mb-1 pl-5">
               Refleksi hari ini
-            </p>
+            </h2>
             <p className="break-words font-script text-xl leading-snug text-writer-deep">
               “{d.quote.text}”
             </p>
@@ -1111,7 +1158,7 @@ export default function HomeScreen() {
         <SectionCard title="Lintas Modul" icon={<CircleCheck className="h-4 w-4 text-foreground" />}>
           <div className="rounded-xl bg-vault-soft p-3">
             <div className="flex items-center gap-3">
-              <span className="h-9 w-9 rounded-lg bg-white/60 flex items-center justify-center shrink-0">
+              <span className="h-9 w-9 rounded-lg bg-card flex items-center justify-center shrink-0">
                 <Wallet className="h-5 w-5 text-vault-deep" />
               </span>
               <div className="min-w-0">
@@ -1231,8 +1278,7 @@ const AgendaRow = React.memo(function AgendaRow({
     className: cn("h-5 w-5", habitColor(habit.color).deep),
   });
   const color = habitColor(habit.color);
-  const done =
-    log?.status === "done" || (habit.unitTarget !== null && (log?.value ?? 0) >= (habit.unitTarget ?? Infinity));
+  const done = isMissionDone(habit, log);
   const isMeasured = habit.unitTarget !== null;
 
   // motion rule check-pop (ux #119): aksen pop sekali per aksi sukses — check
@@ -1341,7 +1387,7 @@ function HomeSkeleton() {
         <div className="mt-4 grid grid-cols-2 gap-2.5">
           {/* Hero lebih tinggi: kolom tanaman + kolom pesan (mirror layout
               hero baru — anti layout-shift saat konten tiba). */}
-          <div className="col-span-2 flex h-44 items-center gap-4 rounded-xl bg-secondary skeleton-shimmer p-4">
+          <div className="col-span-2 flex h-48 items-center gap-4 rounded-xl bg-secondary skeleton-shimmer p-4">
             <div className="h-24 w-[104px] shrink-0 rounded-lg bg-secondary/70 skeleton-shimmer" />
             <div className="flex-1 space-y-2">
               <div className="h-4 w-3/4 rounded bg-secondary/70 skeleton-shimmer" />
@@ -1351,7 +1397,7 @@ function HomeSkeleton() {
           </div>
           <div className="h-32 rounded-xl bg-secondary skeleton-shimmer" />
           <div className="h-32 rounded-xl bg-secondary skeleton-shimmer" />
-          <div className="col-span-2 h-20 rounded-xl bg-secondary skeleton-shimmer" />
+          <div className="col-span-2 h-28 rounded-xl bg-secondary skeleton-shimmer" />
         </div>
       </div>
       {/* Kartu agenda: judul + 3 baris */}
