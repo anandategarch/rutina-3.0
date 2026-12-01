@@ -540,10 +540,6 @@ export function RutinaApp() {
   const overlayOpen = overlayQuickAction !== null || overlayHubOpen || searchOpen;
   const overlayWasOpenRef = React.useRef(false);
   const overlayPopClosingRef = React.useRef(false);
-  const overlayPageRef = React.useRef(page);
-  React.useEffect(() => {
-    overlayPageRef.current = page;
-  }, [page]);
 
   React.useEffect(() => {
     const was = overlayWasOpenRef.current;
@@ -555,22 +551,32 @@ export function RutinaApp() {
         history.pushState({ rutinaOverlay: true }, "");
       }
     } else if (!overlayOpen && was) {
-      // Ditutup via UI (bukan tombol Back): rapikan entri overlay menjadi
-      // entri halaman biasa agar Back berikutnya kembali ke layar sebelumnya.
-      if (!overlayPopClosingRef.current && state && state.rutinaOverlay) {
-        history.replaceState(
-          null,
-          "",
-          PAGE_HASH[overlayPageRef.current] || window.location.pathname
-        );
+      if (state && state.rutinaOverlay) {
+        if (overlayPopClosingRef.current) {
+          // Ditutup oleh tombol Back — entri sudah dikonsumsi browser, tidak
+          // ada yang perlu dirapikan.
+          overlayPopClosingRef.current = false;
+        } else {
+          // Ditutup via UI (X / geser / Esc): konsumsi entri overlay dengan
+          // history.back() lalu supresi popstate-nya — tanpa langkah back
+          // mati, tanpa race replaceState. Jarak antar aksi pengguna
+          // (tutup lalu buka lagi) selalu lebih lambat dari satu frame,
+          // sehingga aman dari kondisi balapan.
+          overlayPopClosingRef.current = true;
+          history.back();
+        }
       }
-      overlayPopClosingRef.current = false;
     }
   }, [overlayOpen]);
 
   React.useEffect(() => {
     const onPop = () => {
       const s = useRutinaStore.getState();
+      // Konsumsi flag supresi dari history.back() penutupan via UI — popstate
+      // ini hanya membersihkan entri, bukan perintah menutup overlay.
+      const suppressOnly = overlayPopClosingRef.current;
+      overlayPopClosingRef.current = false;
+      if (suppressOnly) return;
       // Prioritas sesuai tumpukan visual: sheet aksi cepat paling atas,
       // lalu pencarian, lalu hub tindakan cepat.
       if (s.quickAction) {
