@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { withIdempotency } from "@/lib/rutina/idempotency";
 import { db } from "@/lib/rutina/server";
 import { withDbRetry } from "@/lib/rutina/db-retry";
 
@@ -15,7 +16,13 @@ export const dynamic = "force-dynamic";
  * agar konsisten dengan data yang baru dikosongkan.
  */
 
+// FIX timeout simpan: reset destruktif — retry dengan key sama membalas hasil
+// cache (status reset pertama), tidak menghapus ulang data yang baru dibuat.
 export async function POST(req: Request) {
+  return withIdempotency(req, () => POST_impl(req));
+}
+
+async function POST_impl(req: Request) {
   try {
     const body = await req.json().catch(() => null);
     if (!body || typeof body !== "object" || body.confirm !== "RESET RUTINA") {

@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { withIdempotency } from "@/lib/rutina/idempotency";
 import { db } from "@/lib/db";
 import { isValidDateStr } from "@/lib/rutina/format";
 
@@ -21,7 +22,12 @@ export async function GET() {
   }
 }
 
+// FIX timeout simpan: tujuan tabungan tidak idempotent — bungkus idempotency.
 export async function POST(req: Request) {
+  return withIdempotency(req, () => POST_impl(req));
+}
+
+async function POST_impl(req: Request) {
   try {
     const body = await req.json().catch(() => ({}));
 

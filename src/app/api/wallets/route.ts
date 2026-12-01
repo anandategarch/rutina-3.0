@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { withIdempotency } from "@/lib/rutina/idempotency";
 import { db } from "@/lib/db";
 
 export const dynamic = "force-dynamic";
@@ -60,7 +61,13 @@ export async function GET() {
   }
 }
 
+// FIX timeout simpan: dompet tidak idempotent — bungkus idempotency agar
+// auto-retry client aman (tanpa dompet ganda).
 export async function POST(req: Request) {
+  return withIdempotency(req, () => POST_impl(req));
+}
+
+async function POST_impl(req: Request) {
   try {
     const body = await req.json().catch(() => ({}));
     const name = typeof body.name === "string" ? body.name.trim() : "";

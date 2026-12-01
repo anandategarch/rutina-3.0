@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { withIdempotency } from "@/lib/rutina/idempotency";
 import { db, computeHabitStreaks, computeStreaks } from "@/lib/rutina/server";
 import { ensureSchemaReady } from "@/lib/rutina/boot";
 import { withDbRetry } from "@/lib/rutina/db-retry";
@@ -122,7 +123,13 @@ export async function GET() {
  * Buat habit baru dari body JSON.
  * Response: { habit }
  */
+// FIX timeout simpan: buat habit tidak idempotent — bungkus idempotency agar
+// auto-retry client aman (tanpa habit ganda).
 export async function POST(req: Request) {
+  return withIdempotency(req, () => POST_impl(req));
+}
+
+async function POST_impl(req: Request) {
   try {
     const body = await req.json().catch(() => null);
     if (!body || typeof body !== "object") {

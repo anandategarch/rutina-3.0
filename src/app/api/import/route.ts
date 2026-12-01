@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { withIdempotency } from "@/lib/rutina/idempotency";
 import { db } from "@/lib/rutina/server";
 import { isValidDateStr, isValidTimeStr } from "@/lib/rutina/format";
 import { ensureAchievementCatalog } from "@/lib/rutina/catalog-ensure";
@@ -288,7 +289,13 @@ function findDupId(rows: { id: unknown }[], label: string): string | null {
  * agar relasi tetap utuh. Payload divalidasi dulu: duplikat → 400, baris tidak valid
  * dibuang dan dihitung, FK-violating rows dibuang & dihitung (bukan hard 400).
  */
+// FIX timeout simpan: impor massal tidak idempotent — retry dengan key sama
+// membalas hasil cache, tidak menimpa data dua kali.
 export async function POST(req: Request) {
+  return withIdempotency(req, () => POST_impl(req));
+}
+
+async function POST_impl(req: Request) {
   try {
     // (audit B1-Medium, diperbarui audit G) cek same-origin lokal dihapus —
     // gate CSRF kini di src/proxy.ts (konvensi Next.js 16), ditambah gerbang

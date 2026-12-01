@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { withIdempotency } from "@/lib/rutina/idempotency";
 import { db } from "@/lib/db";
 import { jakartaToday } from "@/lib/rutina/format";
 import { withDbRetry } from "@/lib/rutina/db-retry";
@@ -40,7 +41,13 @@ function computeBalance(
  * - selisih negatif → expense "penyesuaian" (kas lebih sedikit dari catatan)
  * Selisih nol → tidak ada transaksi, reconciled: false.
  */
+// FIX timeout simpan: rekonsiliasi membuat transaksi penyesuaian — retry buta
+// menggandakan penyesuaian saldo. Bungkus idempotency (replay key sama).
 export async function POST(req: Request, { params }: { params: Promise<{ id: string }> }) {
+  return withIdempotency(req, () => POST_impl(req, params));
+}
+
+async function POST_impl(req: Request, params: Promise<{ id: string }>) {
   try {
     const { id } = await params;
     const body = await req.json().catch(() => null);

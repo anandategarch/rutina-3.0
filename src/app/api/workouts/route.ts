@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { withIdempotency } from "@/lib/rutina/idempotency";
 import { db } from "@/lib/rutina/server";
 import { jakartaToday, isValidDateStr } from "@/lib/rutina/format";
 
@@ -33,7 +34,13 @@ export async function GET() {
 }
 
 // POST /api/workouts — buat sesi latihan baru (validasi type & durationMin)
+// FIX timeout simpan: workout tidak idempotent — bungkus idempotency agar
+// auto-retry client aman (tanpa sesi ganda).
 export async function POST(req: Request) {
+  return withIdempotency(req, () => POST_impl(req));
+}
+
+async function POST_impl(req: Request) {
   try {
     const body = await req.json().catch(() => ({}));
 

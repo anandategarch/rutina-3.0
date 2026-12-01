@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { withIdempotency } from "@/lib/rutina/idempotency";
 import { Prisma } from "@prisma/client";
 import { db } from "@/lib/rutina/server";
 import { addDays, dayOfWeek, jakartaToday, isValidDateStr } from "@/lib/rutina/format";
@@ -25,7 +26,13 @@ const SHIELD_LIMIT_PER_WINDOW = 1;
  * - belum berpelindung
  * - kuota 1 per 7 hari berjalan belum habis
  */
+// FIX timeout simpan: Rumah Kaca berkota 1x/7hari — retry buta bisa memboroskan
+// kuota atau gagal 409. Bungkus idempotency (replay key sama = hasil cache).
 export async function POST(req: Request, { params }: { params: Promise<{ id: string }> }) {
+  return withIdempotency(req, () => POST_impl(req, params));
+}
+
+async function POST_impl(req: Request, params: Promise<{ id: string }>) {
   try {
     const { id } = await params;
     const body = await req.json().catch(() => null);

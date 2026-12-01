@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { withIdempotency } from "@/lib/rutina/idempotency";
 import { db } from "@/lib/rutina/server";
 
 export const dynamic = "force-dynamic";
@@ -34,7 +35,12 @@ export async function GET() {
  * POST /api/journal { title?, content (wajib), folder?, mood?, pinned? }
  * Membuat entri jurnal baru dengan wordCount otomatis.
  */
+// FIX timeout simpan: catatan harian tidak idempotent — bungkus idempotency.
 export async function POST(req: Request) {
+  return withIdempotency(req, () => POST_impl(req));
+}
+
+async function POST_impl(req: Request) {
   try {
     const body = await req.json().catch(() => null);
     if (!body || typeof body !== "object") {

@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { withIdempotency } from "@/lib/rutina/idempotency";
 import { Prisma } from "@prisma/client";
 import { db } from "@/lib/db";
 import { ensureFinCategoryCatalog } from "@/lib/rutina/catalog-ensure";
@@ -33,7 +34,12 @@ export async function GET() {
   }
 }
 
+// FIX timeout simpan: kategori buatan tidak idempotent — bungkus idempotency.
 export async function POST(req: Request) {
+  return withIdempotency(req, () => POST_impl(req));
+}
+
+async function POST_impl(req: Request) {
   try {
     const body = await req.json().catch(() => ({}));
 

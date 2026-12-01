@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { withIdempotency } from "@/lib/rutina/idempotency";
 import { Prisma } from "@prisma/client";
 import { db } from "@/lib/db";
 import { isValidDateStr } from "@/lib/rutina/format";
@@ -10,7 +11,13 @@ const round2 = (n: number) => Math.round(n * 100) / 100;
 
 /** PATCH: dipakai untuk kontribusi dana (kirim `contribution` — increment atomik, aman race),
  *  ubah dana langsung (currentAmount), nama/target/deadline. */
+// FIX timeout simpan: kontribusi dana adalah DELTA — retry buta menggandakan
+// penambahan. Bungkus idempotency (replay key sama = hasil cache).
 export async function PATCH(req: Request, { params }: { params: Promise<{ id: string }> }) {
+  return withIdempotency(req, () => PATCH_impl(req, params));
+}
+
+async function PATCH_impl(req: Request, params: Promise<{ id: string }>) {
   try {
     const { id } = await params;
     const body = await req.json().catch(() => ({}));
