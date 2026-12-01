@@ -1388,7 +1388,16 @@ function HabitCard({
   return (
     // react-performance #26: content-visibility melompati render baris di luar
     // viewport saat daftar diperluas (pola yang sama dengan daftar jurnal)
-    <div className="rounded-xl border border-border/70 bg-card p-3 [content-visibility:auto] [contain-intrinsic-size:auto_76px]">
+    // Botanical Habit Journal: baris TINT tanpa border — bukan kartu bersarang
+    // (ban craft-floor). Kebiasaan yang selesai hari ini merekam ke tint garden
+    // supaya daftar terbaca sebagai "taman yang menyala"; yang belum dikerjakan
+    // netral dan langsung ketemu mata. Arsip paling pudar.
+    <div
+      className={cn(
+        "rounded-xl p-3 [content-visibility:auto] [contain-intrinsic-size:auto_76px]",
+        habit.archived ? "bg-secondary/30" : done ? "bg-garden-soft/60" : "bg-secondary/50"
+      )}
+    >
       <div className="flex items-center gap-2">
         <button
           onClick={onOpen}
@@ -1432,6 +1441,17 @@ function HabitCard({
               <span className="inline-flex items-center gap-1">
                 <Flame className="h-3 w-3 text-gold" />
                 <span className="tabular">{streak}</span> hari
+                {/* Penanda tahap tumbuh per kebiasaan — dari streak nyata
+                    (7=Sprout, 14=Leaf, 30=Flower2), dekoratif: makna tetap
+                    dibawa angka streak yang sudah terbaca. */}
+                {streak >= 7 && (
+                  <span aria-hidden="true" className="inline-flex">
+                    {(() => {
+                      const Mark = streak >= 30 ? Flower2 : streak >= 14 ? Leaf : Sprout;
+                      return <Mark className="h-3 w-3 text-garden" strokeWidth={2} />;
+                    })()}
+                  </span>
+                )}
               </span>
               <span className="inline-flex items-center gap-1 tabular">
                 <CalendarCheck className="h-3 w-3" />
