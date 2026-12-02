@@ -191,6 +191,14 @@ export interface AchievementItem {
   unlockedAt: string | null;
 }
 
+/** Piala yang BARU terbuka pada payload ini (evaluator server, docs/DESIGN.md §6 piala#0). */
+export interface NewlyUnlockedTrophy {
+  key: string;
+  title: string;
+  description: string;
+  icon: string;
+}
+
 export interface QuoteItem {
   id: string;
   text: string;
@@ -257,6 +265,8 @@ export interface StatsPayload {
   }[];
   mood14d: { date: string; mood: number | null; energy: number | null }[];
   achievements: AchievementItem[];
+  /** Piala yang baru saja terbuka saat payload ini dihitung (opsional — hanya muncul bila ada). */
+  newlyUnlocked?: NewlyUnlockedTrophy[];
   insights: string[];
 }
 
@@ -290,6 +300,8 @@ export interface HomePayload {
   journalDraftHint: JournalEntry | null;
   /** Ritual "Tutup Hari" — hanya untuk hari ini WIB (null untuk tanggal lampau). */
   dayClose: DayClose | null;
+  /** Piala yang baru saja terbuka saat payload ini dihitung (opsional — hanya muncul bila ada). */
+  newlyUnlocked?: NewlyUnlockedTrophy[];
 }
 
 export interface DayClose {

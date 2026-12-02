@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { getXpData, computeStreaks, db } from "@/lib/rutina/server";
 import { getProfile, ensureSchemaReady, ensureQuoteCatalog } from "@/lib/rutina/boot";
+import { evaluateAchievements } from "@/lib/rutina/achievements-eval";
 import { withDbRetry } from "@/lib/rutina/db-retry";
 import { observeApi } from "@/lib/rutina/obs";
 import {
@@ -204,6 +205,13 @@ export async function GET(req: Request) {
       const dayCloseCounts =
         dayCloseCountsR.status === "fulfilled" ? dayCloseCountsR.value : null;
 
+      // ============ Piala: evaluator (backlog §6 piala#0) ============
+      // Best-effort & hanya untuk tanggal hari ini WIB (membuka piala untuk
+      // "hari lampau" yang diminta ?date= salah semantik — milestone dihitung
+      // saat pengguna benar-benar berada di hari itu). Evaluator menelan
+      // kegagalannya sendiri (return []) dan menulis idempoten.
+      const newlyUnlocked = reqDate === todayStr ? await evaluateAchievements() : [];
+
       // ============ Sorotan Hari Ini ============
       let highlight: { kind: string; title: string; description: string; icon: string } | null = null;
       if (missions.total > 0 && missions.done === missions.total) {
@@ -317,6 +325,9 @@ export async function GET(req: Request) {
         quote,
         journalDraftHint,
         dayClose,
+        // Piala yang BARU terbuka pada payload ini (kosong/tak ada = tidak ada yang baru);
+        // klien memunculkan stempel SavePop kind "piala" sekali per piala per sesi.
+        ...(newlyUnlocked.length > 0 ? { newlyUnlocked } : {}),
         // Penanda jujur bagian sekunder yang gagal (array kosong di jalur normal).
         ...(degraded.length > 0 ? { degraded } : {}),
       });

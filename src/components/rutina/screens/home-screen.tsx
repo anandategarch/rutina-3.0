@@ -4,6 +4,7 @@ import * as React from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { CountUp } from "@/components/rutina/count-up";
 import { burstCelebration } from "@/components/rutina/celebrate-burst";
+import { announceNewTrophies } from "@/lib/rutina/trophy-announce";
 import { motion } from "framer-motion";
 import {
   Flame,
@@ -204,6 +205,9 @@ export default function HomeScreen() {
     } else if (p.closed === false && closed) {
       void burstCelebration();
     }
+    // 4) Piala baru dari evaluator server — stempel SavePop kind "piala" + burst
+    // (dedup per piala per sesi di trophy-announce, aman dari refetch berulang).
+    announceNewTrophies(payload.newlyUnlocked);
     celebrateRef.current = { missionsDone, streak, closed };
   }, [data]);
 

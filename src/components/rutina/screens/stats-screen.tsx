@@ -37,6 +37,7 @@ import {
 } from "@/components/rutina/charts";
 import { useRutinaStore } from "@/store/rutina";
 import { useOverlayHistory } from "@/lib/rutina/overlay-history";
+import { announceNewTrophies } from "@/lib/rutina/trophy-announce";
 import { rutinaApi } from "@/lib/rutina/api";
 import {
   weekStart,
@@ -172,6 +173,13 @@ function MonthlyTrendCard({ monthly }: { monthly: MonthlyPoint[] }) {
 export default function StatsScreen() {
   const setPage = useRutinaStore((s) => s.setPage);
   const { data, isLoading, isError, error, refetch } = useQuery({ queryKey: ["stats"], queryFn: rutinaApi.stats });
+
+  // Piala baru dari evaluator server — stempel SavePop kind "piala" + burst.
+  // Dedup per piala per sesi di trophy-announce; diletakkan sebelum early-return
+  // (aturan hooks) dan aman saat data masih undefined.
+  React.useEffect(() => {
+    announceNewTrophies((data as StatsPayload | undefined)?.newlyUnlocked);
+  }, [data]);
 
   // audit D-L2: gate error pada !data — refetch latar yang gagal tidak boleh
   // membuang statistik yang sudah tampil (pola sama dengan layar lain).

@@ -24,6 +24,7 @@
  * - download panah unduh  "sudah di tanganmu" — ekspor JSON/CSV
  * - undo     panah putar  "jeda dulu"         — batal check-in
  * - leaf     ranting daun "sudah disesuaikan" — pelepasan pelindung (netral)
+ * - piala    cawan piala  "piala baru"       — prestasi terbuka (evaluator)
  *
  * Perilaku:
  * - Non-blocking: pointer-events-none, auto-tutup ±1,9 dtk (menyusul sheet
@@ -50,7 +51,8 @@ export type SavePopKind =
   | "copy"
   | "download"
   | "undo"
-  | "leaf";
+  | "leaf"
+  | "piala";
 
 type SavePopData = {
   id: number;
@@ -123,6 +125,7 @@ const KIND_SIGN: Record<SavePopKind, string> = {
   download: "sudah di tanganmu",
   undo: "jeda dulu",
   leaf: "sudah disesuaikan",
+  piala: "piala baru",
 };
 
 // ===== Ikon lencana yang digambar sendiri (garis putih, gaya catatan tangan) =====
@@ -252,6 +255,19 @@ function StampIcon({ kind }: { kind: SavePopKind }) {
           <DrawPath d="M5 19.5C8.5 13 13.5 8.5 19.5 6" delay={0.1} />
           <DrawLeaf d="M19.5 6c-4 .4-6.4 2-7.9 4.5 2.5-.5 5.4-1.4 7.9-4.5z" delay={0.22} fill={0.85} />
           <DrawLeaf d="M13.2 11.7c-3-.3-5 .7-6.3 2.5 2.3-.1 4.7-.7 6.3-2.5z" delay={0.34} fill={0.55} />
+        </>
+      )}
+      {kind === "piala" && (
+        <>
+          {/* cawan piala */}
+          <DrawPath d="M7 4.5h10v3.5a5 5 0 01-10 0z" delay={0.1} />
+          {/* gagang kiri & kanan */}
+          <DrawPath d="M7 5.5H4.6a2.4 2.4 0 002.5 3" delay={0.24} />
+          <DrawPath d="M17 5.5h2.4a2.4 2.4 0 01-2.5 3" delay={0.24} />
+          {/* gagang tengah */}
+          <DrawPath d="M12 13.2v3" delay={0.38} />
+          {/* alas */}
+          <DrawPath d="M8.5 19.5h7" delay={0.5} />
         </>
       )}
     </motion.svg>

@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { db, getXpData, computeStreaks } from "@/lib/rutina/server";
 import { ensureSchemaReady, ensureAchievementCatalog } from "@/lib/rutina/boot";
+import { evaluateAchievements } from "@/lib/rutina/achievements-eval";
 import { withDbRetry } from "@/lib/rutina/db-retry";
 import { classifyDbError, observeApi, obsBootEvent } from "@/lib/rutina/obs";
 import {
@@ -92,6 +93,12 @@ export async function GET() {
         db.achievement.findMany(),
         ])
       );
+
+    // ===== Evaluator piala (backlog §6 piala#0) — selalu segar di layar ini =====
+    // Dijalankan SETELAH achievements dibaca: bila ada yang baru terbuka,
+    // daftar piala dibaca ulang agar payload langsung menampilkannya terbuka.
+    const newlyUnlocked = await evaluateAchievements();
+    const achievementsFinal = newlyUnlocked.length > 0 ? await db.achievement.findMany() : achievements;
 
     const habitMap = new Map(habits.map((h) => [h.id, h]));
     // audit B2-H1: habit belum dijadwalkan sebelum tanggal dibuatnya (yyyy-MM-dd WIB)
@@ -375,7 +382,8 @@ export async function GET() {
       journal: { entries30d, words30d, moodDistribution },
       activityCalendar,
       mood14d: checkins,
-      achievements,
+      achievements: achievementsFinal,
+      ...(newlyUnlocked.length > 0 ? { newlyUnlocked } : {}),
       insights,
     });
   } catch (e) {
