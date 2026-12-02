@@ -3,6 +3,7 @@
 import * as React from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { AnimatePresence, motion } from "framer-motion";
+import { CountUp } from "@/components/rutina/count-up";
 import {
   Plus,
   Pencil,
@@ -1412,9 +1413,10 @@ export default function FinanceScreen() {
           <div className="relative flex flex-wrap items-start justify-between gap-x-3 gap-y-2">
             <div className="min-w-0">
               <p className="text-xs font-semibold uppercase tracking-wide text-white/95">Total Saldo</p>
-              {/* Nilai uang utama — break-words, tidak pernah ellipsis (data hilang). */}
+              {/* Nilai uang utama — break-words, tidak pernah ellipsis (data hilang).
+                  CountUp: saldo berhitung halus saat refetch/mutasi, bukan berkedip. */}
               <p className="mt-1 min-w-0 break-words text-2xl font-bold tabular leading-tight sm:text-3xl">
-                {formatRupiah(totalBalance)}
+                <CountUp value={totalBalance} format={(v) => formatRupiah(Math.round(v))} />
               </p>
               <p className="mt-1 text-xs text-white/95">{wallets.length} dompet aktif</p>
             </div>

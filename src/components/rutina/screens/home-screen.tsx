@@ -2,6 +2,8 @@
 
 import * as React from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { CountUp } from "@/components/rutina/count-up";
+import { burstCelebration } from "@/components/rutina/celebrate-burst";
 import { motion } from "framer-motion";
 import {
   Flame,
@@ -167,6 +169,43 @@ export default function HomeScreen() {
     // Fokus pindah ke section agar pengguna keyboard ikut diarahkan.
     el.focus({ preventScroll: true });
   }, []);
+
+  // ===== Celebrasi momen besar (burst daun anime.js) — transisi, bukan lampu =====
+  // Hanya menyala saat nilai BERUBAH melewati ambang (bukan saat muat pertama
+  // yang memang sudah di atas ambang): (1) semua misi hari ini tuntas,
+  // (2) stempel streak baru (3/7/14/30) tercapai, (3) Tutup Hari emas.
+  // Nilai sebelumnya hidup di ref — remount layar tidak memicu ulang.
+  const celebrateRef = React.useRef<{ missionsDone: number | null; streak: number | null; closed: boolean | null }>({
+    missionsDone: null,
+    streak: null,
+    closed: null,
+  });
+  React.useEffect(() => {
+    const payload = data as HomePayload | undefined;
+    if (!payload) return;
+    const p = celebrateRef.current;
+    const missionsDone = payload.missions.done;
+    const missionsTotal = payload.missions.total;
+    const streak = payload.streak.current;
+    const closed = !!payload.dayClose?.closed;
+    if (
+      p.missionsDone !== null &&
+      missionsTotal > 0 &&
+      missionsDone >= missionsTotal &&
+      p.missionsDone < missionsTotal
+    ) {
+      void burstCelebration();
+    } else if (
+      p.streak !== null &&
+      streak > p.streak &&
+      STREAK_STAMPS.includes(streak as (typeof STREAK_STAMPS)[number])
+    ) {
+      void burstCelebration();
+    } else if (p.closed === false && closed) {
+      void burstCelebration();
+    }
+    celebrateRef.current = { missionsDone, streak, closed };
+  }, [data]);
 
   // Temuan audit PR#4-C: chip "misi berikutnya" di hero dicari dari agenda
   // PENUH, tapi preview daftar dibatasi kuota (6 item, 3 per kelompok) — chip
@@ -612,7 +651,7 @@ export default function HomeScreen() {
             </div>
             <div className="min-w-0">
               <p className="text-fluid-stat font-extrabold tabular">
-                {d.streak.current} <span className="text-xs font-bold text-muted-foreground">hari</span>
+                <CountUp value={d.streak.current} /> <span className="text-xs font-bold text-muted-foreground">hari</span>
               </p>
               {/* Stempel milestone streak (data nyata d.streak.current — 3/7/14/30
                   hari): mark editorial ala koleksi piala; tercapai = gold + centang,
@@ -691,7 +730,7 @@ export default function HomeScreen() {
             </p>
             <div className="min-w-0">
               <p className="text-fluid-stat font-extrabold tabular">
-                {d.xp.toLocaleString("id-ID")} <span className="text-xs font-bold text-muted-foreground">XP</span>
+                <CountUp value={d.xp} /> <span className="text-xs font-bold text-muted-foreground">XP</span>
               </p>
               <MetricBar value={d.levelProgress * 100} max={100} height={7} className="mt-2" label="Progres Level" />
               <p className="text-[11px] text-muted-foreground mt-1 tabular">
