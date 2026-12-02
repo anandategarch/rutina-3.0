@@ -16,7 +16,7 @@
  */
 
 import * as React from "react";
-import { animate, useReducedMotion } from "framer-motion";
+import { animate, useReducedMotion } from "motion/react";
 
 type CountUpProps = {
   value: number;

@@ -5,7 +5,7 @@ import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { CountUp } from "@/components/rutina/count-up";
 import { burstCelebration } from "@/components/rutina/celebrate-burst";
 import { announceNewTrophies } from "@/lib/rutina/trophy-announce";
-import { motion } from "framer-motion";
+import { motion } from "motion/react";
 import {
   Flame,
   Target,
