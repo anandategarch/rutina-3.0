@@ -56,7 +56,13 @@ export function CountUp({ value, format = defaultFormat, duration = 0.85, classN
   }, [value, reduced]);
 
   return (
-    <span ref={ref} className={className} aria-label={ariaLabel ?? undefined} aria-live="off">
+    // TANPA aria-live (pun atribut "off"): Radix `hideOthers` mengecualikan
+    // SEMUA elemen ber-atribut [aria-live] — termasuk aria-live="off" — dari
+    // penyembunyian modal; satu span seperti itu membuat seluruh cabang leluhur
+    // (app-root) lolos aria-hidden dan konten di belakang drawer/dialog tetap
+    // "hidup" bagi pembaca layar. Nilai final selalu ada di teks awal, jadi
+    // pengumuman eksplisit tidak diperlukan.
+    <span ref={ref} className={className} aria-label={ariaLabel ?? undefined}>
       {format(value)}
     </span>
   );

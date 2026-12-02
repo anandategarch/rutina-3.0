@@ -432,6 +432,58 @@ Keputusan desain yang mengikat (melanjutkan §1a):
 - Streak setelah Rumah Kaca memakai semantik identik server & klien
   (`computeHabitStreaks` + helper klien) — sumber kebenaran tetap server.
 
+## 5a. Lapisan pengalaman profesional (Des 2026, status: active)
+
+Fitur yang menjadikan Rutina terasa seperti aplikasi profesional pada kanal
+keyboard dan momen pencapaian — dikejar setelah permintaan eksplisit pengguna
+("terapkan fitur ala aplikasi profesional + animasi CSS/motion/anime.js").
+Semua keputusan di bawah mengikat dan menghormati identitas Field Notes:
+
+1. **Palet perintah keyboard (Ctrl/Cmd+K)** — `command-palette.tsx`. Navigasi
+   7 layar + aksi cepat pencatatan + serahan kueri ke Pencarian Cepat (TIDAK
+   menduplikasi API cari — QuickSearchSheet tetap satu-satunya pencari data,
+   palet adalah jalur keyboard-first). Chunk lazy saat bukaan pertama (pola
+   sheet lain). Aksesibilitas: role listbox/option + aria-activedescendant,
+   panah/Home/End/Enter, item ≥44px. Footer palet memuat legenda tombol.
+2. **Pintasan keyboard global** — `use-global-shortcuts.ts`: Ctrl/Cmd+K (palet),
+   `?` (daftar pintasan), `n` (Tindakan Cepat), sekuens `g`+`h/b/u/k/j/s/p`
+   (lompat layar). TIDAK aktif saat mengetik di input/textarea maupun saat
+   overlay apa pun terbuka (Radix menangani Esc) — ketikan pengguna tidak
+   pernah "dicuri" pintasan.
+3. **Haptic (Vibration API)** — `haptics.ts`: pola `light` (ketukan 8ms) untuk
+   nav/hub/palet, `success` (stempel dua ketukan) di SavePop. No-op di platform
+   tanpa dukungan (iOS Safari web) — dipasang tanpa kondisi. DILARANG menambah
+   pola/baru tanpa kebutuhan: getar yang sering terasa murahan.
+4. **Angka kunci berhitung (CountUp)** — `count-up.tsx` (framer-motion
+   `animate` pada rAF, tulis DOM langsung). HANYA pada figur utama layar
+   (streak + XP Beranda, Total Saldo Keuangan) — angka sekunder tetap statis
+   agar halaman tidak ramai. Server render tetap nilai final (tanpa hydration
+   mismatch); reduced-motion → nilai final langsung.
+5. **Celebrasi burst (anime.js v5)** — `celebrate-burst.tsx`: semburan 16
+   partikel daun/titik token modul saat transisi besar (semua misi tuntas,
+   stempel streak 3/7/14/30 baru, Tutup Hari emas, piala baru). Transform/
+   opacity saja; reduced-motion dilewati TOTAL; maksimal 1 burst bersamaan;
+   chunk anime.js di-import dinamis hanya saat celebrasi pertama (keputusan
+   exception atas prinsip "bundle stays lean": permintaan eksplisit pengguna
+   + lazy import menjaga jalur startup tetap tanpa anime.js).
+6. **Evaluator piala** (menutup piala#0) — `achievements-eval.ts`: 9 kriteria
+   dari data nyata; tulis idempoten kondisional (`updateMany WHERE unlockedAt
+   IS NULL`); evaluasi PASIF di GET /api/home (hanya hari ini WIB, TTL 30 dtk
+   per proses) dan GET /api/stats (segar) — kompromi GET-menulis dianggap
+   layak karena tulisannya adalah progres pengguna yang idempoten & murah.
+   Piala baru muncul sebagai SavePop kind `piala` (cawan digambar tangan,
+   tanda Caveat "piala baru") + burst, sekali per piala per sesi
+   (`trophy-announce.ts`), baik di Beranda maupun Statistik.
+7. **Undo hapus** — hapus transaksi & catatan jurnal kini dapat diurungkan:
+   toast 7 dtk dengan tombol "Urungkan" membuat ulang data 1:1 dari payload
+   asli; urungkan sukses = SavePop kind `restore` + invalidasi cache yang
+   sama. Habit DELIBERATE tanpa undo: arsip adalah jalur pulih resminya dan
+   hapus habit sudah melewati konfirmasi destruktif.
+8. **Banner offline** — `offline-banner.tsx`: chip kecil di atas bottom-nav
+   saat navigator offline ("Data terakhir yang tersimpan sedang ditampilkan")
+   — kejujuran status untuk offline-cache yang sudah ada; hilang saat online
+   (slide-up AnimatePresence, role=status aria-live polite).
+
 ## 6. Backlog prioritas (temuan audit yang belum diperbaiki)
 
 Sudah selesai dan dikeluarkan dari daftar: buang-perubahan konfirmasi (#2 lama —
@@ -465,13 +517,10 @@ Sisa backlog (urutan prioritas):
 2. **ux#52 / nextjs#38** — analisis ukuran bundel (`@next/bundle-analyzer`).
 3. **nextjs#51 (lanjutan)** — CSP dengan nonce per-request via middleware (menghapus
    `'unsafe-inline'`).
-4. **piala#0 (temuan audit Des 2026)** — Koleksi Piala di Statistik selalu 0/9:
-   tidak ada satu pun jalur kode yang menulis `unlockedAt` selain reset/import
-   (`rg -n unlockedAt src` → hanya danger/reset, import, catalog-ensure).
-   Katalog dan stempel visual sudah siap; yang hilang adalah evaluator kriteria
-   (mis. "Langkah Pertama" = habit pertama dibuat, "streak-7" = runtun 7 hari).
-   Menyusun evaluator adalah keputusan bisnis baru, jadi dicatat di sini dulu,
-   bukan dikerjakan diam-diam dalam audit visual.
+4. ~~**piala#0** — evaluator kriteria piala belum ada~~ **SELESAI Des 2026**
+   (lihat §5a poin 6): `achievements-eval.ts` menulis `unlockedAt` dari 9
+   kriteria data nyata; terverifikasi runtime (habit uji → "Langkah Pertama"
+   terbuka sekali, panggilan ulang idempoten, data uji dibersihkan).
 5. **import/reset galat** — kegagalan impor data & reset masih memakai toast;
    layak naik ke banner inline seperti form lain bila ditemukan membingungkan.
 

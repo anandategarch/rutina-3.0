@@ -23,10 +23,14 @@ import * as React from "react";
 
 /** Status online via navigator + event online/offline (sumber: web standard). */
 function useOnlineStatus(): boolean {
-  const [online, setOnline] = React.useState(() =>
-    typeof navigator === "undefined" ? true : navigator.onLine
-  );
+  // Nilai awal KONSTAN (true) di server & klien — Node 22 punya objek global
+  // `navigator` TANPA onLine (undefined → falsy) sehingga membaca navigator
+  // langsung pada initializer membuat server merender banner dan klien tidak
+  // (hydration mismatch). Koreksi nyata dilakukan di effect setelah mount;
+  // hanya offline-sungguhan yang melihat flash sesaat.
+  const [online, setOnline] = React.useState(true);
   React.useEffect(() => {
+    setOnline(navigator.onLine);
     const up = () => setOnline(true);
     const down = () => setOnline(false);
     window.addEventListener("online", up);
@@ -47,7 +51,10 @@ export function OfflineBanner() {
         <motion.div
           key="offline-banner"
           role="status"
-          aria-live="polite"
+          // role="status" sudah implicitly polite — TANPA atribut aria-live
+          // eksplisit: Radix hideOthers mengecualikan elemen [aria-live] dari
+          // penyembunyian modal, dan banner ini hidup di dalam app-root — satu
+          // atribut begitu akan membuat seluruh app-root lolos aria-hidden.
           initial={{ opacity: 0, y: 14, scale: 0.96 }}
           animate={{ opacity: 1, y: 0, scale: 1 }}
           exit={{ opacity: 0, y: 10, scale: 0.96 }}

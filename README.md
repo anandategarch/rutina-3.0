@@ -11,7 +11,8 @@ Aplikasi personal mobile-first untuk mengelola rutinitas dan perkembangan hidup 
 - **Kebugaran (Performance Studio)** — kardio (lari/jalan/badminton), latihan beban, asupan makanan, check-in harian (mood/energi/tidur), metrik tubuh
 - **Keuangan (The Vault)** — multi-dompet, transaksi (masuk/keluar/transfer), anggaran kategori, target tabungan, **Hari Bolong** (deteksi lupa catat + dampak + catat mundur + rekonsiliasi kas)
 - **Jurnal (Writing Room)** — folder, mood, pin catatan, jumlah kata otomatis
-- **Statistik** — radar kebiasaan, heatmap 90 hari, tren berat, komposisi kategori, achievement & XP
+- **Statistik** — radar kebiasaan, heatmap 90 hari, tren berat, komposisi kategori, achievement & XP; piala terbuka otomatis dari evaluasi data nyata
+- **Pengalaman profesional** — Palet Perintah Ctrl/Cmd+K + pintasan keyboard (`g` lompat layar, `n` hub, `?` daftar), haptic halus di momen kunci, angka kunci berhitung halus, celebrasi daun anime.js saat misi/streak/piala tercapai, **undo hapus** transaksi & catatan, banner status offline
 - **Jaga Catatan** — lapisan anti-lupa lintas modul: dampak terkuantifikasi saat keuangan tidak dicatat, pelindung streak untuk kebiasaan yang bolong karena lupa, dan penutup hari tiga ketukan (misi · kas · refleksi)
 - **Ekspor / Impor** — backup JSON lengkap + ekspor CSV
 - **PWA-ready** — manifest, safe-area iPhone (notch & home indicator), tema terang/gelap

@@ -27,7 +27,8 @@ A calm editorial utility — "Field Notes / Calm Editorial Utility" (see `DESIGN
 
 ## Capabilities and Constraints
 
-- Modules: habit tracking (scheduled, measurable, archivable), fitness (cardio, strength, food intake, body metrics, daily check-ins), personal finance (multi-wallet, income/expense/transfer transactions, category budgets, savings goals), journaling (folders, mood, pinned notes), statistics (habit radar, 90-day heatmap, weight trend, category composition, achievements & XP).
+- Modules: habit tracking (scheduled, measurable, archivable), fitness (cardio, strength, food intake, body metrics, daily check-ins), personal finance (multi-wallet, income/expense/transfer transactions, category budgets, savings goals), journaling (folders, mood, pinned notes), statistics (habit radar, 90-day heatmap, weight trend, category composition, achievements & XP). Trophies unlock automatically from real data via a server-side evaluator (`achievements-eval.ts`).
+- Keyboard-first layer for desktop: command palette (Ctrl/Cmd+K), `g`-jump shortcuts, `n` quick-action hub, `?` help — guarded so typing and open overlays are never hijacked. Deletes of transactions and journal entries are undoable via a 7-second toast action; habit deletion relies on archive + confirmation. While offline, a banner states that the last saved snapshot is shown.
 - Destructive actions (delete habit/wallet/journal, reset data, import-overwrite) always require confirmation; import merges are validated server-side.
 - Theme: light + dark, switchable in Profil, both WCAG AA tested.
 - Constraints: bundle stays lean (no new heavy UI libraries); no new routes outside `/` (SPA by design); timezone math must never use raw UTC dates; schema self-heal exists but must stay fast-pathed (see `docs/PERF-FIRST-LOAD.md`).

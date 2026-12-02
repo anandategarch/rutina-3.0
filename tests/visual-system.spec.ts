@@ -1,5 +1,6 @@
 import { test, expect } from "@playwright/test";
 import { copyFileSync, rmSync } from "node:fs";
+import { createClient } from "@libsql/client";
 import { bootServer, type TestServer } from "./server-helper";
 
 /**
@@ -16,7 +17,11 @@ import { bootServer, type TestServer } from "./server-helper";
  * Prinsip yang ditegakkan di sini:
  *  - Stempel PIALA berbasis data nyata: terbuka = tanggal terformat; terkunci
  *    = deskripsi katalog; jumlah stempel = jumlah item katalog (tidak ada
- *    piala karangan).
+ *    piala karangan). Sejak evaluator piala (docs/DESIGN.md §5a poin 6)
+ *    aktif, status terbuka SELALU mengikuti data — data sampling seed
+ *    memenuhi seluruh 9 kriteria, jadi salinan DB uji ini membersihkan
+ *    CheckIn agar kriteria "30 hari berturut-turut" jujur belum tercapai
+ *    dan ada tepat satu piala terkunci yang bisa diasersi deterministik.
  *  - Aksen dekoratif TIDAK boleh bocor ke accessibility tree (aria-hidden).
  *  - Tidak ada horizontal overflow baru di 320px akibat stempel/aksen.
  *  - Dark mode tetap render (klas .dark — stempel ikut token).
@@ -35,7 +40,16 @@ function copyDb(source: string, dest: string): string {
 let server: TestServer;
 
 test.beforeAll(async () => {
-  server = await bootServer(3160, copyDb("startup-baseline.db", "visual-system.db"));
+  const url = copyDb("startup-baseline.db", "visual-system.db");
+  // Evaluator piala membuka piala dari data nyata — dan seed memenuhi SEMUA
+  // kriteria. Tanpa penyesuaian ini tidak ada satu pun piala terkunci pada
+  // salinan DB, dan asersi "terkunci punya deskripsi" mustahil terpenuhi.
+  // Menghapus CheckIn membuat kriteria checkin-30 (30 hari berturut-turut)
+  // belum tercapai secara JUJUR — evaluator dan UI akan setuju.
+  const client = createClient({ url });
+  await client.execute("DELETE FROM CheckIn");
+  await client.close();
+  server = await bootServer(3160, url);
 });
 
 test.afterAll(async () => {
@@ -44,6 +58,16 @@ test.afterAll(async () => {
 
 test.describe("Skala C — AchievementStamp (Koleksi Piala, data nyata)", () => {
   test("stempel = jumlah katalog; terbuka punya tanggal, terkunci punya deskripsi", async ({ page }) => {
+    // Ambil /api/stats DULU: di sinilah evaluator piala menjalankan unlock
+    // (jendela TTL 30 dtk membuat state server stabil setelah panggilan ini).
+    // Asersi UI kemudian dibandingkan terhadap snapshot ini — bebas race,
+    // karena evaluasi tidak bisa berubah di tengah-tengah render UI.
+    const statsRes = await page.request.get(`${server.url}/api/stats`);
+    const stats = (await statsRes.json()) as {
+      achievements: { unlockedAt: string | null }[];
+    };
+    const apiUnlocked = stats.achievements.filter((a) => a.unlockedAt).length;
+
     await page.goto(`${server.url}/#statistik`);
     await page.getByText(/Koleksi Piala \(/).waitFor({ timeout: 45_000 });
 
@@ -57,7 +81,12 @@ test.describe("Skala C — AchievementStamp (Koleksi Piala, data nyata)", () => 
     const firstDate = (await dates.first().textContent())?.trim() ?? "";
     expect(firstDate).toMatch(/\d{1,2} /); // "2 Nov 2026" — format tanggal ID
 
-    // Terkunci: deskripsi katalog tampil (bukan kosong bisu)
+    // Konsistensi UI ↔ server (evaluator piala): jumlah terbuka di layar HARUS
+    // sama dengan yang dilaporkan /api/stats — sumber kebenaran tetap server.
+    expect(await dates.count()).toBe(apiUnlocked);
+
+    // Terkunci: deskripsi katalog tampil (bukan kosong bisu) — deterministik:
+    // salinan DB uji tanpa CheckIn membuat piala checkin-30 tetap terkunci.
     const descriptions = page.locator('[data-visual="achievement-stamp"] [data-visual="stamp-description"]');
     expect(await descriptions.count()).toBeGreaterThan(0);
   });
