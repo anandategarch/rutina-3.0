@@ -521,8 +521,25 @@ Sisa backlog (urutan prioritas):
    (lihat §5a poin 6): `achievements-eval.ts` menulis `unlockedAt` dari 9
    kriteria data nyata; terverifikasi runtime (habit uji → "Langkah Pertama"
    terbuka sekali, panggilan ulang idempoten, data uji dibersihkan).
-5. **import/reset galat** — kegagalan impor data & reset masih memakai toast;
-   layak naik ke banner inline seperti form lain bila ditemukan membingungkan.
+5. ~~**import/reset galat** — kegagalan impor data & reset masih memakai toast~~
+   **SELESAI Des 2026**: dialog Pulihkan Data & dialog Reset kini memakai
+   `SaveErrorBanner` inline (persis seperti form lain) — dialog TETAP TERBUKA
+   saat gagal, banner persisten sampai percobaan berikutnya dengan tombol
+   "Coba Lagi"; terverifikasi runtime (cadangan JSON kosong → "Cadangan kosong,
+   tidak ada yang dipulihkan" tampil inline, bukan toast).
+
+## 6b. Catatan migrasi animasi — `motion` package (motion.dev)
+
+Des 2026: permintaan eksplisit pengguna — tiga stack animasi: **CSS
+(keyframes/transitions)**, **Motion (paket `motion`, motion.dev)**, dan
+**Anime.js**. Seluruh import `framer-motion` (9 file) dimigrasi ke
+`motion/react` (paket `motion` v14 — kelanjutan resmi framer-motion, API
+identik: `motion`, `AnimatePresence`, `MotionConfig`, `useReducedMotion`);
+dependensi `framer-motion` dihapus dari package.json. Ukuran jalur startup
+tidak berubah (kode pustaka sama), lazy-load anime.js pada celebrasi pertama
+tetap dipertahankan. Terverifikasi runtime: sheet check-in (spring), SavePop
+stempel (AnimatePresence + spring + pathLength), command palette, dan banner
+offline semuanya berfungsi di bawah `motion/react`.
 
 ## 7. Atribusi
 

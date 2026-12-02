@@ -2,7 +2,7 @@
 
 import * as React from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { FieldError } from "@/components/rutina/sheets/field-error";
+import { FieldError, SaveErrorBanner } from "@/components/rutina/sheets/field-error";
 import {
   Moon,
   Languages,
@@ -212,18 +212,19 @@ export default function ProfileScreen() {
         sub: "Semua catatan kembali dari cadangan",
         tone: "gold",
       });
+      setPendingImport(null);
       setImportConfirmText("");
     },
-    onError: (e: Error) => toast.error(e.message),
+    // Galat pulihkan kini INLINE di dialog (SaveErrorBanner) — tetap terlihat
+    // sampai percobaan berikutnya, bukan toast yang menghilang. Dialog TETAP
+    // TERBUKA saat gagal agar banner bisa dibaca (ux#5).
   });
 
   // Konfirmasi dulu sebelum benar-benar menimpa data dengan berkas pilihan
   const confirmImport = () => {
     // audit B1-A2: hanya lanjut bila frasa konfirmasi persis sama
     if (!pendingImport || importMutation.isPending || importConfirmText !== "PULIHKAN DATA") return;
-    importMutation.mutate(pendingImport, {
-      onSettled: () => setPendingImport(null),
-    });
+    importMutation.mutate(pendingImport);
   };
 
   const resetMutation = useMutation({
@@ -253,7 +254,7 @@ export default function ProfileScreen() {
       setResetStep(1);
       setResetConfirmText("");
     },
-    onError: (e: Error) => toast.error(e.message),
+    // Galat reset kini INLINE di dialog (SaveErrorBanner) — konsisten dengan form.
   });
 
   // ===== Mode gelap =====
@@ -719,6 +720,12 @@ export default function ProfileScreen() {
                 </AlertDialogDescription>
               </AlertDialogHeader>
               {/* audit B1-A1: konfirmasi ketik manual sebelum hapus permanen */}
+              {/* ux#5 (backlog): galat reset inline — persisten sampai percobaan berikutnya */}
+              <SaveErrorBanner
+                error={resetMutation.error}
+                fallback="Gagal menghapus data"
+                onRetry={() => resetMutation.mutate()}
+              />
               <div className="space-y-1.5">
                 <label htmlFor="reset-confirm" className="text-xs font-semibold text-muted-foreground">
                   Ketik RESET RUTINA untuk konfirmasi
@@ -775,6 +782,12 @@ export default function ProfileScreen() {
               File mungkin bukan cadangan Rutina
             </p>
           )}
+          {/* ux#5 (backlog): galat pulihkan inline — persisten sampai percobaan berikutnya */}
+          <SaveErrorBanner
+            error={importMutation.error}
+            fallback="Gagal memulihkan data"
+            onRetry={confirmImport}
+          />
           {/* audit B1-A2: konfirmasi ketik manual sebelum memulihkan */}
           <div className="space-y-1.5">
             <label htmlFor="import-confirm" className="text-xs font-semibold text-muted-foreground">
