@@ -28,6 +28,7 @@ import { useOverlayHistory, QUICK_ACTION_GROUP } from "@/lib/rutina/overlay-hist
 import { ScreenSkeleton } from "@/components/rutina/screen-skeleton";
 import { SavePopLayer } from "@/components/rutina/save-pop";
 import { useGlobalShortcuts } from "@/components/rutina/use-global-shortcuts";
+import { OfflineBanner } from "@/components/rutina/offline-banner";
 import { haptic } from "@/lib/rutina/haptics";
 import SheetSkeleton from "@/components/rutina/sheets/sheet-skeleton";
 import { cn } from "@/lib/utils";
@@ -659,6 +660,8 @@ export function RutinaApp() {
             <MainContent />
           </div>
           <BottomNav />
+          {/* Kejujuran status jaringan — snapshot offline ditandai jelas */}
+          <OfflineBanner />
           <OverlayPages />
           <QuickActionHub />
           {searchUsed && <QuickSearchSheet />}

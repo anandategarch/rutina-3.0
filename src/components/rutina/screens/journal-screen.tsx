@@ -2,6 +2,7 @@
 
 import * as React from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { toast } from "@/lib/rutina/notify";
 import {
   Search,
   Pin,
@@ -944,8 +945,37 @@ function EntrySheet({ entry, onClose }: { entry: JournalEntry | null; onClose: (
       celebrate({ kind: "delete", title: "Catatan dihapus", tone: "writer" });
       setConfirmDelete(false);
       onClose();
+      // Undo hapus catatan: isi asli dibuat ulang 1:1 (judul, isi, folder, mood,
+      // pin). Entri baru memakai createdAt baru — dinyatakan di deskripsi toast
+      // supaya tidak terkesan "tanggal lama" kembali.
+      const snapshot = entry!;
+      toast.info("Catatan dihapus", {
+        description: "Masih bisa dibuat ulang sekejap.",
+        duration: 7000,
+        action: {
+          label: "Urungkan",
+          onClick: () => undoDeleteJournal.mutate(snapshot),
+        },
+      });
     },
     onError: (e: Error) => setSaveError(e.message),
+  });
+
+  const undoDeleteJournal = useMutation({
+    mutationFn: (snapshot: JournalEntry) =>
+      rutinaApi.createJournal({
+        title: snapshot.title,
+        content: snapshot.content,
+        folder: snapshot.folder,
+        mood: snapshot.mood ?? undefined,
+        pinned: snapshot.pinned,
+      }),
+    onSuccess: () => {
+      toast.dismiss();
+      invalidate();
+      celebrate({ kind: "restore", title: "Catatan dikembalikan", sub: "Isi utuh kembali di Ruang Tulis", tone: "writer" });
+    },
+    onError: (e: Error) => toast.error(`Urungkan gagal: ${e.message}`),
   });
 
   // ux#134: tombol Simpan tidak dimatikan berdasarkan validasi — klik dengan

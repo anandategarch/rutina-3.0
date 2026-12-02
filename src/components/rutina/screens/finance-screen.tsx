@@ -480,7 +480,7 @@ const TxRow = React.memo(function TxRow({
 }: {
   t: Transaction;
   deletePending: boolean;
-  onDelete: (id: string) => void;
+  onDelete: (t: Transaction) => void;
   /** audit P2: koreksi transaksi langsung dari daftar (tanpa hapus-buat ulang). */
   onEdit: (t: Transaction) => void;
 }) {
@@ -584,7 +584,7 @@ const TxRow = React.memo(function TxRow({
           <AlertDialogFooter>
             <AlertDialogCancel className="min-h-[44px] rounded-xl">Batal</AlertDialogCancel>
             <AlertDialogAction
-              onClick={() => onDelete(t.id)}
+              onClick={() => onDelete(t)}
               disabled={deletePending}
               className="min-h-[44px] rounded-xl bg-destructive text-white hover:bg-destructive/90"
             >
@@ -813,9 +813,12 @@ export default function FinanceScreen() {
     onError: (e: Error) => setWalletError(e.message),
   });
 
+  // Undo hapus transaksi (pola profesional): hapus tidak lagi tak-terulangkan.
+  // Toast menyediakan tombol "Urungkan" 7 dtk — dibatalkan berarti transaksi
+  // dibuat ulang 1:1 dari payload asli (saldo dompet derived, aman).
   const deleteTx = useMutation({
-    mutationFn: (id: string) => rutinaApi.deleteTransaction(id),
-    onSuccess: () => {
+    mutationFn: (t: Transaction) => rutinaApi.deleteTransaction(t.id),
+    onSuccess: (_res, t) => {
       celebrate({
         kind: "delete",
         title: "Transaksi dihapus",
@@ -827,13 +830,41 @@ export default function FinanceScreen() {
       // menampilkan angka lama sampai user pindah tab (staleTime 15-30 dtk,
       // refetchOnWindowFocus off, layar tetap terpasang).
       invalidateAfterMutation(qc, ["transactions", "wallets", "budgets", "vault-misses"]);
+      toast.info("Transaksi dihapus", {
+        description: "Masih bisa dikembalikan sekejap.",
+        duration: 7000,
+        action: {
+          label: "Urungkan",
+          onClick: () => undoDeleteTx.mutate(t),
+        },
+      });
     },
     onError: (e: Error) => toast.error(e.message),
   });
 
+  const undoDeleteTx = useMutation({
+    mutationFn: (t: Transaction) =>
+      rutinaApi.createTransaction({
+        type: t.type,
+        amount: t.amount,
+        category: t.category,
+        walletId: t.walletId,
+        toWalletId: t.toWalletId ?? undefined,
+        date: t.date,
+        note: t.note ?? undefined,
+        recurring: t.recurring,
+      }),
+    onSuccess: () => {
+      toast.dismiss();
+      celebrate({ kind: "restore", title: "Transaksi dikembalikan", sub: "Tercatat kembali apa adanya", tone: "vault" });
+      invalidateAfterMutation(qc, ["transactions", "wallets", "budgets", "vault-misses"]);
+    },
+    onError: (e: Error) => toast.error(`Urungkan gagal: ${e.message}`),
+  });
+
   // Referensi stabil untuk TxRow yang di-memo (mutate React Query v5 identik antar render)
   const mutateDeleteTx = deleteTx.mutate;
-  const onDeleteTx = React.useCallback((id: string) => mutateDeleteTx(id), [mutateDeleteTx]);
+  const onDeleteTx = React.useCallback((t: Transaction) => mutateDeleteTx(t), [mutateDeleteTx]);
 
   // audit P2: edit transaksi dari daftar — buka sheet yang sama dalam mode ubah.
   const editTransaction = useRutinaStore((s) => s.editTransaction);
