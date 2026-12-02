@@ -89,11 +89,14 @@ export default function QuickSearchSheet() {
 
   const [input, setInput] = React.useState("");
   const [query, setQuery] = React.useState("");
-  // Buka sheet: fokuskan input & bersihkan sisa kueri sebelumnya
+  // Buka sheet: fokuskan input & mulai dari kueri yang diserahkan (mis. dari
+  // palet perintah) atau kosong; sisa kueri sebelumnya tidak dibawa.
   React.useEffect(() => {
     if (searchOpen) {
-      setInput("");
-      setQuery("");
+      const handoff = useRutinaStore.getState().searchQuery;
+      if (handoff) useRutinaStore.setState({ searchQuery: "" });
+      setInput(handoff);
+      setQuery(handoff);
     }
   }, [searchOpen]);
 

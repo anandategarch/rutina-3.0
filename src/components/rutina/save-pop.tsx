@@ -39,6 +39,7 @@ import * as React from "react";
 import { createPortal } from "react-dom";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { cn } from "@/lib/utils";
+import { haptic } from "@/lib/rutina/haptics";
 
 export type SavePopTone = "garden" | "studio" | "vault" | "writer" | "gold";
 export type SavePopKind =
@@ -77,6 +78,9 @@ export function celebrate(opts: {
   kind?: SavePopKind;
 }) {
   if (typeof window === "undefined") return;
+  // Getar halus dua ketukan — momen "tercatat rapi" kini terasa di tangan
+  // (Vibration API, no-op di platform tanpa dukungan).
+  haptic("success");
   if (dismissTimer !== null) window.clearTimeout(dismissTimer);
   publish({
     id: Date.now(),

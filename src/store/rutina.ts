@@ -58,6 +58,15 @@ interface RutinaState {
   quickAction: QuickAction;
   /** Pencarian cepat lintas modul (sheet terpisah dari hub agar input tetap hidup). */
   searchOpen: boolean;
+  /** Palet perintah keyboard (Ctrl/Cmd+K, desktop) — pemandu navigasi & aksi. */
+  paletteOpen: boolean;
+  /** Dialog daftar pintasan keyboard (?). Pasangan palet perintah. */
+  shortcutsOpen: boolean;
+  /**
+   * Kueri yang diserahkan ke Pencarian Cepat (mis. dari palet perintah):
+   * dibaca sekali saat sheet terbuka lalu dibersihkan.
+   */
+  searchQuery: string;
   /** Prefill jurnal aktif; dibersihkan oleh app-shell saat sheet jurnal ditutup (closeJournal). */
   journalPrefill: JournalPrefillPayload | null;
   /** Prefill transaksi aktif; dibersihkan oleh app-shell saat sheet transaksi ditutup. */
@@ -72,6 +81,8 @@ interface RutinaState {
   setHubOpen: (open: boolean) => void;
   setQuickAction: (a: QuickAction) => void;
   setSearchOpen: (open: boolean) => void;
+  setPaletteOpen: (open: boolean) => void;
+  setShortcutsOpen: (open: boolean) => void;
   /**
    * Buka sheet jurnal; tanpa argumen = form bersih (prefill lama dibuang),
    * dengan prefill = isi form otomatis (dipakai prompt refleksi).
@@ -101,6 +112,9 @@ export const useRutinaStore = create<RutinaState>((set) => ({
   hubOpen: false,
   quickAction: null,
   searchOpen: false,
+  paletteOpen: false,
+  shortcutsOpen: false,
+  searchQuery: "",
   journalPrefill: null,
   transactionPrefill: null,
   transactionEdit: null,
@@ -108,6 +122,8 @@ export const useRutinaStore = create<RutinaState>((set) => ({
   setHubOpen: (open) => set({ hubOpen: open }),
   setQuickAction: (a) => set({ quickAction: a, hubOpen: false }),
   setSearchOpen: (open) => set({ searchOpen: open, hubOpen: false }),
+  setPaletteOpen: (open) => set({ paletteOpen: open, hubOpen: false }),
+  setShortcutsOpen: (open) => set({ shortcutsOpen: open }),
   openJournalSheet: (prefill) =>
     set({ journalPrefill: prefill ?? null, quickAction: "journal", hubOpen: false }),
   openTransactionSheet: (prefill) =>

@@ -27,6 +27,8 @@ import { attachOfflinePersistence, restoreOfflineCache } from "@/lib/rutina/offl
 import { useOverlayHistory, QUICK_ACTION_GROUP } from "@/lib/rutina/overlay-history";
 import { ScreenSkeleton } from "@/components/rutina/screen-skeleton";
 import { SavePopLayer } from "@/components/rutina/save-pop";
+import { useGlobalShortcuts } from "@/components/rutina/use-global-shortcuts";
+import { haptic } from "@/lib/rutina/haptics";
 import SheetSkeleton from "@/components/rutina/sheets/sheet-skeleton";
 import { cn } from "@/lib/utils";
 
@@ -65,6 +67,9 @@ const AddWorkoutSheet = dynamic(() => import("@/components/rutina/sheets/add-wor
 const AddFoodSheet = dynamic(() => import("@/components/rutina/sheets/add-food-sheet"), { ssr: false, loading: () => <SheetSkeleton /> });
 const LogCheckInSheet = dynamic(() => import("@/components/rutina/sheets/log-checkin-sheet"), { ssr: false, loading: () => <SheetSkeleton /> });
 const QuickSearchSheet = dynamic(() => import("@/components/rutina/sheets/quick-search-sheet"), { ssr: false, loading: () => <SheetSkeleton /> });
+// Palet perintah keyboard (Ctrl/Cmd+K) — chunk baru di-fetch pada bukaan
+// pertama; pola lazy sama dengan sheet pencarian (tidak menumpuk startup).
+const CommandPalette = dynamic(() => import("@/components/rutina/command-palette").then((m) => m.CommandPalette), { ssr: false, loading: () => null });
 
 // ===== Deep link & tombol back (ux-guidelines #4/#5) =====
 // Halaman disinkronkan ke location.hash sehingga back/forward browser menutup
@@ -136,7 +141,10 @@ function BottomNav() {
         ))}
         <div className="flex justify-center">
           <button
-            onClick={() => setHubOpen(true)}
+            onClick={() => {
+              haptic("light");
+              setHubOpen(true);
+            }}
             aria-label="Buka Tindakan Cepat"
             className="press-squish -mt-5 h-14 w-14 rounded-full text-white shadow-lift flex items-center justify-center ring-4 ring-background bg-garden"
           >
@@ -164,7 +172,10 @@ function TabButton({
   const Icon = tab.icon;
   return (
     <button
-      onClick={onClick}
+      onClick={() => {
+        haptic("light");
+        onClick();
+      }}
       className="press flex flex-col items-center gap-0.5 py-2 min-h-[56px] justify-center"
       aria-current={active ? "page" : undefined}
     >
@@ -547,10 +558,18 @@ export function RutinaApp() {
   const searchOpen = useRutinaStore((s) => s.searchOpen);
   const quickAction = useRutinaStore((s) => s.quickAction);
   const hubOpen = useRutinaStore((s) => s.hubOpen);
+  const paletteOpen = useRutinaStore((s) => s.paletteOpen);
+  const shortcutsOpen = useRutinaStore((s) => s.shortcutsOpen);
   const [searchUsed, setSearchUsed] = React.useState(false);
+  const [paletteUsed, setPaletteUsed] = React.useState(false);
   React.useEffect(() => {
     if (searchOpen) setSearchUsed(true);
   }, [searchOpen]);
+  React.useEffect(() => {
+    if (paletteOpen || shortcutsOpen) setPaletteUsed(true);
+  }, [paletteOpen, shortcutsOpen]);
+  // Pintasan keyboard global (Ctrl/Cmd+K, ?, g→layar, n) — pasangan palet.
+  useGlobalShortcuts();
   const hydrated = React.useRef(false);
 
   // Mount: adopsi hash jika valid, kalau tidak — selaraskan URL tanpa menambah entri.
@@ -643,6 +662,7 @@ export function RutinaApp() {
           <OverlayPages />
           <QuickActionHub />
           {searchUsed && <QuickSearchSheet />}
+          {paletteUsed && <CommandPalette />}
           <QuickActionSheets />
           {/* Stempel sukses simpan global — menggantikan toast hijau di semua inputan */}
           <SavePopLayer />
