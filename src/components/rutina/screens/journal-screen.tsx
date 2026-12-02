@@ -17,8 +17,8 @@ import {
   X,
   type LucideIcon,
 } from "lucide-react";
-import { toast } from "@/lib/rutina/notify";
 import { celebrate } from "@/components/rutina/save-pop";
+import { SaveErrorBanner } from "@/components/rutina/sheets/field-error";
 import { useRutinaStore } from "@/store/rutina";
 import { useOverlayHistory } from "@/lib/rutina/overlay-history";
 import { rutinaApi } from "@/lib/rutina/api";
@@ -879,6 +879,8 @@ function EntrySheet({ entry, onClose }: { entry: JournalEntry | null; onClose: (
   const qc = useQueryClient();
   const [title, setTitle] = React.useState("");
   const [content, setContent] = React.useState("");
+  // Galat simpan/hapus dialog edit INLINE di footer (bukan toast) — ux#138.
+  const [saveError, setSaveError] = React.useState<string | null>(null);
   const [folder, setFolder] = React.useState("Umum");
   const [mood, setMood] = React.useState<string | null>(null);
   const [pinned, setPinned] = React.useState(false);
@@ -900,6 +902,7 @@ function EntrySheet({ entry, onClose }: { entry: JournalEntry | null; onClose: (
       setPinned(entry.pinned);
       setConfirmDelete(false);
       setConfirmDiscard(false);
+      setSaveError(null);
     }
   }, [entry]);
 
@@ -931,7 +934,7 @@ function EntrySheet({ entry, onClose }: { entry: JournalEntry | null; onClose: (
       celebrate({ title: "Perubahan tersimpan", tone: "writer" });
       onClose();
     },
-    onError: (e: Error) => toast.error(e.message),
+    onError: (e: Error) => setSaveError(e.message),
   });
 
   const deleteMutation = useMutation({
@@ -942,10 +945,20 @@ function EntrySheet({ entry, onClose }: { entry: JournalEntry | null; onClose: (
       setConfirmDelete(false);
       onClose();
     },
-    onError: (e: Error) => toast.error(e.message),
+    onError: (e: Error) => setSaveError(e.message),
   });
 
-  const canSave = !!entry && content.trim().length > 0 && !saveMutation.isPending;
+  // ux#134: tombol Simpan tidak dimatikan berdasarkan validasi — klik dengan
+  // isi kosong menampilkan pesan inline, bukan tombol mati tanpa penjelasan.
+  const submitEdit = () => {
+    if (!entry) return;
+    if (!content.trim()) {
+      setSaveError("Isi catatan tidak boleh kosong");
+      return;
+    }
+    setSaveError(null);
+    saveMutation.mutate();
+  };
 
   return (
     <>
@@ -1057,11 +1070,12 @@ function EntrySheet({ entry, onClose }: { entry: JournalEntry | null; onClose: (
               <Switch checked={pinned} onCheckedChange={setPinned} aria-label="Sematkan catatan" />
             </div>
 
+            <SaveErrorBanner error={saveError} fallback="Gagal menyimpan — coba lagi" />
             <div className="flex gap-2">
               <button
                 type="button"
-                onClick={() => saveMutation.mutate()}
-                disabled={!canSave}
+                onClick={submitEdit}
+                disabled={saveMutation.isPending}
                 className="press flex-1 min-h-[48px] rounded-xl bg-writer-deep text-white font-bold text-sm flex items-center justify-center gap-2 disabled:opacity-50"
               >
                 {saveMutation.isPending && <Loader2 className="h-4 w-4 animate-spin" />}

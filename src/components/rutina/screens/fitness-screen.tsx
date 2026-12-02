@@ -52,6 +52,7 @@ import {
 } from "@/components/ui/alert-dialog";
 import { ScreenHeader, SectionCard, StatTile, EmptyState, ProgressRing, ShowAllToggle } from "../primitives";
 import { LoadErrorState } from "@/components/rutina/load-error-state";
+import { FieldError } from "@/components/rutina/sheets/field-error";
 import { IlloBarbell, IlloRunRoute, IlloFoodBowl } from "../illustrations";
 import { TrailAccent } from "../editorial";
 import {
@@ -1295,6 +1296,8 @@ function NutritionTab({ workouts = [] }: { workouts?: Workout[] }) {
 
   const [calTarget, setCalTarget] = React.useState(() => readCalorieTarget());
   const [targetDraft, setTargetDraft] = React.useState(() => String(readCalorieTarget()));
+  // Galat target kalori INLINE di bawah field (bukan toast) — ux#55/#138.
+  const [targetError, setTargetError] = React.useState<string | null>(null);
 
   // Di-memo: array baru tiap render akan memaksa semua useMemo turunannya menghitung ulang
   const entries = React.useMemo(() => foodsQuery.data?.entries ?? [], [foodsQuery.data]);
@@ -1361,9 +1364,10 @@ function NutritionTab({ workouts = [] }: { workouts?: Workout[] }) {
   const saveTarget = () => {
     const n = Number(targetDraft);
     if (!Number.isFinite(n) || n < 500 || n > 10000) {
-      toast.error("Target kalori harus antara 500 dan 10.000 kkal");
+      setTargetError("Target kalori harus antara 500 dan 10.000 kkal");
       return;
     }
+    setTargetError(null);
     const v = Math.round(n);
     // audit G3-P1: iframe opaque menolak setItem — jangan biarkan tombol mati
     // diam-diam; state tetap diperbarui untuk sesi ini.
@@ -1439,7 +1443,12 @@ function NutritionTab({ workouts = [] }: { workouts?: Workout[] }) {
                   max={10000}
                   aria-label="Target kalori harian"
                   value={targetDraft}
-                  onChange={(e) => setTargetDraft(e.target.value)}
+                  onChange={(e) => {
+                    setTargetDraft(e.target.value);
+                    if (targetError) setTargetError(null);
+                  }}
+                  aria-invalid={!!targetError || undefined}
+                  aria-describedby={targetError ? "target-kalori-error" : undefined}
                   className="h-11 flex-1 tabular"
                 />
               <Button
@@ -1450,6 +1459,9 @@ function NutritionTab({ workouts = [] }: { workouts?: Workout[] }) {
               >
                 Ubah Target
               </Button>
+            </div>
+            <div className="mt-1">
+              <FieldError id="target-kalori-error" message={targetError} />
             </div>
             </div>
             {/* Tombol "Catat Asupan" di dalam kartu kalori dilepas — kini CTA
@@ -1739,6 +1751,9 @@ function BodyTab({
   const latestWeight = weightPoints.length > 0 ? weightPoints[weightPoints.length - 1] : null;
   const [weightRange, setWeightRange] = React.useState<30 | 90 | 365>(30);
   const [weightInput, setWeightInput] = React.useState("");
+  // Galat catat berat kini INLINE di bawah field (bukan toast) — pesan menempel
+  // pada field, hilang saat mengetik, dan dibacakan pembaca layar (ux#55/#138).
+  const [weightError, setWeightError] = React.useState<string | null>(null);
 
   const weightData = weightPoints
     .filter((p) => p.date >= addDays(today, -(weightRange - 1)))
@@ -1750,32 +1765,43 @@ function BodyTab({
     onSuccess: () => {
       invalidateAfterMutation(queryClient, ["body-metrics"]);
       setWeightInput("");
+      setWeightError(null);
       celebrate({ title: "Berat badan tersimpan", tone: "studio" });
     },
     onError: (err: Error) => {
-      toast.error(err.message || "Gagal menyimpan berat");
+      setWeightError(err.message || "Gagal menyimpan berat");
     },
   });
 
   const submitWeight = () => {
-    const n = Number(weightInput);
-    if (!Number.isFinite(n) || n < 20 || n > 300) {
-      toast.error("Masukkan berat badan yang wajar (20-300 kg)");
+    const raw = weightInput.trim();
+    if (!raw) {
+      setWeightError("Masukkan berat badan hari ini");
       return;
     }
+    const n = Number(raw);
+    if (!Number.isFinite(n) || n < 20 || n > 300) {
+      setWeightError("Masukkan berat yang wajar (20–300 kg)");
+      return;
+    }
+    setWeightError(null);
     weightMutation.mutate({ date: today, weightKg: Math.round(n * 10) / 10 });
   };
 
   // ===== Hidrasi =====
   const glasses = Math.round(todayMetric?.hydrationGlasses ?? 0);
+  // Galat hidrasi INLINE di bawah bar (bukan toast) — kegagalan jaringan tetap
+  // terlihat sampai percobaan berikutnya (ux#138).
+  const [hydrationError, setHydrationError] = React.useState<string | null>(null);
   const hydrationMutation = useMutation({
     mutationFn: rutinaApi.upsertBodyMetric,
     onSuccess: () => {
       invalidateAfterMutation(queryClient, ["body-metrics"]);
+      setHydrationError(null);
       celebrate({ title: "Hidrasi dicatat", tone: "studio" });
     },
     onError: (err: Error) => {
-      toast.error(err.message || "Gagal mencatat hidrasi");
+      setHydrationError(err.message || "Gagal mencatat hidrasi");
     },
   });
 
@@ -1790,6 +1816,8 @@ function BodyTab({
 
   // ===== Sasaran =====
   const [editingGoals, setEditingGoals] = React.useState(false);
+  // Galat sasaran INLINE di bawah tombol Simpan (bukan toast) — ux#55/#138.
+  const [goalsError, setGoalsError] = React.useState<string | null>(null);
   const [goalDraft, setGoalDraft] = React.useState<Record<keyof FitnessGoals, string>>(() => ({
     weeklySessions: String(goals.weeklySessions),
     weeklyMinutes: String(goals.weeklyMinutes),
@@ -1809,6 +1837,7 @@ function BodyTab({
       dailyHydration: String(goals.dailyHydration),
       weightGoalKg: String(goals.weightGoalKg ?? ""),
     });
+    setGoalsError(null);
     setEditingGoals(true);
   };
 
@@ -1819,13 +1848,14 @@ function BodyTab({
     const wRaw = goalDraft.weightGoalKg.trim();
     const w = wRaw === "" ? null : Math.round(Number(wRaw) * 10) / 10;
     if (![s, m, h].every((v) => Number.isFinite(v) && v > 0) || s > 35 || m > 3000 || h > 30) {
-      toast.error("Sasaran tidak wajar (maks 35 sesi, 3.000 menit, 30 gelas)");
+      setGoalsError("Sasaran tidak wajar (maks 35 sesi, 3.000 menit, 30 gelas)");
       return;
     }
     if (w !== null && (!Number.isFinite(w) || w < 20 || w > 300)) {
-      toast.error("Berat sasaran harus antara 20 dan 300 kg");
+      setGoalsError("Berat sasaran harus antara 20 dan 300 kg");
       return;
     }
+    setGoalsError(null);
     const next: FitnessGoals = { weeklySessions: s, weeklyMinutes: m, dailyHydration: h, weightGoalKg: w };
     // audit G3-P1: guard setItem seperti saveTarget — iframe opaque / Safari
     // private mode melempar SecurityError; state tetap hidup untuk sesi ini.
@@ -1927,17 +1957,27 @@ function BodyTab({
               aria-label="Berat badan hari ini"
               placeholder="67.5"
               value={weightInput}
-              onChange={(e) => setWeightInput(e.target.value)}
+              onChange={(e) => {
+                setWeightInput(e.target.value);
+                if (weightError) setWeightError(null);
+              }}
+              aria-invalid={!!weightError || undefined}
+              aria-describedby={weightError ? "berat-hari-ini-error" : undefined}
               className="h-11 flex-1 tabular"
             />
             <Button
               type="button"
               onClick={submitWeight}
-              disabled={weightMutation.isPending || weightInput === ""}
+              /* ux#134: tombol tidak dimatikan berdasarkan validasi — klik
+                 dengan input kosong menampilkan pesan inline, bukan diam. */
+              disabled={weightMutation.isPending}
               className="press h-11 rounded-xl bg-studio px-5 text-xs font-bold text-white hover:bg-studio-deep min-h-[44px]"
             >
               {weightMutation.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : "Simpan"}
             </Button>
+          </div>
+          <div className="mt-1">
+            <FieldError id="berat-hari-ini-error" message={weightError} />
           </div>
         </div>
 
@@ -2021,6 +2061,9 @@ function BodyTab({
         <p className="mt-1.5 text-xs text-muted-foreground tabular">
           {glasses} dari {goals.dailyHydration} gelas target harian
         </p>
+        <div className="mt-1">
+          <FieldError message={hydrationError} />
+        </div>
         <div
           role="img"
           className="mt-3 flex flex-wrap items-center gap-1.5"
@@ -2201,6 +2244,9 @@ function BodyTab({
             >
               Simpan Sasaran
             </Button>
+            <div className="mt-1">
+              <FieldError message={goalsError} />
+            </div>
           </div>
         ) : (
           <>

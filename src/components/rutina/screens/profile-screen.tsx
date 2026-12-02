@@ -2,6 +2,7 @@
 
 import * as React from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { FieldError } from "@/components/rutina/sheets/field-error";
 import {
   Moon,
   Languages,
@@ -73,6 +74,8 @@ export default function ProfileScreen() {
   // ===== Dialog edit identitas =====
   const [editOpen, setEditOpen] = React.useState(false);
   const [editName, setEditName] = React.useState("");
+  // Galat edit profil INLINE di bawah field nama (bukan toast) — ux#138.
+  const [editError, setEditError] = React.useState<string | null>(null);
   const [editVoice, setEditVoice] = React.useState("");
   const [confirmDiscard, setConfirmDiscard] = React.useState(false);
   // audit P3 #9/#10: seluruh overlay layar Profil = layer Back masing-masing —
@@ -101,14 +104,15 @@ export default function ProfileScreen() {
       qc.invalidateQueries({ queryKey: ["home"] });
       qc.invalidateQueries({ queryKey: ["stats"] });
     },
-    onError: (e: Error) => toast.error(e.message),
+    onError: (e: Error) => setEditError(e.message),
   });
 
   const saveEdit = () => {
     if (!editName.trim()) {
-      toast.error("Nama tidak boleh kosong");
+      setEditError("Nama tidak boleh kosong");
       return;
     }
+    setEditError(null);
     updateMutation.mutate(
       { name: editName.trim(), identityVoice: editVoice.trim() },
       {
@@ -587,7 +591,17 @@ export default function ProfileScreen() {
                 <label htmlFor="edit-name" className="text-xs font-bold text-muted-foreground uppercase tracking-wide">
                   Nama
                 </label>
-                <Input id="edit-name" value={editName} onChange={(e) => setEditName(e.target.value)} maxLength={60} />
+                <Input
+                  id="edit-name"
+                  value={editName}
+                  onChange={(e) => {
+                    setEditName(e.target.value);
+                    if (editError) setEditError(null);
+                  }}
+                  maxLength={60}
+                  aria-invalid={!!editError || undefined}
+                />
+                <FieldError message={editError} />
               </div>
               <div className="space-y-1.5">
                 <label htmlFor="edit-voice" className="text-xs font-bold text-muted-foreground uppercase tracking-wide">

@@ -36,13 +36,18 @@ export function SaveErrorBanner({
   fallback,
   onRetry,
 }: {
+  /** Pesan Error, pesan string polos (galat validasi), atau null. */
   error: unknown;
   fallback: string;
   onRetry?: () => void;
 }) {
   if (!error) return null;
   const message =
-    error instanceof Error && error.message ? error.message : fallback;
+    typeof error === "string"
+      ? error
+      : error instanceof Error && error.message
+        ? error.message
+        : fallback;
   return (
     <div
       role="alert"

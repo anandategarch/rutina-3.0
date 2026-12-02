@@ -42,6 +42,7 @@ import {
   weekStart,
 } from "@/lib/rutina/format";
 import { SectionCard, Pill, EmptyState, ShowAllToggle } from "@/components/rutina/primitives";
+import { FieldError } from "@/components/rutina/sheets/field-error";
 import { DateStamp, SealCheck, ReceiptDoodle, LeafBookmark } from "@/components/rutina/editorial";
 import { LoadErrorState } from "@/components/rutina/load-error-state";
 import { DailyFocusHero } from "@/components/rutina/daily-focus-hero";
@@ -115,6 +116,8 @@ export default function HomeScreen() {
   // ux-guidelines #84 & #115 (progressive disclosure): kembalikan agenda ke
   // mode preview saat payload baru datang, agar daftar tak meledak jadi 20 baris.
   const [showAllAgenda, setShowAllAgenda] = React.useState(false);
+  // Galat simpan kutipan refleksi INLINE di kartu (bukan toast) — ux#138.
+  const [quoteError, setQuoteError] = React.useState<string | null>(null);
 
   const { data, isLoading, isError, error: homeError, refetch, isSuccess: homeSuccess } = useQuery({
     // Beranda selalu hari ini WIB — pemilih tanggal & progres tabungan dihapus
@@ -267,7 +270,7 @@ export default function HomeScreen() {
       invalidateAfterMutation(qc, ["journal"]);
       celebrate({ title: "Kutipan disimpan ke Jurnal", tone: "writer" });
     },
-    onError: (e: Error) => toast.error(e.message),
+    onError: (e: Error) => setQuoteError(e.message),
   });
 
   // ===== Data visual turunan (read-only, tidak mengubah perilaku) =====
@@ -1150,6 +1153,7 @@ export default function HomeScreen() {
                 Simpan ke Jurnal
               </button>
             </div>
+            <FieldError message={quoteError} />
           </div>
         </div>
       )}

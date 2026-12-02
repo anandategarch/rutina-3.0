@@ -66,6 +66,7 @@ import { LoadErrorState } from "@/components/rutina/load-error-state";
 import { AmountInput } from "@/components/rutina/amount-input";
 import { SaveButton, useSaveFlow } from "@/components/rutina/save-button";
 import { celebrate } from "@/components/rutina/save-pop";
+import { SaveErrorBanner } from "@/components/rutina/sheets/field-error";
 import { IlloDonutChart, IlloEnvelopeBudget, IlloSavingsJar, IlloSubscriptionLoop, IlloSearchList } from "@/components/rutina/illustrations";
 import { ReceiptDoodle } from "@/components/rutina/editorial";
 import {
@@ -250,25 +251,31 @@ function DrawerActions({
   confirmLabel,
   pending,
   saved,
+  error,
 }: {
   onCancel: () => void;
   onConfirm: () => void;
   confirmLabel: string;
   pending?: boolean;
   saved?: boolean;
+  /** Galat form/mutasi inline — persisten di atas tombol sampai percobaan berikutnya (ux#138). */
+  error?: string | null;
 }) {
   const state: "idle" | "saving" | "success" = saved ? "success" : pending ? "saving" : "idle";
   return (
-    <div className="flex gap-2 border-t border-border/60 bg-background p-4 pb-[max(1.5rem,env(safe-area-inset-bottom,0px))]">
-      <Button type="button" variant="outline" onClick={onCancel} className="min-h-[44px] flex-1 rounded-xl">
-        Batal
-      </Button>
-      <SaveButton
-        state={state}
-        label={confirmLabel}
-        onClick={onConfirm}
-        className="min-h-[44px] flex-1 w-auto bg-vault text-white"
-      />
+    <div className="border-t border-border/60 bg-background p-4 pb-[max(1rem,env(safe-area-inset-bottom,0px))]">
+      <SaveErrorBanner error={error} fallback="Gagal menyimpan — coba lagi" />
+      <div className="flex gap-2">
+        <Button type="button" variant="outline" onClick={onCancel} className="min-h-[44px] flex-1 rounded-xl">
+          Batal
+        </Button>
+        <SaveButton
+          state={state}
+          label={confirmLabel}
+          onClick={onConfirm}
+          className="min-h-[44px] flex-1 w-auto bg-vault text-white"
+        />
+      </div>
     </div>
   );
 }
@@ -680,16 +687,21 @@ export default function FinanceScreen() {
   // ---- Dialog & form states ----
   const [walletOpen, setWalletOpen] = React.useState(false);
   const [wName, setWName] = React.useState("");
+  // Galat tiap drawer form keuangan kini INLINE di footer (ux#138) — bukan toast:
+  // pesan tetap terlihat sampai percobaan berikutnya, hilang saat drawer ditutup.
+  const [walletError, setWalletError] = React.useState<string | null>(null);
   const [wType, setWType] = React.useState("cash");
   const [wInit, setWInit] = React.useState("");
 
   const [editBudget, setEditBudget] = React.useState<Budget | null>(null);
+  const [editBudgetError, setEditBudgetError] = React.useState<string | null>(null);
   const [bLimit, setBLimit] = React.useState("");
 
   // ===== Anggaran baru (bug fix: sebelumnya TIDAK ADA UI tambah anggaran —
   // POST /api/budgets hanya bisa dipanggil manual, layar hanya punya edit/hapus) =====
   const [newBudgetOpen, setNewBudgetOpen] = React.useState(false);
   const [bCategory, setBCategory] = React.useState("");
+  const [newBudgetError, setNewBudgetError] = React.useState<string | null>(null);
   const [bNewLimit, setBNewLimit] = React.useState("");
 
   // Opsi kategori anggaran: kategori pengeluaran DB + kategori anggaran yang
@@ -730,13 +742,15 @@ export default function FinanceScreen() {
       invalidateAfterMutation(qc, ["budgets"]);
       newBudgetSave.complete();
     },
-    onError: (e: Error) => toast.error(e.message),
+    onError: (e: Error) => setNewBudgetError(e.message),
   });
 
   const [contribGoal, setContribGoal] = React.useState<SavingsGoal | null>(null);
   const [gAmount, setGAmount] = React.useState("");
+  const [contribError, setContribError] = React.useState<string | null>(null);
 
   const [newGoalOpen, setNewGoalOpen] = React.useState(false);
+  const [goalError, setGoalError] = React.useState<string | null>(null);
   const [gName, setGName] = React.useState("");
   const [gTarget, setGTarget] = React.useState("");
   const [gDeadline, setGDeadline] = React.useState("");
@@ -784,6 +798,7 @@ export default function FinanceScreen() {
     setWName("");
     setWType("cash");
     setWInit("");
+    setWalletError(null);
   });
   const createWallet = useMutation({
     mutationFn: (body: Record<string, unknown>) => rutinaApi.createWallet(body),
@@ -792,7 +807,7 @@ export default function FinanceScreen() {
       invalidateAfterMutation(qc, ["wallets"]);
       walletSave.complete();
     },
-    onError: (e: Error) => toast.error(e.message),
+    onError: (e: Error) => setWalletError(e.message),
   });
 
   const deleteTx = useMutation({
@@ -829,7 +844,7 @@ export default function FinanceScreen() {
       invalidateAfterMutation(qc, ["budgets"]);
       editBudgetSave.complete();
     },
-    onError: (e: Error) => toast.error(e.message),
+    onError: (e: Error) => setEditBudgetError(e.message),
   });
 
   const contribSave = useSaveFlow(() => {
@@ -846,7 +861,7 @@ export default function FinanceScreen() {
       invalidateAfterMutation(qc, ["goals"]);
       contribSave.complete();
     },
-    onError: (e: Error) => toast.error(e.message),
+    onError: (e: Error) => setContribError(e.message),
   });
 
   const goalSave = useSaveFlow(() => {
@@ -854,6 +869,7 @@ export default function FinanceScreen() {
     setGName("");
     setGTarget("");
     setGDeadline("");
+    setGoalError(null);
   });
   const createGoal = useMutation({
     mutationFn: (body: Record<string, unknown>) => rutinaApi.createGoal(body),
@@ -862,7 +878,7 @@ export default function FinanceScreen() {
       invalidateAfterMutation(qc, ["goals"]);
       goalSave.complete();
     },
-    onError: (e: Error) => toast.error(e.message),
+    onError: (e: Error) => setGoalError(e.message),
   });
 
   const deleteBudget = useMutation({
@@ -881,6 +897,7 @@ export default function FinanceScreen() {
 
   // ============ Jaga Catatan: Rekonsiliasi kas ============
   const [reconOpen, setReconOpen] = React.useState(false);
+  const [reconError, setReconError] = React.useState<string | null>(null);
   const [reconWalletId, setReconWalletId] = React.useState("");
   const [reconActual, setReconActual] = React.useState("");
   const reconWallets = React.useMemo(() => wallets.filter((w) => !w.archived), [wallets]);
@@ -932,7 +949,9 @@ export default function FinanceScreen() {
       invalidateAfterMutation(qc, ["wallets", "transactions", "vault-misses", "budgets"]);
       reconSave.complete();
     },
-    onError: (e: Error) => toast.error(e.message),
+    // Galat rekonsiliasi INLINE di footer drawer (bukan toast) — isi senyap
+    // bisa MENGHAPUS saldo; pesannya harus menempel sampai diperbaiki.
+    onError: (e: Error) => setReconError(e.message),
   });
 
   const submitRecon = () => {
@@ -940,18 +959,19 @@ export default function FinanceScreen() {
     // "Rekonsiliasi" tanpa mengisi nominal mengirim saldo asli 0 dan
     // MENGHAPUS seluruh saldo dompet lewat transaksi penyesuaian.
     if (reconActual.trim() === "") {
-      toast.error("Isi saldo kas asli yang kamu hitung");
+      setReconError("Isi saldo kas asli yang kamu hitung");
       return;
     }
     const amount = Number(reconActual);
     if (!reconWalletId) {
-      toast.error("Pilih dompet dulu");
+      setReconError("Pilih dompet dulu");
       return;
     }
     if (!Number.isFinite(amount) || amount < 0) {
-      toast.error("Isi saldo kas asli yang kamu hitung");
+      setReconError("Isi saldo kas asli yang kamu hitung");
       return;
     }
+    setReconError(null);
     reconcileWallet.mutate({ id: reconWalletId, actualBalance: amount });
   };
 
@@ -1270,35 +1290,61 @@ export default function FinanceScreen() {
   // ============ Handlers dialog ============
 
   const submitWallet = () => {
-    if (!wName.trim()) return toast.error("Nama dompet wajib diisi");
+    if (!wName.trim()) {
+      setWalletError("Nama dompet wajib diisi");
+      return;
+    }
+    setWalletError(null);
     createWallet.mutate({ name: wName.trim(), type: wType, initialBalance: Number(wInit || 0) });
   };
 
   const submitBudget = () => {
     if (!editBudget) return;
     const val = Number(bLimit);
-    if (!Number.isFinite(val) || val <= 0) return toast.error("Limit harus lebih dari 0");
+    if (!Number.isFinite(val) || val <= 0) {
+      setEditBudgetError("Limit harus lebih dari 0");
+      return;
+    }
+    setEditBudgetError(null);
     updateBudget.mutate({ id: editBudget.id, monthlyLimit: val });
   };
 
   const submitNewBudget = () => {
-    if (!bCategory) return toast.error("Pilih kategori anggaran");
+    if (!bCategory) {
+      setNewBudgetError("Pilih kategori anggaran");
+      return;
+    }
     const val = Number(bNewLimit);
-    if (!Number.isFinite(val) || val <= 0) return toast.error("Limit harus lebih dari 0");
+    if (!Number.isFinite(val) || val <= 0) {
+      setNewBudgetError("Limit harus lebih dari 0");
+      return;
+    }
+    setNewBudgetError(null);
     createBudget.mutate({ category: bCategory, monthlyLimit: val });
   };
 
   const submitContribution = () => {
     if (!contribGoal) return;
     const val = Number(gAmount);
-    if (!Number.isFinite(val) || val <= 0) return toast.error("Nominal harus lebih dari 0");
+    if (!Number.isFinite(val) || val <= 0) {
+      setContribError("Nominal harus lebih dari 0");
+      return;
+    }
+    setContribError(null);
     contributeGoal.mutate({ id: contribGoal.id, contribution: val });
   };
 
   const submitNewGoal = () => {
-    if (!gName.trim()) return toast.error("Nama tujuan wajib diisi");
+    if (!gName.trim()) {
+      setGoalError("Nama tujuan wajib diisi");
+      return;
+    }
     const target = Number(gTarget);
-    if (!Number.isFinite(target) || target <= 0) return toast.error("Target dana harus lebih dari 0");
+    if (!Number.isFinite(target) || target <= 0) {
+      setGoalError("Target dana harus lebih dari 0");
+      return;
+    }
+    setGoalError(null);
     createGoal.mutate({
       name: gName.trim(),
       targetAmount: target,
@@ -2200,6 +2246,7 @@ export default function FinanceScreen() {
               confirmLabel="Tambah"
               pending={createWallet.isPending}
               saved={walletSave.saved}
+              error={walletError}
             />
           </div>
         </DrawerContent>
@@ -2264,6 +2311,7 @@ export default function FinanceScreen() {
               confirmLabel="Rekonsiliasi"
               pending={reconcileWallet.isPending}
               saved={reconSave.saved}
+              error={reconError}
             />
           </div>
         </DrawerContent>
@@ -2286,6 +2334,7 @@ export default function FinanceScreen() {
               confirmLabel="Simpan"
               pending={updateBudget.isPending}
               saved={editBudgetSave.saved}
+              error={editBudgetError}
             />
           </div>
         </DrawerContent>
@@ -2352,6 +2401,7 @@ export default function FinanceScreen() {
               confirmLabel="Simpan"
               pending={createBudget.isPending}
               saved={newBudgetSave.saved}
+              error={newBudgetError}
             />
           </div>
         </DrawerContent>
@@ -2378,6 +2428,7 @@ export default function FinanceScreen() {
               confirmLabel="Tambah"
               pending={contributeGoal.isPending}
               saved={contribSave.saved}
+              error={contribError}
             />
           </div>
         </DrawerContent>
@@ -2420,6 +2471,7 @@ export default function FinanceScreen() {
               confirmLabel="Buat"
               pending={createGoal.isPending}
               saved={goalSave.saved}
+              error={goalError}
             />
           </div>
         </DrawerContent>

@@ -3,7 +3,6 @@
 import * as React from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { Loader2, Plus, Banknote, Landmark, Smartphone, ArrowLeftRight, WifiOff, Tag, X, Pencil, Wallet as WalletIcon } from "lucide-react";
-import { toast } from "@/lib/rutina/notify";
 import { useOverlayHistory } from "@/lib/rutina/overlay-history";
 import { rutinaApi } from "@/lib/rutina/api";
 import { invalidateAfterMutation } from "@/lib/rutina/queries";
@@ -211,6 +210,10 @@ export default function AddTransactionSheet({
   // ===== Tambah kategori baru (inline) =====
   const [newCatOpen, setNewCatOpen] = React.useState(false);
   const [newCatName, setNewCatName] = React.useState("");
+  // Galat form kategori baru kini INLINE di bawah input (pola nwError) —
+  // bukan toast melayang: pesan melekat pada field, hilang saat mengetik lagi,
+  // dan dibacakan pembaca layar lewat FieldError role="alert".
+  const [newCatError, setNewCatError] = React.useState<string | undefined>(undefined);
   const createCat = useMutation({
     mutationFn: (body: { name: string; type: "expense" | "income" }) =>
       rutinaApi.createFinCategory(body),
@@ -220,16 +223,18 @@ export default function AddTransactionSheet({
       setCategory(res.category.name);
       setNewCatOpen(false);
       setNewCatName("");
+      setNewCatError(undefined);
     },
-    onError: (e: Error) => toast.error(e.message),
+    onError: (e: Error) => setNewCatError(e.message),
   });
   const submitNewCat = (ev: React.FormEvent) => {
     ev.preventDefault();
     const name = newCatName.trim().slice(0, 60);
     if (!name) {
-      toast.error("Nama kategori wajib diisi");
+      setNewCatError("Nama kategori wajib diisi");
       return;
     }
+    setNewCatError(undefined);
     createCat.mutate({ name, type: type === "income" ? "income" : "expense" });
   };
 
@@ -360,7 +365,10 @@ export default function AddTransactionSheet({
       invalidateFinance();
       complete();
     },
-    onError: (e: Error) => toast.error(e.message),
+    // Galat simpan TIDAK di-toast lagi — SaveErrorBanner di footer sudah
+    // menampilkannya secara persisten tepat di samping tombol Simpan (dua
+    // kanal untuk satu kegagalan hanya menambah dengung).
+    onError: () => {},
     onSettled: () => {
       submitLockRef.current = false;
     },
@@ -616,13 +624,17 @@ export default function AddTransactionSheet({
                   </SelectContent>
                 </Select>
                 <FieldError id="tx-category-error" message={errors.category} />
+                {newCatOpen && <FieldError id="tx-newcat-error" message={newCatError} />}
                 {newCatOpen ? (
                   // Div + tombol — JANGAN <form> bersarang di dalam form utama
                   // (HTML melarang form dalam form; klik submit bisa salah sasaran).
                   <div className="flex items-center gap-2">
                     <Input
                       value={newCatName}
-                      onChange={(e) => setNewCatName(e.target.value)}
+                      onChange={(e) => {
+                        setNewCatName(e.target.value);
+                        if (newCatError) setNewCatError(undefined);
+                      }}
                       onKeyDown={(e) => {
                         if (e.key === "Enter") {
                           e.preventDefault();
@@ -633,6 +645,8 @@ export default function AddTransactionSheet({
                       maxLength={60}
                       className="min-h-[44px]"
                       aria-label="Nama kategori baru"
+                      aria-invalid={!!newCatError || undefined}
+                      aria-describedby={newCatError ? "tx-newcat-error" : undefined}
                     />
                     <button
                       type="button"
@@ -648,6 +662,7 @@ export default function AddTransactionSheet({
                       onClick={() => {
                         setNewCatOpen(false);
                         setNewCatName("");
+                        setNewCatError(undefined);
                       }}
                       aria-label="Batal tambah kategori"
                       className="press flex min-h-[44px] shrink-0 items-center rounded-xl border border-border/70 px-3 text-muted-foreground"
