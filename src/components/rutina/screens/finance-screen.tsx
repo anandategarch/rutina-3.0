@@ -348,7 +348,9 @@ function HariBolongCard({
                 Catatan lengkap — tidak ada hari bolong
               </p>
               <p className="text-xs text-muted-foreground mt-0.5 tabular">
-                {misses.trackedDays} hari terakhir semua punya catatan
+                {misses.trackedDays > 0
+                  ? `${misses.trackedDays} hari terakhir semua punya catatan`
+                  : "Catat pertamamu hari ini — mulai dari lengkap"}
                 {misses.untrackedPct !== null && misses.estimatedUntracked > 0
                   ? ` · estimasi ${formatRupiah(misses.estimatedUntracked, { compact: true })} masih belum pulih`
                   : ""}
