@@ -444,28 +444,36 @@ state gagal muat Jurnal (gate penuh saat tanpa cache), tombol dialog seluruh lay
 kini ≥44px (`press min-h-[44px]`), retry riwayat sheet (makanan/gerakan/pencarian)
 benar-benar memuat ulang, `aria-pressed` chips otot, `aria-controls` daftar beban,
 gap chip ≥8px, dan paragraf bantuan multi-kalimat naik ke `text-sm`.
+Tambahan terverifikasi Des 2026: **ux#55** (validasi inline per-field kini
+menyapu seluruh sheet — `FieldError` + `aria-invalid` + `aria-describedby` —
+dan form dalam layar: kategori baru transaksi, berat badan, target kalori,
+sasaran kebugaran, nama profil), **ux#138** (jalur gagal simpan persisten:
+`SaveErrorBanner` di footer sheet/dialog — termasuk prop `error` pada
+`DrawerActions` Keuangan — menerima pesan Error maupun string validasi),
+**ux#56** (on-blur numerik: nominal, kalori, 3 makro, durasi, target habit,
+sleep, berat), dan **ux#134** (tombol submit tak lagi dimatikan berdasarkan
+validasi — berat badan & Simpan Jurnal kini aktif dan menjelaskan lewat
+pesan inline saat diklik). Catatan: toast masih dipakai untuk galat aksi
+daftar (hapus transaksi/anggaran/latihan) dan rollback optimistic check-in
+— kanal itu tepat karena konteksnya bukan form.
 
 Sisa backlog (urutan prioritas):
 
-1. **ux#55** — error validasi inline per-field (`aria-invalid` + `aria-describedby`)
-   di 6 sheet; saat ini hanya toast. (Beranda sheet transaksi sudah memakai
-   inline error "Nominal wajib diisi" — audit Des 2026 melihat pola ini layak
-   diperluas ke sheet lain.)
-2. **ux#138** — kegagalan simpan perlu jalur error inline persisten (bukan hanya toast).
-3. **ux#56** — validasi on-blur untuk field numerik.
-4. **ux#134** — hindari pre-disable tombol submit berbasis validasi; tampilkan pesan saat klik.
-5. **ux#4 / app-interface#9** — sheet & dialog belum masuk history stack: tombol back
-   Android/PWA menutup halaman, bukan sheet yang terbuka (perlu pushState per sheet).
-6. **ux#52 / nextjs#38** — analisis ukuran bundel (`@next/bundle-analyzer`).
-7. **nextjs#51 (lanjutan)** — CSP dengan nonce per-request via middleware (menghapus
+1. **ux#4 / app-interface#9** — sheet & dialog sudah masuk history stack
+   (koordinator `useOverlayHistory`), sisa pekerjaan: uji manual tombol Back
+   Android/PWA di perangkat asli untuk memastikan nested overlay di PWA.
+2. **ux#52 / nextjs#38** — analisis ukuran bundel (`@next/bundle-analyzer`).
+3. **nextjs#51 (lanjutan)** — CSP dengan nonce per-request via middleware (menghapus
    `'unsafe-inline'`).
-8. **piala#0 (temuan audit Des 2026)** — Koleksi Piala di Statistik selalu 0/9:
+4. **piala#0 (temuan audit Des 2026)** — Koleksi Piala di Statistik selalu 0/9:
    tidak ada satu pun jalur kode yang menulis `unlockedAt` selain reset/import
    (`rg -n unlockedAt src` → hanya danger/reset, import, catalog-ensure).
    Katalog dan stempel visual sudah siap; yang hilang adalah evaluator kriteria
    (mis. "Langkah Pertama" = habit pertama dibuat, "streak-7" = runtun 7 hari).
    Menyusun evaluator adalah keputusan bisnis baru, jadi dicatat di sini dulu,
    bukan dikerjakan diam-diam dalam audit visual.
+5. **import/reset galat** — kegagalan impor data & reset masih memakai toast;
+   layak naik ke banner inline seperti form lain bila ditemukan membingungkan.
 
 ## 7. Atribusi
 
