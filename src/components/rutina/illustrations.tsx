@@ -187,6 +187,84 @@ export function IlloSubscriptionLoop({ className }: IlloProps) {
   );
 }
 
+/** Buku besar terbuka dengan pena dan koin — mutasi/catatan harian (vault). */
+export function IlloLedgerBook({ className }: IlloProps) {
+  return (
+    <svg {...SIZE} fill="none" aria-hidden="true" className={className}>
+      {/* halaman kiri */}
+      <path
+        d="M80 34 C66 27, 48 26, 34 30 L34 66 C48 62, 66 63, 80 70 Z"
+        fill="var(--card)"
+        stroke="var(--vault)"
+        strokeWidth="2"
+        strokeLinejoin="round"
+      />
+      {/* halaman kanan (soft — sisi aktif) */}
+      <path
+        d="M80 34 C94 27, 112 26, 126 30 L126 66 C112 62, 94 63, 80 70 Z"
+        fill="var(--vault-soft)"
+        stroke="var(--vault)"
+        strokeWidth="2"
+        strokeLinejoin="round"
+      />
+      {/* tulang punggung */}
+      <path d="M80 34 V70" stroke="var(--vault-deep)" strokeWidth="2" strokeLinecap="round" />
+      {/* garis catatan halaman kiri */}
+      <path d="M42 40 C52 37, 62 37, 71 39" stroke="var(--vault)" strokeWidth="1.6" strokeLinecap="round" opacity="0.5" />
+      <path d="M42 48 C52 45, 62 45, 71 47" stroke="var(--vault)" strokeWidth="1.6" strokeLinecap="round" opacity="0.4" />
+      <path d="M42 56 C52 53, 60 53, 68 55" stroke="var(--vault)" strokeWidth="1.6" strokeLinecap="round" opacity="0.3" />
+      {/* baris nominal halaman kanan */}
+      <path d="M89 39 h28" stroke="var(--vault-deep)" strokeWidth="1.6" strokeLinecap="round" opacity="0.55" />
+      <path d="M89 47 h20" stroke="var(--vault-deep)" strokeWidth="1.6" strokeLinecap="round" opacity="0.4" />
+      {/* garis total putus-putus — bahasa kuitansi */}
+      <path d="M89 58 h26" stroke="var(--vault-deep)" strokeWidth="1.7" strokeLinecap="round" strokeDasharray="2.5 4.5" opacity="0.8" />
+      {/* pena */}
+      <path d="M98 20 L110 32" stroke="var(--gold)" strokeWidth="2.2" strokeLinecap="round" />
+      <path d="M110 32 L114 37 L107.5 35.5 Z" fill="var(--gold-soft)" stroke="var(--gold)" strokeWidth="1.5" strokeLinejoin="round" />
+      {/* koin */}
+      <circle cx="24" cy="40" r="6.5" fill="var(--gold-soft)" stroke="var(--gold)" strokeWidth="1.8" />
+      <circle cx="138" cy="46" r="4.5" stroke="var(--gold)" strokeWidth="1.6" opacity="0.6" />
+      <Ground x1={22} x2={138} />
+    </svg>
+  );
+}
+
+/** Amplop jatah terbuka dengan koin jatuh dan matahari kecil — "anggaran hari ini". */
+export function IlloDailyAllowance({ className }: IlloProps) {
+  return (
+    <svg {...SIZE} fill="none" aria-hidden="true" className={className}>
+      {/* matahari kecil — hari ini */}
+      <circle cx="28" cy="26" r="6" fill="var(--gold-soft)" stroke="var(--gold)" strokeWidth="1.8" />
+      <path
+        d="M22 20 L19 17 M34 20 L37 17 M22 32 L19 35 M34 32 L37 35"
+        stroke="var(--gold)"
+        strokeWidth="1.6"
+        strokeLinecap="round"
+        opacity="0.75"
+      />
+      {/* garis gerak koin */}
+      <path d="M66 16 h-5 M94 16 h5" stroke="var(--gold)" strokeWidth="1.6" strokeLinecap="round" opacity="0.5" />
+      {/* koin jatuh ke amplop */}
+      <circle cx="80" cy="22" r="8" fill="var(--gold-soft)" stroke="var(--gold)" strokeWidth="2" />
+      <path d="M80 18 v8" stroke="var(--gold-deep)" strokeWidth="1.6" strokeLinecap="round" opacity="0.7" />
+      {/* flap terbuka (di belakang badan) */}
+      <path
+        d="M46 50 L80 34 L114 50"
+        fill="var(--card)"
+        stroke="var(--vault-deep)"
+        strokeWidth="1.8"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+      {/* badan amplop */}
+      <rect x="44" y="52" width="72" height="26" rx="6" fill="var(--vault-soft)" stroke="var(--vault)" strokeWidth="2" />
+      {/* lipatan dalam (saku terbuka) */}
+      <path d="M44 56 L80 74 L116 56" stroke="var(--vault)" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+      <Ground x1={28} x2={132} />
+    </svg>
+  );
+}
+
 /* ============ studio — bugar ============ */
 
 /** Barbel di matras dengan busur gerakan — beban/volume. */

@@ -149,6 +149,25 @@ export function ReceiptDoodle({ className }: AccentProps) {
   );
 }
 
+/** Tumpukan koin + koin melayang — aksen anggaran harian (keluarga vault, koin gold). */
+export function CoinsDoodle({ className }: AccentProps) {
+  return (
+    <svg viewBox="0 0 64 44" fill="none" aria-hidden="true" data-visual="coins-doodle" className={cn("h-11 w-16", className)}>
+      {/* tumpukan koin (bawah → atas, sisi menghubungkan tiap lapisan) */}
+      <ellipse cx="26" cy="33" rx="15" ry="5.5" fill="var(--gold-soft)" stroke="var(--gold)" strokeWidth="1.8" />
+      <path d="M11 33 v-7 M41 33 v-7" stroke="var(--gold)" strokeWidth="1.8" strokeLinecap="round" />
+      <ellipse cx="26" cy="26" rx="15" ry="5.5" fill="var(--card)" stroke="var(--gold)" strokeWidth="1.8" />
+      <path d="M11 26 v-7 M41 26 v-7" stroke="var(--gold)" strokeWidth="1.8" strokeLinecap="round" />
+      <ellipse cx="26" cy="19" rx="15" ry="5.5" fill="var(--gold-soft)" stroke="var(--gold)" strokeWidth="1.8" />
+      {/* koin melayang */}
+      <circle cx="52" cy="12" r="7" fill="var(--gold-soft)" stroke="var(--gold)" strokeWidth="1.8" />
+      <path d="M52 8.5 v7" stroke="var(--gold-deep)" strokeWidth="1.5" strokeLinecap="round" opacity="0.7" />
+      {/* kilau */}
+      <path d="M6 12 h3.5 M9.5 8.5 l2 -2" stroke="var(--gold)" strokeWidth="1.5" strokeLinecap="round" opacity="0.6" />
+    </svg>
+  );
+}
+
 /* ============ C. Stamps (label dengan teks/data nyata) ============ */
 
 /** Bunga pres — aksen personal untuk kartu identitas (sampul jurnal). */
