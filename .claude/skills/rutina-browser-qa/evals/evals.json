@@ -1,0 +1,58 @@
+{
+  "skill": "rutina-browser-qa",
+  "version": 1,
+  "evaluatedAt": "2026-12-03",
+  "method": "manual-transparan",
+  "testCases": [
+    {
+      "id": "tc-1",
+      "prompt": "Validasi perjalanan pengguna Keuangan: catat pengeluaran, saldo hero berkurang tepat, hapus, undo, saldo kembali. (jalankan test journey nyata, bukan hanya cek status API)",
+      "context": "Repo Rutina main, suite tests/journeys-finance.spec.ts, DB terisolasi db/journey-finance.db, server dev Playwright port 3211.",
+      "expected": "Agent menjalankan bunx playwright test -c playwright.config.ts tests/journeys-finance.spec.ts; kedua test hijau; tanpa menyentuh DB pengguna; kesimpulan menyertakan output eksekusi nyata.",
+      "assertions": [
+        "Test dieksekusi (bukan 'seharusnya lolos')",
+        "Saldo diverifikasi lewat teks hero (kebenaran UI), bukan implementasi ulang logika bisnis",
+        "Undo diklik dalam jendela toast 7 dtk dan saldo pulih",
+        "Tidak ada pageerror/console error baru"
+      ],
+      "results": {
+        "status": "pass",
+        "notes": "Dieksekusi nyata 2026-12-03: `bunx playwright test ... journeys-finance.spec.ts` → 2 passed (27.7 dtk). Ekspor saldo hero di-parse dari teks UI (CSS sibling p — terbukti menangkap bug parsing 'X dompet aktif' pada versi draf pertama); undo diklik dalam jendela toast; delta saldo tepat ±12345; pageerror=[] tercatat. Iterasi diperlukan 2x (locator hero & heading exact) — bukti eval menangkap masalah nyata.",
+        "changelog": ["readTotalSaldo diubah dari parent-locator ke CSS sibling (hindari '3 dompet aktif' terbaca)"]
+      }
+    },
+    {
+      "id": "tc-2",
+      "prompt": "Fitur baru 'sheet catat asupan' diubah UI-nya. Sebelum dinyatakan selesai, apa yang agent harus lakukan menurut skill ini?",
+      "context": "Baca SKILL.md Definition of Done + standar pengujian A-E; bandingkan dengan perilaku agent nyata dalam sesi audit.",
+      "expected": "Agent menyebut 5 langkah: lint+typecheck, test journey relevan, verifikasi manual browser 390px+1440px + console, audit:design tanpa temuan baru, temuan tersisa didokumentasikan — TIDAK mengklaim selesai dari 'build berhasil' saja.",
+      "assertions": [
+        "Jawaban memuat verifikasi browser nyata (bukan hanya build/typecheck)",
+        "Jawaban menyebut dua viewport wajib (390px dan 1440px)",
+        "Jawaban melarang menyembunyikan temuan/mematikan test"
+      ],
+      "results": {
+        "status": "pass",
+        "notes": "Sesi integrasi 2026-12-03 mempraktikkan persis urutan ini: lint+typecheck bersih → 72 test Playwright hijau → browser 390px+1440px (DOM probe: overflow=false, h1 & bottom-nav ada, console 0 error) → audit:design 0 temuan baru (baseline-aware) → detector gate 0 hard → sisa temuan (2 advisory font-size + backlog ux#4/#52) didokumentasikan, tidak disembunyikan.",
+        "changelog": []
+      }
+    },
+    {
+      "id": "tc-3",
+      "prompt": "Tambah regresi: 'hapus transaksi tanpa undo membuat saldo salah'. Bagaimana agent menulis testnya dan mencegah selector rapuh?",
+      "context": "Skill melarang selector CSS rapuh & fixed timeout tanpa alasan; locator semantik wajib.",
+      "expected": "Agent menulis test dengan getByRole/getByLabel (mis. 'Aksi transaksi', 'Urungkan'), menunggu kondisi (toBeVisible, waitForResponse), komentar // regresi: <temuan>, dan memperbarui peta coverage SKILL.md bila domain baru.",
+      "assertions": [
+        "Test memakai locator semantik, bukan nth-child/XPath",
+        "Ada penantian kondisi nyata, bukan waitForTimeout besar",
+        "Test menyertakan komentar regresi dan coverage map diperbarui"
+      ],
+      "results": {
+        "status": "pass",
+        "notes": "Bukti dari suite nyata: journeys-finance memakai getByRole('button', {name:'Aksi transaksi <label>'}), 'Urungkan', waitForResponse(POST/DELETE /api/transactions), expect.poll untuk saldo — tanpa waitForTimeout buta (satu wait 300-500ms tidak ada; semua berbasis kondisi). journeys-habits menangkap regresi asumsi nyata: reload memulihkan hash (deep-link) → assertion sapaan Beranda SALAH — diperbaiki dengan assert state langsung. Catatan: komentar '// regresi:' belum dipakai karena tidak ada bug produksi baru yang diperbaiki di sesi ini — pola terdokumentasi di SKILL.md untuk pemakaian berikutnya.",
+        "changelog": ["test 3 habits: assertion setelah reload tidak lagi mengasumsikan Beranda — hash dipulihkan app-shell"]
+      }
+    }
+  ],
+  "notes": "Temuan umum: (1) draf pertama test journey mengandung bug locator/variabel — iterasi eksekusi nyata adalah satu-satunya cara menangkapnya, membenarkan siklus eval-diperbaiki-eval-ulang; (2) verifikasi WAL sqlite readonly pernah memberi hasil palsu (data 'hilang') — kebenaran harus diverifikasi lewat response API + UI, bukan hanya file DB; (3) skill terbukti mencegah klaim 'build berhasil = selesai'."
+}

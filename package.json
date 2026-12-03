@@ -20,6 +20,7 @@
     "audit:design": "node scripts/design-audit.mjs --url http://localhost:3000 --out design-audit",
     "test:startup:integration": "playwright test -c playwright.config.ts tests/startup.spec.ts",
     "test:startup:perf": "playwright test -c playwright.config.ts tests/startup-perf.spec.ts",
+    "test:journeys": "playwright test -c playwright.config.ts tests/journeys-habits.spec.ts tests/journeys-finance.spec.ts tests/journeys-journal.spec.ts tests/journeys-fitness.spec.ts tests/journeys-stats.spec.ts tests/journeys-profile.spec.ts",
     "perf:measure": "node scripts/perf-measure.mjs",
     "db:sync": "bun scripts/turso-sync.ts"
   },
