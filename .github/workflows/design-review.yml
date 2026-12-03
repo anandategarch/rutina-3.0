@@ -3,8 +3,15 @@ name: Design Review
 # Heuristic design audit (adapted from ui-ux-pro-max-skill, MIT) on PRs that touch UI.
 # Catches mechanical defects automatically: horizontal overflow, missing focus styles,
 # tap-target size, contrast risks, unsized media, missing meta, console errors.
-# The full taste/interaction review runs locally via `bun run audit:design` + manual review
-# (see docs/DESIGN.md).
+#
+# Dua gate BLOCKING (kebijakan terdokumentasi di docs/DESIGN.md §CI):
+#   1. Heuristic audit baseline-aware — temuan high/medium BARU menggagalkan PR
+#      (temuan historis diabsorpsi design-audit-baseline.json; baseline hanya
+#      diperbarui dengan alasan terdokumentasi di deskripsi PR).
+#   2. Impeccable detector — temuan HARD (severity != advisory) menggagalkan PR.
+# SARIF + report + screenshot di-upload (reporting, tidak pernah gate).
+# The full taste/interaction review runs locally via `bun run audit:design`
+# + manual review (see docs/DESIGN.md and docs/DESIGN-WORKFLOW.md).
 
 on:
   pull_request:
@@ -17,6 +24,7 @@ on:
 jobs:
   audit:
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
 
@@ -27,10 +35,13 @@ jobs:
           bun install
           bunx playwright install --with-deps chromium
 
-      - name: Prepare database
+      - name: Prepare database (SQLite khusus CI — bukan produksi)
         env:
           DATABASE_URL: file:./db/ci.db
-        run: bun run db:push
+        run: |
+          mkdir -p db
+          bun run db:push
+          bun scripts/seed.ts
 
       - name: Start dev server
         env:
@@ -43,9 +54,24 @@ jobs:
           done
           echo "Dev server did not start in time" && exit 1
 
-      - name: Run design audit (non-blocking)
+      - name: Gate 1 — heuristic audit (baseline-aware, blocking)
+        run: node scripts/design-audit.mjs --url http://localhost:3000 --out design-audit --baseline design-audit-baseline.json
+
+      - name: Gate 2 — impeccable detector (hard findings, blocking)
+        run: |
+          sh .claude/skills/impeccable/scripts/impeccable detect src/ --json > detect.json || [ $? -eq 2 ]
+          node scripts/detector-gate.mjs --detect detect.json --max-hard 0
+
+      - name: Merge SARIF (reporting only)
+        if: always()
+        run: node scripts/sarif-adapter.mjs --audit design-audit/report.json --detect detect.json --out design-audit/report.sarif.json
+
+      - name: Upload SARIF to code scanning
+        if: always()
+        uses: github/codeql-action/upload-sarif@v3
         continue-on-error: true
-        run: bun run audit:design
+        with:
+          sarif_file: design-audit/report.sarif.json
 
       - name: Upload audit report + screenshots
         if: always()

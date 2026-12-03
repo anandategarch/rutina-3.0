@@ -186,7 +186,11 @@ bun run audit:design               # audit heuristik 6 viewport → design-audit
 ```
 
 Audit heuristik juga berjalan otomatis di setiap PR yang menyentuh UI
-(`.github/workflows/design-review.yml`) dengan laporan + screenshot sebagai artifact.
+(`.github/workflows/design-review.yml`) dengan dua gate BLOCKING: temuan
+high/medium BARU (baseline-aware) dan temuan HARD detektor impeccable —
+plus laporan, SARIF, dan screenshot sebagai artifact. Regresi fungsional
+dijaga `.github/workflows/startup-tests.yml`: 16 skenario startup + 6
+perjalanan pengguna (DB SQLite khusus CI, tanpa credential produksi).
 
 ## Standar Copy
 

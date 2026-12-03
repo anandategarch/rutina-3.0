@@ -6,17 +6,22 @@ Panduan untuk agent AI yang bekerja di repo ini.
 
 - **Stack**: Next.js 16 (App Router, Turbopack), TypeScript strict, Tailwind CSS 4,
   shadcn/ui subset (komponen ada di `src/components/ui` — jangan bikin ulang), Prisma +
-  SQLite, TanStack Query v5, Zustand, framer-motion, vaul, sonner.
+  SQLite, TanStack Query v5, Zustand, motion (paket `motion`, motion.dev — dulu
+  framer-motion; import dari `"motion/react"`), vaul, sonner.
 - **Arsitektur**: SPA single-route (`src/app/page.tsx` → `RutinaApp`). Navigasi antar
   7 layar via Zustand store (`src/store/rutina.ts`), tersinkron ke `location.hash`.
   Data via API route handlers (`src/app/api/**`) — **jangan pakai Server Actions**.
 - **Runtime**: bun. `bun run dev` (port 3000), `bun run lint`, `bun run typecheck`,
   `bun run db:push` setelah mengubah `prisma/schema.prisma`.
-- **Test startup**: `bun run test:startup` (16 skenario integrasi + 12 performa,
-  lihat `docs/PERF-FIRST-LOAD.md`). Schema boot: `ensureSchemaReady()` fast-path
-  1 query pada DB sehat — JANGAN mengembalikan verifikasi per-tabel/DDL berulang.
-  Katalog referensi di-ensure LAZY oleh route pemiliknya, bukan di jalur boot
-  Beranda. Perf budget: first usable home ≤ 5 dtk (cold) / ≤ 3 dtk (warm) p50.
+- **Test**: `bun run test:startup:integration` (16 skenario startup), `bun run
+  test:journeys` (6 perjalanan pengguna: kebiasaan/bugar/keuangan+undo/jurnal/
+  statistik/profil), `bun run test:startup` (semua). Hentikan `bun run dev` dulu
+  (konflik lock `.next/dev`), jalankan lagi setelah selesai. Schema boot:
+  `ensureSchemaReady()` fast-path 1 query pada DB sehat — JANGAN mengembalikan
+  verifikasi per-tabel/DDL berulang. Katalog referensi di-ensure LAZY oleh route
+  pemiliknya, bukan di jalur boot Beranda. Perf budget: first usable home ≤ 5 dtk
+  (cold) / ≤ 3 dtk (warm) p50 — diukur lokal (`test:startup:perf`), bukan di CI
+  runner bersama.
 - **PERINGATAN DATABASE_URL**: shell sandbox bisa mengekspor `DATABASE_URL` lama yang
   menunjuk ke folder proyek lain — env proses **meng-override** `.env`. Saat memulai
   server, paksa secara eksplisit:
@@ -56,6 +61,26 @@ diadaptasi — file skill-nya benar-benar ada dan callable):
   `src/app/globals.css` — DESIGN.md root hanyalah cerminan; jangan biarkan keduanya
   berbeda nilai.
 
+## Skill QA & skill-lab terpasang (WAJIB untuk validasi pekerjaan)
+
+- **rutina-browser-qa** — `.claude/skills/rutina-browser-qa/`: pengujian browser
+  nyata (Playwright TS, SATU konfigurasi `playwright.config.ts`). WAJIB dipakai
+  saat membuat/mengubah fitur, bugfix UI, navigasi, sheet/drawer/modal/dialog,
+  state loading/error, atau menyelesaikan regresi. Inti: locator semantik, DB
+  test terisolasi per suite (`db/journey-*.db` — JANGAN sentuh `db/custom.db`),
+  0 console/page error, verifikasi 390px + 1440px. Detail pola:
+  `references/playwright-patterns.md` di folder skill itu.
+- **rutina-skill-lab** — `.claude/skills/rutina-skill-lab/`: mengelola siklus hidup
+  skill (analisis kebutuhan → cek duplikasi → SKILL.md + progressive disclosure →
+  evals nyata `evals/evals.json`). Gunakan saat ingin membuat/mengubah skill di
+  `.claude/skills/*` atau menilai layak/tidaknya sebuah skill. Validasi struktur:
+  `node scripts/skill-validate.mjs` (exit 1 = ada temuan).
+
+Urutan QA yang benar (lihat "Definition of Done" di skill rutina-browser-qa):
+lint + typecheck → test journey/region relevan → verifikasi manual browser
+(390px + 1440px, console bersih) → `bun run audit:design` (tanpa temuan
+high/medium baru) → dokumentasikan sisa temuan. "Compiles" ≠ "works".
+
 ## Skill tulisan terpasang (WAJIB untuk copy & dokumen)
 
 - **humanizer** 4.0.0 (MIT, © blader) — `.claude/skills/humanizer/` (SKILL.md
@@ -72,7 +97,10 @@ Gabungan disiplin ui-ux-pro-max + impeccable (keduanya ter-install; lihat bagian
 atas). Baca `docs/DESIGN.md` untuk design system lengkap.
 
 1. **Muat konteks**: jalankan impeccable `context` sekali per sesi; baca DESIGN.md
-   root + docs/DESIGN.md bila keputusan menyentuh token/aturan.
+   root + docs/DESIGN.md bila keputusan menyentuh token/aturan. Untuk fitur/
+   perubahan visual signifikan: ikuti 9 fase `docs/DESIGN-WORKFLOW.md` (tujuan →
+   identitas → konsep → cek DESIGN.md → bangun → screenshot → kritik → perbaiki →
+   audit regresi).
 2. **Rencanakan** keputusan desain dulu: tujuan, tone, constraint, diferensiasi. Untuk
    keputusan baru (warna/font/gaya baru), dasarkan pada standar yang sudah di-commit,
    bukan selera ad-hoc. Cari panduan relevan via UUPM `search.py` per niat.
@@ -93,7 +121,7 @@ atas). Baca `docs/DESIGN.md` untuk design system lengkap.
   di-load via `next/dynamic` (lihat `app-shell.tsx`).
 - API routes: `NextResponse.json`, `export const dynamic = "force-dynamic"`,
   validasi input manual ketat (lihat rute existing sebagai pola).
-- Animasi: `.press` untuk feedback sentuh, framer-motion untuk transisi; jangan animasi
+- Animasi: `.press` untuk feedback sentuh, motion (`motion/react`) untuk transisi; jangan animasi
   properti layout (height/width) pada elemen banyak — pakai transform/opacity.
 - Toast: `sonner` via `toast.*` (sudah ter-mount di layout). Jangan buat sistem toast lain.
 
