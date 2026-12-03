@@ -44,6 +44,7 @@ import {
   CalendarX2,
   RotateCcw,
   CircleCheck,
+  Coins,
   Info,
   MoreVertical,
 } from "lucide-react";
@@ -68,8 +69,8 @@ import { AmountInput } from "@/components/rutina/amount-input";
 import { SaveButton, useSaveFlow } from "@/components/rutina/save-button";
 import { celebrate } from "@/components/rutina/save-pop";
 import { SaveErrorBanner } from "@/components/rutina/sheets/field-error";
-import { IlloDonutChart, IlloEnvelopeBudget, IlloSavingsJar, IlloSubscriptionLoop, IlloSearchList } from "@/components/rutina/illustrations";
-import { ReceiptDoodle } from "@/components/rutina/editorial";
+import { IlloDonutChart, IlloEnvelopeBudget, IlloSavingsJar, IlloSubscriptionLoop, IlloLedgerBook, IlloDailyAllowance } from "@/components/rutina/illustrations";
+import { ReceiptDoodle, CoinsDoodle } from "@/components/rutina/editorial";
 import {
   CLAY,
   DeltaBadge,
@@ -144,6 +145,17 @@ const CATEGORY_TONE: Record<string, "stone" | "garden" | "studio" | "vault" | "c
   penyesuaian: "vault",
 };
 
+// Tone tile ikon baris mutasi — soft bg + deep fg per tone (senada toneMap
+// primitives): tiap kategori punya identitas warna agar daftar mudah dipindai.
+const TONE_ICON: Record<string, string> = {
+  stone: "bg-secondary text-foreground",
+  garden: "bg-garden-soft text-garden-deep",
+  studio: "bg-studio-soft text-studio-deep",
+  vault: "bg-vault-soft text-vault-deep",
+  gold: "bg-gold-soft text-gold-deep",
+  clay: "bg-clay-soft text-clay-deep",
+};
+
 const GOAL_ICON: Record<string, React.ElementType> = {
   "piggy-bank": PiggyBank,
   laptop: Laptop,
@@ -193,6 +205,7 @@ function FinanceSkeleton() {
         <Skeleton className="h-24 rounded-xl" />
         <Skeleton className="h-24 rounded-xl" />
       </div>
+      <Skeleton className="h-44 rounded-xl" />
       <Skeleton className="h-64 rounded-xl" />
       <Skeleton className="h-64 rounded-xl" />
       <Skeleton className="h-40 rounded-xl" />
@@ -499,14 +512,12 @@ const TxRow = React.memo(function TxRow({
   const txLabel = t.note ?? catLabel(t.category);
   return (
     <div className="flex flex-wrap items-center gap-3 py-2.5">
+      {/* Tile kategori ber-tone (redesain mutasi): tiap kategori tampil dengan
+          soft tone-nya sendiri — daftar lebih mudah dipindai tanpa kartu baru. */}
       <span
         className={cn(
-          "flex h-9 w-9 shrink-0 items-center justify-center rounded-full",
-          isIncome
-            ? "bg-garden-soft text-garden-deep"
-            : isTransfer
-              ? "bg-vault-soft text-vault-deep"
-              : "bg-secondary text-foreground"
+          "flex h-10 w-10 shrink-0 items-center justify-center rounded-lg",
+          TONE_ICON[isIncome ? "garden" : isTransfer ? "vault" : catTone]
         )}
       >
         {isTransfer ? <ArrowLeftRight className="h-4 w-4" /> : <Icon className="h-4 w-4" />}
@@ -597,6 +608,200 @@ const TxRow = React.memo(function TxRow({
     </div>
   );
 });
+
+// ============ Anggaran Hari Ini — jatah harian + rekomendasi ============
+
+type DailyAllowanceData = {
+  /** Hari tersisa bulan berjalan (termasuk hari ini). */
+  daysLeft: number;
+  /** Jatah harian = sisa dasar anggaran bulan ÷ hari tersisa. */
+  jatah: number;
+  /** Total pengeluaran hari ini (WIB). */
+  spentToday: number;
+  /** jatah − terpakai hari ini. */
+  sisaHariIni: number;
+  /** Aman per kategori anggaran (maks 2, sisa terbesar). */
+  catDaily: { category: string; sisa: number; daily: number }[];
+  /** Rata-rata pengeluaran/hari bulan berjalan (ritme). */
+  pacePerDay: number;
+};
+
+function DailyAllowanceCard({
+  data,
+  onMakeBudget,
+}: {
+  data: DailyAllowanceData | null;
+  onMakeBudget: () => void;
+}) {
+  // Rekomendasi dibangun dari data nyata — urutan: status jatah hari ini,
+  // aman per kategori anggaran (maks 2), ritme bulan berjalan (total maks 3).
+  const recs = React.useMemo(() => {
+    type Rec = { icon: React.ElementType; tone: "garden" | "clay" | "vault"; text: string };
+    if (!data) return [] as Rec[];
+    const out: Rec[] = [];
+    if (data.jatah <= 0) {
+      out.push({
+        icon: AlertTriangle,
+        tone: "clay",
+        text: "Sisa anggaran bulan ini sudah habis — jatah hari ini Rp 0. Prioritaskan pengeluaran esensial saja ya.",
+      });
+    } else if (data.spentToday === 0) {
+      out.push({
+        icon: CircleCheck,
+        tone: "garden",
+        text: `Belum ada pengeluaran hari ini — jatah ${formatRupiah(data.jatah, { compact: true })} masih utuh.`,
+      });
+    } else if (data.sisaHariIni >= 0) {
+      out.push({
+        icon: CircleCheck,
+        tone: "garden",
+        text: `Hari ini masih boleh belanja sekitar ${formatRupiah(data.sisaHariIni, { compact: true })} lagi.`,
+      });
+    } else {
+      out.push({
+        icon: AlertTriangle,
+        tone: "clay",
+        text: `Jatah hari ini sudah lewat ${formatRupiah(-data.sisaHariIni, { compact: true })} — coba tahan belanja sampai besok ya.`,
+      });
+    }
+    for (const c of data.catDaily) {
+      const Icon = CATEGORY_ICON[c.category] ?? CircleDollarSign;
+      if (c.sisa <= 0) {
+        out.push({
+          icon: Icon,
+          tone: "clay",
+          text: `${catLabel(c.category)}: anggaran bulan ini habis — hindari kategori ini sisanya bulan.`,
+        });
+      } else {
+        out.push({
+          icon: Icon,
+          tone: "vault",
+          text: `${catLabel(c.category)}: aman sekitar ${formatRupiah(Math.round(c.daily), { compact: true })} per hari selama ${data.daysLeft} hari lagi.`,
+        });
+      }
+    }
+    if (out.length < 3 && data.pacePerDay > 0 && data.jatah > 0) {
+      if (data.pacePerDay > data.jatah * 1.15) {
+        out.push({
+          icon: TrendingUp,
+          tone: "clay",
+          text: `Ritme belanja ${formatRupiah(data.pacePerDay, { compact: true })} per hari — lebih cepat dari jatah ${formatRupiah(data.jatah, { compact: true })} per hari.`,
+        });
+      } else if (data.pacePerDay < data.jatah * 0.85) {
+        out.push({
+          icon: TrendingDown,
+          tone: "garden",
+          text: `Ritme belanja ${formatRupiah(data.pacePerDay, { compact: true })} per hari — masih di bawah jatah, pertahankan.`,
+        });
+      }
+    }
+    return out.slice(0, 3);
+  }, [data]);
+
+  return (
+    <SectionCard
+      title="Anggaran Hari Ini"
+      icon={<Coins className="h-4 w-4 text-vault-deep" />}
+      tone="vault"
+      className="rise-in"
+      action={data ? <Pill tone="vault">{data.daysLeft} hari lagi</Pill> : undefined}
+    >
+      {data === null ? (
+        <EmptyState
+          icon={<Coins className="h-6 w-6" />}
+          illustration={<IlloDailyAllowance className="mx-auto" />}
+          title="Belum ada dasar anggaran"
+          description="Pasang anggaran bulanan atau catat pemasukan bulan ini supaya jatah belanja harian bisa dihitung."
+          action={
+            <Button
+              onClick={onMakeBudget}
+              className="min-h-[44px] rounded-xl bg-vault text-white hover:bg-vault-deep"
+            >
+              Buat Anggaran
+            </Button>
+          }
+        />
+      ) : (
+        <>
+          <div className="min-w-0">
+            <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+              Sisa belanja hari ini
+            </p>
+            <p
+              className={cn(
+                "mt-1 min-w-0 break-words text-2xl font-bold tabular leading-tight sm:text-3xl",
+                data.sisaHariIni >= 0 ? "text-garden" : "text-clay"
+              )}
+            >
+              <CountUp value={data.sisaHariIni} format={(v) => formatRupiah(Math.round(v))} />
+            </p>
+          </div>
+          <MetricBar
+            value={data.spentToday}
+            max={Math.max(1, data.jatah)}
+            height={8}
+            color={SAGE}
+            overColor={CLAY}
+            className="mt-3"
+            label={`Terpakai hari ini ${formatRupiah(data.spentToday)} dari jatah harian ${formatRupiah(data.jatah)}`}
+          />
+          <div className="mt-1.5 flex flex-wrap items-center justify-between gap-x-3 gap-y-1 text-xs text-muted-foreground">
+            <span>
+              Jatah harian{" "}
+              <span className="font-bold tabular text-foreground">
+                {formatRupiah(data.jatah, { compact: true })}
+              </span>
+            </span>
+            <span>
+              Terpakai hari ini{" "}
+              <span className="font-bold tabular text-clay">
+                {formatRupiah(data.spentToday, { compact: true })}
+              </span>
+            </span>
+          </div>
+          {/* Garis kuitansi — bahasa Personal Ledger, senada hero saldo. */}
+          <div className="mt-3 border-t border-dashed border-border pt-3">
+            <p className="text-xs font-bold text-foreground">Rekomendasi hari ini</p>
+            <div className="mt-2 space-y-2">
+              {recs.map((r) => {
+                const Icon = r.icon;
+                return (
+                  <div
+                    key={r.text.slice(0, 48)}
+                    className={cn(
+                      "flex items-start gap-2.5 rounded-xl p-3",
+                      r.tone === "garden"
+                        ? "bg-garden-soft"
+                        : r.tone === "clay"
+                          ? "bg-clay-soft"
+                          : "bg-vault-soft"
+                    )}
+                  >
+                    <Icon
+                      className={cn(
+                        "mt-0.5 h-4 w-4 shrink-0",
+                        r.tone === "garden"
+                          ? "text-garden-deep"
+                          : r.tone === "clay"
+                            ? "text-clay"
+                            : "text-vault-deep"
+                      )}
+                    />
+                    <p className="min-w-0 break-words text-sm leading-relaxed text-foreground/90">{r.text}</p>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+          {/* Aksen penutup kartu (koin) — dekoratif, tidak bersanding dengan angka. */}
+          <div className="mt-2 flex justify-end" aria-hidden="true">
+            <CoinsDoodle className="h-10 w-[64px]" />
+          </div>
+        </>
+      )}
+    </SectionCard>
+  );
+}
 
 // ============ FinanceScreen ============
 
@@ -1151,6 +1356,50 @@ export default function FinanceScreen() {
     [budgets]
   );
 
+  // ===== Anggaran Hari Ini — jatah harian dari sisa anggaran/pemasukan =====
+  // Dasar jatah: total limit anggaran bulanan; bila belum ada anggaran,
+  // pemasukan bulan berjalan. Sisa dibagi hari tersisa (termasuk hari ini)
+  // → jatah harian; dikurangi pengeluaran hari ini → sisa belanja hari ini.
+  const dailyAllowance = React.useMemo<DailyAllowanceData | null>(() => {
+    const today = todayStr();
+    const dayNum = Number(today.slice(8, 10));
+    const year = Number(today.slice(0, 4));
+    const month = Number(today.slice(5, 7));
+    const daysInMonth = new Date(year, month, 0).getDate();
+    const daysLeft = Math.max(1, daysInMonth - dayNum + 1);
+    let spentToday = 0;
+    for (const t of transactions) {
+      if (t.type === "expense" && t.date === today) spentToday += t.amount;
+    }
+    spentToday = Math.round(spentToday);
+    const basis =
+      budgets.length > 0
+        ? budgets.reduce((a, b) => a + b.monthlyLimit, 0)
+        : monthNow.income > 0
+          ? monthNow.income
+          : null;
+    if (basis === null) return null;
+    const sisaBulan = Math.max(0, basis - monthNow.expense);
+    const jatah = Math.round(sisaBulan / daysLeft);
+    // Aman per kategori anggaran: sisa limit ÷ hari tersisa (2 sisa terbesar)
+    const catDaily = budgetRows
+      .map((b) => {
+        const sisa = b.monthlyLimit - (b.spent ?? 0);
+        return { category: b.category, sisa, daily: Math.max(0, sisa) / daysLeft };
+      })
+      .sort((a, b) => b.daily - a.daily)
+      .slice(0, 2);
+    const pacePerDay = dayNum > 0 ? monthNow.expense / dayNum : 0;
+    return {
+      daysLeft,
+      jatah,
+      spentToday,
+      sisaHariIni: jatah - spentToday,
+      catDaily,
+      pacePerDay,
+    };
+  }, [transactions, budgets, budgetRows, monthNow]);
+
   const goalRows = React.useMemo(
     () =>
       goals.map((g) => ({
@@ -1215,12 +1464,26 @@ export default function FinanceScreen() {
         date,
         items,
         expense: items.filter((t) => t.type === "expense").reduce((a, t) => a + t.amount, 0),
+        income: items.filter((t) => t.type === "income").reduce((a, t) => a + t.amount, 0),
       }));
   }, [transactions, viewYear, viewMonthIdx, typeFilter, search]);
 
   // Pengeluaran harian terbesar bulan terlihat — basis skala bar mini di header
   // tiap grup hari pada daftar mutasi (angka −Rp kini didampingi bar visual)
   const maxDayExpense = React.useMemo(() => Math.max(1, ...groups.map((g) => g.expense)), [groups]);
+
+  // Ringkasan bulan terfilter — masuk/keluar/selisih untuk strip ledger mutasi
+  const mutasiTotals = React.useMemo(() => {
+    let income = 0;
+    let expense = 0;
+    for (const g of groups) {
+      for (const t of g.items) {
+        if (t.type === "income") income += t.amount;
+        else if (t.type === "expense") expense += t.amount;
+      }
+    }
+    return { income: Math.round(income), expense: Math.round(expense), net: Math.round(income - expense) };
+  }, [groups]);
 
   // ux-guidelines #84: hitungan disclosure — total transaksi terfilter (sama dengan jumlah
   // seluruh item grup) vs jumlah yang tampil (maks 5 per grup hari saat tertutup)
@@ -1539,6 +1802,9 @@ export default function FinanceScreen() {
           <span className="text-foreground">selisih</span>
         </p>
 
+        {/* ============ Anggaran Hari Ini — jatah harian + rekomendasi ============ */}
+        <DailyAllowanceCard data={dailyAllowance} onMakeBudget={() => setNewBudgetOpen(true)} />
+
         {/* ============ Mutasi transaksi ============ */}
         {/* audit P3 ("transaksi terbaru ke bagian lebih atas"): sebelumnya
             kartu ini ke-11 dari 12 — pengguna mencatat lalu harus menggulir
@@ -1614,12 +1880,45 @@ export default function FinanceScreen() {
             />
           </div>
 
+          {/* Ringkasan bulan terfilter — masuk/keluar/selisih dalam strip ledger
+              (tint tanpa border, aturan flatten §4c.1) */}
+          <div
+            className="mb-3 flex flex-wrap items-center gap-x-4 gap-y-1 rounded-xl bg-secondary/50 px-3 py-2.5"
+            role="group"
+            aria-label="Ringkasan mutasi bulan terpilih"
+          >
+            <div className="min-w-0">
+              <p className="text-[10px] font-bold uppercase tracking-wide text-muted-foreground">Masuk</p>
+              <p className="mt-0.5 break-words text-sm font-bold tabular text-garden">
+                +{formatRupiah(mutasiTotals.income, { compact: true })}
+              </p>
+            </div>
+            <div className="min-w-0">
+              <p className="text-[10px] font-bold uppercase tracking-wide text-muted-foreground">Keluar</p>
+              <p className="mt-0.5 break-words text-sm font-bold tabular text-clay">
+                −{formatRupiah(mutasiTotals.expense, { compact: true })}
+              </p>
+            </div>
+            <div className="ml-auto min-w-0 text-right">
+              <p className="text-[10px] font-bold uppercase tracking-wide text-muted-foreground">Selisih</p>
+              <p
+                className={cn(
+                  "mt-0.5 break-words text-sm font-bold tabular",
+                  mutasiTotals.net >= 0 ? "text-foreground" : "text-clay"
+                )}
+              >
+                {mutasiTotals.net >= 0 ? "+" : "−"}
+                {formatRupiah(Math.abs(mutasiTotals.net), { compact: true })}
+              </p>
+            </div>
+          </div>
+
           {/* Daftar per hari */}
           {groups.length === 0 ? (
             <EmptyState
               icon={<List className="h-6 w-6" />}
-              illustration={<IlloSearchList className="mx-auto" />}
-              title="Tidak ada transaksi"
+              illustration={<IlloLedgerBook className="mx-auto" />}
+              title="Belum ada mutasi"
               description="Coba ubah bulan, filter, atau kata kunci pencarian."
             />
           ) : (
@@ -1643,12 +1942,29 @@ export default function FinanceScreen() {
                   transition={{ duration: 0.25, ease: [0.2, 0.8, 0.2, 1] }}
                 >
                   <div className="sticky top-0 z-10 bg-card/95 px-1 py-2 backdrop-blur-sm">
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="text-xs font-bold">
+                    <div className="flex items-center gap-2.5">
+                      {/* Badge tanggal — chip kalender harian, data nyata dari g.date */}
+                      <span
+                        aria-hidden="true"
+                        className="flex h-10 w-10 shrink-0 flex-col items-center justify-center rounded-lg bg-vault-soft text-vault-deep"
+                      >
+                        <span className="text-[9px] font-bold uppercase leading-none tracking-wide">
+                          {DAY_SHORT[dayOfWeek(g.date)]}
+                        </span>
+                        <span className="mt-0.5 text-sm font-bold leading-none tabular">
+                          {Number(g.date.slice(8, 10))}
+                        </span>
+                      </span>
+                      <span className="min-w-0 flex-1 break-words leading-snug text-xs font-bold">
                         {dayName(g.date)}, {formatDayMonth(g.date)}
                       </span>
+                      {g.income > 0 && (
+                        <span className="shrink-0 text-xs font-bold tabular text-garden">
+                          +{formatRupiah(g.income, { compact: true })}
+                        </span>
+                      )}
                       {g.expense > 0 && (
-                        <span className="text-xs font-bold tabular text-clay">
+                        <span className="shrink-0 text-xs font-bold tabular text-clay">
                           −{formatRupiah(g.expense, { compact: true })}
                         </span>
                       )}
