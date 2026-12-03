@@ -313,7 +313,7 @@ elemen dekoratif selalu `aria-hidden` tanpa layout shift.
 | Skala | Isi | Lokasi |
 |---|---|---|
 | A. Signature (120–180px) | Ilustrasi empty-state line-art (`Illo*` di `illustrations.tsx`), `GardenIllustration` 5 tahap, `LivingGarden` (tanaman progres harian Beranda — tahap dari rasio misi, garis tanah = trek progres), `JournalDoodle` | Empty state semua layar, Taman Pertumbuhan, hero Beranda, Jurnal |
-| B. Editorial accents (20–64px) | `LeafSprig`, `TrailAccent`, `ReceiptDoodle`, `LeafBookmark`, `PressedFlower` (`editorial.tsx`) | Satu aksen per layar: Kebiasaan (label tahap), Bugar (penutup ringkasan pekan), Keuangan (penutup arus kas), Jurnal (header Pola Penulisan), Profil (sudut avatar). Beranda (Botanical Editorial): ReceiptDoodle di Saldo + LeafBookmark di Kutipan + ranting samar di band header — focal point Beranda adalah LivingGarden (fungsional), bukan aksen |
+| B. Editorial accents (20–64px) | `LeafSprig`, `TrailAccent`, `ReceiptDoodle`, `LeafBookmark`, `PressedFlower`, `CoinsDoodle` (`editorial.tsx`) | Satu aksen per layar: Kebiasaan (label tahap), Bugar (penutup ringkasan pekan), Keuangan (penutup arus kas + penutup kartu Anggaran Hari Ini), Jurnal (header Pola Penulisan), Profil (sudut avatar). Beranda (Botanical Editorial): ReceiptDoodle di Saldo + LeafBookmark di Kutipan + ranting samar di band header — focal point Beranda adalah LivingGarden (fungsional), bukan aksen |
 | C. Achievement stamps | `AchievementStamp` (`editorial.tsx`) — dua ring (luar dashed, dalam solid) + ikon katalog; stempel mini milestone Streak Beranda (3/7/14/30 hari) | Koleksi Piala (Statistik), menggantikan kartu lingkaran lama; Streak Beranda (data `d.streak.current`) |
 
 Keputusan mengikat:
@@ -330,6 +330,16 @@ Keputusan mengikat:
 - **Segel hari ditutup.** `SealCheck` (gold) hanya muncul saat
   `dayClose.closed === true` — milestone nyata, bukan ornamen tanpa kondisi;
   makna tetap dibawa teks kartu (segel dekoratif).
+- **Ekspansi ilustrasi Vault (Des 2026 — permintaan pengguna: mutasi lebih
+  ilustratif).** Tiga anggota baru keluarga vault: `IlloLedgerBook` (buku
+  besar terbuka + pena + koin — empty state Mutasi Transaksi, menggantikan
+  `IlloSearchList` generik), `IlloDailyAllowance` (amplop jatah terbuka +
+  koin jatuh + matahari — empty state kartu Anggaran Hari Ini), dan
+  `CoinsDoodle` (tumpukan koin — aksen penutup kartu Anggaran Hari Ini,
+  penutup kanan-bawah seperti ReceiptDoodle). Disiplin tetap berlaku: aksen
+  tidak bersanding dengan angka hero/chart; empty-state illo diperbolehkan
+  per state kosong; badge tanggal harian di header grup mutasi adalah chip
+  DATA NYATA (`aria-hidden`, tanggal dari `g.date`), bukan ornamen bebas.
 - **Aksen tidak bersaing dengan data.** Aksen ditempatkan sebagai penutup
   kartu (kanan-bawah) atau pengiring label, TIDAK di samping angka hero,
   chart, atau nominal; satu aksen per layar, kartu lain tetap polos.
@@ -356,7 +366,13 @@ di atas bahasa bersama Field Notes, tanpa token baru dan tanpa mengubah data:
 - **Keuangan — Personal Ledger.** Hero saldo diberi garis kuitansi
   putus-putus di bawah figur (senada kartu Saldo Beranda); baris tujuan/
   langganan/Hari Bolong jadi tint tanpa border; tone legacy `sage` di
-  kartu Temuan dimigrasi ke token garden resmi.
+  kartu Temuan dimigrasi ke token garden resmi. Ekspansi Des 2026:
+  kartu **Anggaran Hari Ini** (jatah harian = sisa anggaran/pemasukan ÷
+  hari tersisa, dikurangi terpakai hari ini, + rekomendasi harian berbasis
+  data nyata) membawa garis kuitansi dashed dan aksen `CoinsDoodle` sebagai
+  penutup; **Mutasi Transaksi** memakai strip ringkasan masuk/keluar/selisih
+  (tint tanpa border), badge tanggal harian per grup, dan tile ikon kategori
+  ber-tone (soft bg + deep fg, tanpa kartu bersarang).
 - **Jurnal — Tactile Paper Journal.** Kartu entri jadi baris tint halaman
   notebook; prompt refleksi tampil dalam Caveat (keluarga kutipan,
   teks tetap dari katalog).
